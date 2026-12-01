@@ -524,7 +524,7 @@ def qualify_commercial_observations(
             rationale="Incompatible technology or non-experimental research specialization.",
         )
 
-    if disq == "disqualified" and need != "supported":
+    if disq == "disqualified":
         return CommercialAssessment(
             candidate_key=candidate_key,
             name=name,

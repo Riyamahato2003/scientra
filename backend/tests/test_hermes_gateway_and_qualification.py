@@ -183,3 +183,32 @@ def test_qualification_separates_facts_inferences_promising_and_disqualified(tmp
         sources=gw.web.sources,
     )
     assert comp.disposition == "disqualified"
+
+    # Explicit disqualifier overrides unmet_need=supported
+    disq_override = qualify_commercial_observations(
+        candidate_key="pi_disq",
+        name="Dr. Disq",
+        institution="Inst D",
+        observations=[
+            {"dimension": "role_activity", "status": "supported", "source_id": sid, "summary": "PI", "quote": "Dr. X is Assistant Professor"},
+            {"dimension": "scientific_fit", "status": "supported", "source_id": sid, "summary": "Fit", "quote": "thin-film perovskite"},
+            {"dimension": "equipment_compatibility", "status": "supported", "source_id": sid, "summary": "Compat", "quote": "thin-film perovskite"},
+            {"dimension": "unmet_need", "status": "supported", "source_id": sid, "summary": "Need", "quote": "lacks in-house thermal evaporator"},
+            {"dimension": "disqualifying_evidence", "status": "disqualified", "source_id": sid, "summary": "Recent award", "quote": "Dr. X is Assistant Professor"},
+        ],
+        sources=gw.web.sources,
+    )
+    assert disq_override.disposition == "disqualified"
+    assert disq_override.qualification_level == "disqualified"
+
+
+def test_task_store_resume_persistence(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    t1 = store.ensure_task("c1", "Cand One", "Inst A")
+    t2 = store.ensure_task("c2", "Cand Two", "Inst B")
+    assert t1["status"] == "pending"
+    store.mark_running("c1")
+    store.mark_finished("c1", status="completed", api_calls=5, total_tokens=1000, prompt_tokens=900, completion_tokens=100, elapsed_s=10.0, stop_reason="completed")
+    store2 = TaskStore(tmp_path / "tasks.json")
+    assert store2.ensure_task("c1", "Cand One", "Inst A")["status"] == "completed"
+    assert store2.ensure_task("c2", "Cand Two", "Inst B")["status"] == "pending"
