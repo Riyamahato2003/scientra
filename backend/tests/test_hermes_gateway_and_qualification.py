@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from app.commercial.adaptive_qualification import qualify_commercial_observations
+from app.cp5.evidence import Journal
+from app.discovery.models import ProviderResponse, SearchHit
+from app.research_harness.hermes_gateway import (
+    ObservationStore,
+    ScientraRetrievalGateway,
+    TaskStore,
+)
+from app.research_harness.web import Limits, WebResearch
+
+
+def _make_gateway(tmp_path, *, search_fn=None, openalex_fn=None, parallel_client=None):
+    provider = SimpleNamespace(
+        name="exa",
+        mode="synthetic_offline",
+        search=search_fn or (lambda q, limit: {"success": True, "data": {"web": []}}),
+        extract=lambda url: [],
+    )
+    journal = Journal(tmp_path / "journal")
+    web = WebResearch(
+        provider,
+        journal,
+        Limits(search=10, extract=4, direct=10),
+        openalex_search=openalex_fn,
+        openalex_limit=5,
+        provider_search_limit=5,
+    )
+    store = ObservationStore(tmp_path / "observations.json")
+    return ScientraRetrievalGateway(
+        web=web, journal=journal, observations=store, parallel_client=parallel_client
+    )
+
+
+def test_gateway_keeps_web_and_openalex_separate_and_retries_transient(tmp_path):
+    calls = {"search": 0, "alex": 0}
+
+    def flaky_search(q, limit):
+        calls["search"] += 1
+        if calls["search"] == 1:
+            return {"success": False, "error": "429"}
+        return {
+            "success": True,
+            "data": {"web": [{"url": "https://iitk.ac.in/lab", "title": "Lab", "description": "PVD"}]},
+        }
+
+    def alex_search(req):
+        calls["alex"] += 1
+        return ProviderResponse(
+            provider="openalex",
+            request_fingerprint="fp",
+            status_code=200,
+            hits=(SearchHit(url="https://arxiv.org/abs/2501.00001", title="Study", excerpts=("ex",)),),
+        )
+
+    gw = _make_gateway(tmp_path, search_fn=flaky_search, openalex_fn=alex_search)
+    res = gw.web_search("site:iitk.ac.in thin film lab")
+    assert res["status"] == "ok"
+    assert calls["search"] == 2
+    assert calls["alex"] == 0
+
+    alex_res = gw.openalex_search("perovskite sputtering India")
+    assert alex_res["status"] == "ok"
+    assert calls["alex"] == 1
+
+
+def test_gateway_batch_observations_and_task_store_persistence(tmp_path):
+    gw = _make_gateway(tmp_path)
+    cap = gw.web._capture(
+        "https://iitj.ac.in/faculty/jk",
+        "Dr. Jitendra Kumar is Assistant Professor working on Sb2S3 thin-film solar cells with ANRF-PMECRG 2025-2028.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    sid = cap["source_id"]
+
+    batch = gw.record_observations_batch(
+        [
+            {
+                "candidate_name": "Jitendra Kumar",
+                "institution": "IIT Jodhpur",
+                "dimension": "funding",
+                "status": "supported",
+                "summary": "ANRF-PMECRG 2025-2028",
+                "source_id": sid,
+                "quote": "ANRF-PMECRG 2025-2028",
+            },
+            {
+                "candidate_name": "Jitendra Kumar",
+                "institution": "IIT Jodhpur",
+                "dimension": "scientific_fit",
+                "status": "supported",
+                "summary": "Bad quote",
+                "source_id": sid,
+                "quote": "non-existent quote",
+            },
+        ]
+    )
+    assert batch["status"] == "ok"
+    assert batch["results"][0]["status"] == "recorded"
+    assert batch["results"][1]["status"] == "quote_not_found_in_source"
+
+    tasks = TaskStore(tmp_path / "tasks.json")
+    tasks.ensure_task("jk_iitj", "Jitendra Kumar", "IIT Jodhpur")
+    tasks.mark_running("jk_iitj")
+    tasks.mark_finished(
+        "jk_iitj",
+        status="completed",
+        api_calls=5,
+        total_tokens=1000,
+        prompt_tokens=900,
+        completion_tokens=100,
+        elapsed_s=12.5,
+        stop_reason="completed",
+    )
+    reloaded = TaskStore(tmp_path / "tasks.json")
+    assert reloaded.tasks["jk_iitj"]["status"] == "completed"
+    assert reloaded.tasks["jk_iitj"]["total_tokens"] == 1000
+
+
+def test_fetch_does_not_bypass_explicit_access_restriction(tmp_path):
+    extract_calls = []
+
+    class DirectBlocked:
+        def fetch(self, url):
+            return {"status": "restricted_or_challenge", "status_code": 403}
+
+    provider = SimpleNamespace(
+        name="parallel",
+        mode="synthetic_offline",
+        search=lambda q, limit: {"success": True, "data": {"web": []}},
+        extract=lambda url: extract_calls.append(url) or [],
+    )
+    journal = Journal(tmp_path / "journal")
+    web = WebResearch(provider, journal, Limits(search=5, extract=5, direct=5), direct=DirectBlocked())
+    web.discovered.add("https://restricted.example.edu/paper")
+    gw = ScientraRetrievalGateway(web=web, journal=journal, observations=ObservationStore(tmp_path / "o.json"))
+    res = gw.fetch_source("https://restricted.example.edu/paper")
+    assert res["status"] in ("restricted_or_challenge", "direct_fetch_failed")
+    assert extract_calls == []
+
+
+def test_qualification_separates_facts_inferences_promising_and_disqualified(tmp_path):
+    gw = _make_gateway(tmp_path)
+    cap = gw.web._capture(
+        "https://example.ac.in/lab",
+        "Dr. X is Assistant Professor working on thermal evaporation of perovskite solar cells with ANRF 2025-2028. June 2026- Table-top RF-DC sputtering system installed in the lab.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    sid = cap["source_id"]
+
+    # L3 promising prospect without tender (active experimental group + funding + clean disqualifier check)
+    promising = qualify_commercial_observations(
+        candidate_key="pi_promising",
+        name="Dr. X",
+        institution="Inst X",
+        observations=[
+            {"dimension": "scientific_fit", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "Perovskite thermal evaporation", "quote": "thermal evaporation of perovskite solar cells"},
+            {"dimension": "equipment_compatibility", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "HEX thermal", "quote": "thermal evaporation of perovskite solar cells"},
+            {"dimension": "role_activity", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "Assistant Professor", "quote": "Dr. X is Assistant Professor"},
+            {"dimension": "funding", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "ANRF 2025-2028", "quote": "ANRF 2025-2028"},
+            {"dimension": "disqualifying_evidence", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "No recent purchase found", "quote": "Dr. X is Assistant Professor"},
+        ],
+        sources=gw.web.sources,
+    )
+    assert promising.disposition == "promising"
+    assert promising.qualification_level == "L3"
+    assert len(promising.verified_facts) == 5
+    assert len(promising.inferences) >= 2
+
+    # Computational mismatch -> disqualified
+    comp = qualify_commercial_observations(
+        candidate_key="pi_comp",
+        name="Dr. Comp",
+        institution="Inst C",
+        observations=[
+            {"dimension": "scientific_fit", "status": "contradicted", "source_id": sid, "summary": "Computational only", "quote": "Dr. X is Assistant Professor"},
+        ],
+        sources=gw.web.sources,
+    )
+    assert comp.disposition == "disqualified"

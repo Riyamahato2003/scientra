@@ -8,6 +8,8 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlsplit
 
+from pydantic import BaseModel, ConfigDict
+
 from app.commercial.qualification import Qualification, ReviewedSignal, qualify
 from app.cp5.evidence import exact_quote
 
@@ -370,4 +372,239 @@ def qualify_adaptive_candidate(
         signals,
         as_of=as_of,
         resolved_evidence_ids=frozenset(sources),
+    )
+
+
+class CommercialAssessment(BaseModel):
+    """Multi-dimension pre-procurement commercial classification with fact/inference separation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_key: str
+    name: str
+    institution: str
+    scientific_fit: str
+    equipment_compatibility: str
+    funding: str
+    unmet_need: str
+    commercial_timing: str
+    disqualifying_evidence: str
+    qualification_level: str
+    disposition: str
+    verified_facts: tuple[dict[str, Any], ...]
+    inferences: tuple[str, ...]
+    supporting_evidence: tuple[str, ...]
+    contradictory_evidence: tuple[str, ...]
+    unresolved_questions: tuple[str, ...]
+    evidence_source_ids: tuple[str, ...]
+    rationale: str
+
+
+def _dimension_status(observations: list[dict[str, Any]], dimension: str) -> tuple[str, list[dict[str, Any]]]:
+    matching = [obs for obs in observations if obs.get("dimension") == dimension]
+    if not matching:
+        return "unresolved", []
+    statuses = {obs.get("status") for obs in matching}
+    if "disqualified" in statuses:
+        return "disqualified", matching
+    if "contradicted" in statuses:
+        return "contradicted", matching
+    if "supported" in statuses:
+        return "supported", matching
+    if "partial" in statuses:
+        return "partial", matching
+    return "unresolved", matching
+
+
+def qualify_commercial_observations(
+    *,
+    candidate_key: str,
+    name: str,
+    institution: str,
+    observations: list[dict[str, Any]],
+    sources: dict[str, dict[str, Any]],
+) -> CommercialAssessment:
+    """Classify a candidate for early-stage pre-procurement sales intelligence.
+
+    Rules:
+    - Every cited observation must match an exact verbatim quote in `sources`.
+    - Tenders are NOT required for promising/qualified early-stage prospects.
+    - Combinations of supported experimental fit + active lab + funding yield an
+      evidence-backed commercial inference (`promising` / `qualified`), kept
+      explicitly separate from `verified_facts`.
+    - Missing equipment listings never prove equipment absence.
+    - Disqualifying evidence or incompatible technology must tie to the specific
+      proposed opportunity; an `unresolved` disqualifier check prevents clean
+      `qualified` status (`disposition="unresolved"`).
+    """
+    verified: list[dict[str, Any]] = []
+    for obs in observations:
+        sid = obs.get("source_id")
+        quote = obs.get("quote")
+        src = sources.get(sid) if isinstance(sid, str) else None
+        if isinstance(src, dict) and isinstance(quote, str) and exact_quote(quote, str(src.get("text", ""))):
+            verified.append(obs)
+
+    fit, _ = _dimension_status(verified, "scientific_fit")
+    compat, _ = _dimension_status(verified, "equipment_compatibility")
+    funding, _ = _dimension_status(verified, "funding")
+    need, _ = _dimension_status(verified, "unmet_need")
+    timing, _ = _dimension_status(verified, "commercial_timing")
+    disq, _ = _dimension_status(verified, "disqualifying_evidence")
+    role, _ = _dimension_status(verified, "role_activity")
+
+    source_ids = tuple(sorted({str(o["source_id"]) for o in verified if isinstance(o.get("source_id"), str)}))
+    supporting = tuple(
+        sorted(
+            {
+                f"{o.get('dimension')}: {o.get('source_url') or o.get('source_id')}"
+                for o in verified
+                if o.get("status") in ("supported", "partial")
+            }
+        )
+    )
+    contradictory = tuple(
+        sorted(
+            {
+                f"{o.get('dimension')} ({o.get('status')}): {o.get('summary')}"
+                for o in verified
+                if o.get("status") in ("contradicted", "disqualified")
+            }
+        )
+    )
+
+    inferences: list[str] = []
+    unresolved_q: list[str] = []
+
+    if fit == "supported" and role == "supported" and compat in ("supported", "partial"):
+        inferences.append(
+            "Experimental research methods and active lab align with Korvus HEX Series capabilities."
+        )
+    if funding == "supported" and fit == "supported":
+        inferences.append(
+            "Active 2024-2028 funding linked to experimental thin-film/device work indicates potential purchasing capacity."
+        )
+    if need == "supported":
+        inferences.append(
+            "Documented facility dependency, lab setup, or capability gap supports an unmet equipment requirement."
+        )
+
+    for dim_name, dim_val in (
+        ("scientific_fit", fit),
+        ("equipment_compatibility", compat),
+        ("role_activity", role),
+        ("funding", funding),
+        ("unmet_need", need),
+        ("commercial_timing", timing),
+        ("disqualifying_evidence", disq),
+    ):
+        if dim_val in ("unresolved", "partial"):
+            unresolved_q.append(f"{dim_name} is {dim_val}")
+
+    # Incompatible / computational technology or tied disqualifier
+    if fit == "contradicted" or compat == "contradicted":
+        return CommercialAssessment(
+            candidate_key=candidate_key,
+            name=name,
+            institution=institution,
+            scientific_fit=fit,
+            equipment_compatibility=compat,
+            funding=funding,
+            unmet_need=need,
+            commercial_timing=timing,
+            disqualifying_evidence=disq,
+            qualification_level="disqualified",
+            disposition="disqualified",
+            verified_facts=tuple(verified),
+            inferences=tuple(inferences),
+            supporting_evidence=supporting,
+            contradictory_evidence=contradictory,
+            unresolved_questions=tuple(unresolved_q),
+            evidence_source_ids=source_ids,
+            rationale="Incompatible technology or non-experimental research specialization.",
+        )
+
+    if disq == "disqualified" and need != "supported":
+        return CommercialAssessment(
+            candidate_key=candidate_key,
+            name=name,
+            institution=institution,
+            scientific_fit=fit,
+            equipment_compatibility=compat,
+            funding=funding,
+            unmet_need=need,
+            commercial_timing=timing,
+            disqualifying_evidence="disqualified",
+            qualification_level="disqualified",
+            disposition="disqualified",
+            verified_facts=tuple(verified),
+            inferences=tuple(inferences),
+            supporting_evidence=supporting,
+            contradictory_evidence=contradictory,
+            unresolved_questions=tuple(unresolved_q),
+            evidence_source_ids=source_ids,
+            rationale="Recently acquired/installed equivalent system or completed procurement tied to this opportunity without a distinct expansion need.",
+        )
+
+    level = "unknown"
+    if fit == "supported" and compat in ("supported", "partial"):
+        level = "L1"
+        if role == "supported":
+            level = "L2"
+            if funding == "supported":
+                level = "L3"
+                if need == "supported" and timing in ("supported", "partial"):
+                    level = "L4"
+
+    # Fail closed if disqualifier check is unresolved
+    if disq in ("unresolved", "partial"):
+        return CommercialAssessment(
+            candidate_key=candidate_key,
+            name=name,
+            institution=institution,
+            scientific_fit=fit,
+            equipment_compatibility=compat,
+            funding=funding,
+            unmet_need=need,
+            commercial_timing=timing,
+            disqualifying_evidence=disq,
+            qualification_level=level,
+            disposition="unresolved",
+            verified_facts=tuple(verified),
+            inferences=tuple(inferences),
+            supporting_evidence=supporting,
+            contradictory_evidence=contradictory,
+            unresolved_questions=tuple(unresolved_q),
+            evidence_source_ids=source_ids,
+            rationale="Disqualifier check is unresolved; cannot assign clean commercial qualification.",
+        )
+
+    if level == "L4":
+        disposition = "qualified"
+    elif level == "L3" or (level == "L2" and need == "supported"):
+        disposition = "promising"
+    elif level in ("L1", "L2"):
+        disposition = "unresolved"
+    else:
+        disposition = "unresolved"
+
+    return CommercialAssessment(
+        candidate_key=candidate_key,
+        name=name,
+        institution=institution,
+        scientific_fit=fit,
+        equipment_compatibility=compat,
+        funding=funding,
+        unmet_need=need,
+        commercial_timing=timing,
+        disqualifying_evidence=disq,
+        qualification_level=level,
+        disposition=disposition,
+        verified_facts=tuple(verified),
+        inferences=tuple(inferences),
+        supporting_evidence=supporting,
+        contradictory_evidence=contradictory,
+        unresolved_questions=tuple(unresolved_q),
+        evidence_source_ids=source_ids,
+        rationale=f"Verified {len(verified)} quote-backed facts; level={level}, disposition={disposition}.",
     )

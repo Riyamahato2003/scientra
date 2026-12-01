@@ -1,0 +1,578 @@
+"""Bounded Scientra retrieval, persistent task state & batch observation gateway for Hermes AIAgent."""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
+
+from app.cp5.evidence import Journal, exact_quote
+from app.research_harness.web import WebResearch, evidence_navigation_preview, public_url
+
+OBSERVATION_DIMENSIONS = frozenset(
+    {
+        "scientific_fit",
+        "equipment_compatibility",
+        "funding",
+        "unmet_need",
+        "commercial_timing",
+        "disqualifying_evidence",
+        "role_activity",
+    }
+)
+OBSERVATION_STATUSES = frozenset({"supported", "partial", "unresolved", "contradicted", "disqualified"})
+
+
+def _candidate_key(name: str, institution: str) -> str:
+    norm = re.sub(r"[^a-z0-9]+", "_", f"{name}_{institution}".casefold()).strip("_")
+    return norm[:120] or "unknown"
+
+
+class TaskStore:
+    """Thread-safe, resumable per-candidate investigation task state."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.RLock()
+        self.tasks: dict[str, dict[str, Any]] = {}
+        if self.path.exists():
+            try:
+                loaded = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("tasks"), dict):
+                    self.tasks = loaded["tasks"]
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(
+            json.dumps({"updated_at": datetime.now(timezone.utc).isoformat(), "tasks": self.tasks}, indent=2),
+            encoding="utf-8",
+        )
+        tmp.replace(self.path)
+
+    def ensure_task(self, candidate_key: str, name: str, institution: str, *, priority: str = "normal") -> dict[str, Any]:
+        with self._lock:
+            if candidate_key not in self.tasks:
+                self.tasks[candidate_key] = {
+                    "candidate_key": candidate_key,
+                    "name": name,
+                    "institution": institution,
+                    "priority": priority,
+                    "status": "pending",
+                    "attempts": 0,
+                    "api_calls": 0,
+                    "total_tokens": 0,
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "elapsed_s": 0.0,
+                    "stop_reason": None,
+                    "error": None,
+                }
+                self._save()
+            return dict(self.tasks[candidate_key])
+
+    def mark_running(self, candidate_key: str) -> None:
+        with self._lock:
+            t = self.tasks[candidate_key]
+            t["status"] = "running"
+            t["attempts"] += 1
+            t["started_at"] = datetime.now(timezone.utc).isoformat()
+            self._save()
+
+    def mark_finished(
+        self,
+        candidate_key: str,
+        *,
+        status: Literal["completed", "incomplete", "failed"],
+        api_calls: int,
+        total_tokens: int,
+        prompt_tokens: int,
+        completion_tokens: int,
+        elapsed_s: float,
+        stop_reason: str | None = None,
+        error: str | None = None,
+    ) -> None:
+        with self._lock:
+            t = self.tasks[candidate_key]
+            t["status"] = status
+            t["api_calls"] += api_calls
+            t["total_tokens"] += total_tokens
+            t["prompt_tokens"] += prompt_tokens
+            t["completion_tokens"] += completion_tokens
+            t["elapsed_s"] = round(t["elapsed_s"] + elapsed_s, 2)
+            t["stop_reason"] = stop_reason
+            t["error"] = error
+            t["completed_at"] = datetime.now(timezone.utc).isoformat()
+            self._save()
+
+
+class ObservationStore:
+    """Thread-safe, resumable, file-backed incremental candidate observation store."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.RLock()
+        self.candidates: dict[str, dict[str, Any]] = {}
+        if self.path.exists():
+            try:
+                loaded = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("candidates"), dict):
+                    self.candidates = loaded["candidates"]
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".json.tmp")
+        payload = {"updated_at": datetime.now(timezone.utc).isoformat(), "candidates": self.candidates}
+        tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def record(
+        self,
+        *,
+        candidate_name: str,
+        institution: str,
+        dimension: str,
+        status: str,
+        summary: str,
+        source_id: str,
+        source_url: str,
+        source_route: str,
+        retrieved_at: str,
+        quote: str,
+        source_date: str | None = None,
+    ) -> dict[str, Any]:
+        key = _candidate_key(candidate_name, institution)
+        entry = {
+            "dimension": dimension,
+            "status": status,
+            "summary": summary.strip()[:600],
+            "source_id": source_id,
+            "source_url": source_url,
+            "source_route": source_route,
+            "retrieved_at": retrieved_at,
+            "source_date": source_date,
+            "quote": quote.strip()[:800],
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self._lock:
+            cand = self.candidates.setdefault(
+                key,
+                {
+                    "candidate_key": key,
+                    "name": candidate_name.strip(),
+                    "institution": institution.strip(),
+                    "observations": [],
+                },
+            )
+            for existing in cand["observations"]:
+                if (
+                    existing["dimension"] == entry["dimension"]
+                    and existing["source_id"] == entry["source_id"]
+                    and existing["quote"] == entry["quote"]
+                ):
+                    return {"status": "already_recorded", "candidate_key": key}
+            cand["observations"].append(entry)
+            self._save()
+            return {
+                "status": "recorded",
+                "candidate_key": key,
+                "total_observations": len(cand["observations"]),
+            }
+
+
+def _to_parallel_search_queries(query: str) -> tuple[str, ...]:
+    """Build 1-2 valid 3-6 word Parallel search_queries from a free-text query."""
+    words = [w for w in re.sub(r"[^\w.:/-]+", " ", query).split() if w]
+    if len(words) < 3:
+        return ()
+    if len(words) <= 6:
+        return (" ".join(words),)
+    q1 = " ".join(words[:6])
+    rem = words[6:]
+    if len(rem) >= 3:
+        q2 = " ".join(rem[:6])
+        return (q1, q2)
+    return (q1,)
+
+
+class ScientraRetrievalGateway:
+    """Exposes Scientra's bounded web, OpenAlex, fetch, read, and batch observation tools."""
+
+    def __init__(
+        self,
+        *,
+        web: WebResearch,
+        journal: Journal,
+        observations: ObservationStore,
+        parallel_client: Any = None,
+    ) -> None:
+        self.web = web
+        self.journal = journal
+        self.observations = observations
+        self.parallel_client = parallel_client
+        self._lock = threading.RLock()
+        self._parallel_cache: dict[str, dict[str, Any]] = {}
+        self.stats: dict[str, int] = {
+            "parallel_search_calls": 0,
+            "parallel_search_failures": 0,
+            "parallel_extract_calls": 0,
+            "exa_search_calls": 0,
+            "exa_search_failures": 0,
+            "openalex_search_calls": 0,
+            "openalex_failures": 0,
+            "direct_fetch_calls": 0,
+            "direct_fetch_failures": 0,
+            "access_restricted_denials": 0,
+            "cache_hits": 0,
+            "rate_limit_errors": 0,
+            "read_calls": 0,
+            "observations_recorded": 0,
+            "observations_rejected": 0,
+        }
+
+    def web_search(self, query: str) -> dict[str, Any]:
+        norm = " ".join(query.split()).casefold()
+        if self.parallel_client is not None:
+            with self._lock:
+                if norm in self._parallel_cache:
+                    self.stats["cache_hits"] += 1
+                    return {**self._parallel_cache[norm], "cached": True}
+            sq = _to_parallel_search_queries(query)
+            if sq:
+                with self._lock:
+                    self.stats["parallel_search_calls"] += 1
+                try:
+                    resp = self.parallel_client.search(
+                        {"objective": query[:400], "search_queries": list(sq)}
+                    )
+                    hits = []
+                    for h in resp.hits[:8]:
+                        try:
+                            u = public_url(h.url)
+                        except (ValueError, TypeError):
+                            continue
+                        self.web.discovered.add(u)
+                        hits.append(
+                            {
+                                "url": u,
+                                "title": (h.title or "")[:180],
+                                "snippet": " ".join(h.excerpts)[:240],
+                            }
+                        )
+                    out = {"status": "ok", "provider": "parallel_keyed", "query": query, "hits": hits}
+                    with self._lock:
+                        self._parallel_cache[norm] = out
+                    self.journal.event("web_search_result", out)
+                    return out
+                except Exception as exc:
+                    with self._lock:
+                        self.stats["parallel_search_failures"] += 1
+                        if "rate" in str(exc).casefold() or "429" in str(exc):
+                            self.stats["rate_limit_errors"] += 1
+
+        # Fallback to WebResearch.search (Exa / Parallel keyless)
+        with self._lock:
+            self.stats["exa_search_calls"] += 1
+        res = self.web.search(query)
+        if res.get("cached"):
+            with self._lock:
+                self.stats["cache_hits"] += 1
+        if res.get("status") == "provider_transient_error":
+            time.sleep(1.0)
+            res = self.web.search(query)
+        if res.get("status") != "ok":
+            with self._lock:
+                self.stats["exa_search_failures"] += 1
+        return res
+
+    def openalex_search(self, query: str) -> dict[str, Any]:
+        with self._lock:
+            self.stats["openalex_search_calls"] += 1
+        res = self.web.search_openalex(query)
+        if res.get("cached"):
+            with self._lock:
+                self.stats["cache_hits"] += 1
+        if res.get("status") != "ok":
+            with self._lock:
+                self.stats["openalex_failures"] += 1
+        return res
+
+    def fetch_source(self, url: str, route: Literal["direct", "provider"] = "direct") -> dict[str, Any]:
+        if route == "direct":
+            with self._lock:
+                self.stats["direct_fetch_calls"] += 1
+        else:
+            with self._lock:
+                self.stats["parallel_extract_calls"] += 1
+        res = self.web.fetch(url, route=route)
+        if res.get("cached"):
+            with self._lock:
+                self.stats["cache_hits"] += 1
+        status = res.get("status")
+        # Never use provider extract fallback to evade explicit source access restrictions
+        if status in ("restricted_or_challenge", "http_error") or res.get("status_code") in (401, 403, 451):
+            with self._lock:
+                self.stats["access_restricted_denials"] += 1
+            return res
+        # Only fall back to provider extract for empty/JS-shell pages when URL is NOT denied
+        if (
+            route == "direct"
+            and status == "empty_source"
+            and url not in self.web.denied
+            and self.web.summary().get("extract_remaining", 0) > 0
+            and not self.web.provider_stopped
+        ):
+            with self._lock:
+                self.stats["parallel_extract_calls"] += 1
+            res = self.web.fetch(url, route="provider")
+        if res.get("status") != "ok":
+            with self._lock:
+                self.stats["direct_fetch_failures"] += 1
+            return res
+        sid = res.get("source_id")
+        if sid and sid in self.web.sources:
+            src = self.web.sources[sid]
+            return {
+                "status": "ok",
+                "source_id": sid,
+                "url": src["url"],
+                "route": src["route"],
+                "retrieved_at": src["retrieved_at"],
+                "length": len(src["text"]),
+                "preview": evidence_navigation_preview(src["text"], max_chars=1400),
+            }
+        return res
+
+    def read_source(self, source_id: str, start: int = 0, length: int = 3000) -> dict[str, Any]:
+        with self._lock:
+            self.stats["read_calls"] += 1
+        bounded_len = max(1, min(int(length), 4000))
+        return self.web.read(source_id, start=max(0, int(start)), length=bounded_len)
+
+    def record_observation(
+        self,
+        *,
+        candidate_name: str,
+        institution: str,
+        dimension: str,
+        status: str,
+        summary: str,
+        source_id: str,
+        quote: str,
+        source_date: str | None = None,
+    ) -> dict[str, Any]:
+        if dimension not in OBSERVATION_DIMENSIONS:
+            with self._lock:
+                self.stats["observations_rejected"] += 1
+            return {"status": "invalid_dimension", "allowed": sorted(OBSERVATION_DIMENSIONS)}
+        if status not in OBSERVATION_STATUSES:
+            with self._lock:
+                self.stats["observations_rejected"] += 1
+            return {"status": "invalid_status", "allowed": sorted(OBSERVATION_STATUSES)}
+        src = self.web.sources.get(source_id)
+        if src is None:
+            with self._lock:
+                self.stats["observations_rejected"] += 1
+            return {"status": "unknown_source_id", "source_id": source_id}
+        if not exact_quote(quote, src["text"]):
+            with self._lock:
+                self.stats["observations_rejected"] += 1
+            return {
+                "status": "quote_not_found_in_source",
+                "source_id": source_id,
+                "hint": "Call scientra_read_source and copy an exact verbatim substring.",
+            }
+        out = self.observations.record(
+            candidate_name=candidate_name,
+            institution=institution,
+            dimension=dimension,
+            status=status,
+            summary=summary,
+            source_id=source_id,
+            source_url=src["url"],
+            source_route=src["route"],
+            retrieved_at=src["retrieved_at"],
+            quote=quote,
+            source_date=source_date,
+        )
+        if out["status"] in ("recorded", "already_recorded"):
+            with self._lock:
+                self.stats["observations_recorded"] += 1
+            self.journal.event(
+                "hermes_observation_recorded",
+                {
+                    "candidate_key": out["candidate_key"],
+                    "dimension": dimension,
+                    "status": status,
+                    "source_id": source_id,
+                },
+            )
+        return out
+
+    def record_observations_batch(self, observations: list[dict[str, Any]]) -> dict[str, Any]:
+        """Validate and record a batch of candidate observations, returning per-item results."""
+        if not isinstance(observations, list) or not observations:
+            return {"status": "invalid_batch", "results": []}
+        results = []
+        for idx, item in enumerate(observations[:20]):
+            if not isinstance(item, dict):
+                results.append({"index": idx, "status": "invalid_item"})
+                continue
+            try:
+                res = self.record_observation(
+                    candidate_name=str(item["candidate_name"]),
+                    institution=str(item["institution"]),
+                    dimension=str(item["dimension"]),
+                    status=str(item["status"]),
+                    summary=str(item["summary"]),
+                    source_id=str(item["source_id"]),
+                    quote=str(item["quote"]),
+                    source_date=item.get("source_date"),
+                )
+            except KeyError as exc:
+                res = {"status": "missing_field", "field": str(exc)}
+            results.append({"index": idx, "dimension": item.get("dimension"), **res})
+        return {"status": "ok", "results": results}
+
+
+def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) -> None:
+    """Register Scientra's bounded tools into Hermes's tool registry under toolset 'scientra'."""
+
+    def _wrap(fn):
+        def _handler(args: dict, **kwargs) -> str:
+            return json.dumps(fn(**args), ensure_ascii=False)
+
+        return _handler
+
+    registry.register(
+        name="scientra_web_search",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_web_search",
+            "description": "Search the general public web (official .ac.in/.res.in pages, grants, lab facilities, procurement disqualifiers). Never falls back to OpenAlex.",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "3-30 word search query."}},
+                "required": ["query"],
+            },
+        },
+        handler=_wrap(gateway.web_search),
+    )
+    registry.register(
+        name="scientra_openalex_search",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_openalex_search",
+            "description": "Search OpenAlex scholarly publications (India) to discover recent experimental papers and authors.",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "Scholarly keyword query."}},
+                "required": ["query"],
+            },
+        },
+        handler=_wrap(gateway.openalex_search),
+    )
+    registry.register(
+        name="scientra_fetch_source",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_fetch_source",
+            "description": "Safely fetch and archive a public URL (HTML or PDF) via DirectFetcher. Never bypasses access restrictions.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string"},
+                    "route": {"type": "string", "enum": ["direct", "provider"], "default": "direct"},
+                },
+                "required": ["url"],
+            },
+        },
+        handler=_wrap(gateway.fetch_source),
+    )
+    registry.register(
+        name="scientra_read_source",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_read_source",
+            "description": "Read a slice of an already-captured source by source_id.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "source_id": {"type": "string"},
+                    "start": {"type": "integer", "default": 0},
+                    "length": {"type": "integer", "default": 4000},
+                },
+                "required": ["source_id"],
+            },
+        },
+        handler=_wrap(gateway.read_source),
+    )
+    registry.register(
+        name="scientra_record_observation",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_record_observation",
+            "description": "Record a single verified, verbatim-quote-backed observation into Scientra's persistent store.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "candidate_name": {"type": "string"},
+                    "institution": {"type": "string"},
+                    "dimension": {"type": "string", "enum": sorted(OBSERVATION_DIMENSIONS)},
+                    "status": {"type": "string", "enum": sorted(OBSERVATION_STATUSES)},
+                    "summary": {"type": "string"},
+                    "source_id": {"type": "string"},
+                    "quote": {"type": "string", "description": "Exact verbatim substring from source_id."},
+                    "source_date": {"type": "string", "description": "Explicit ISO date YYYY-MM-DD or YYYY if stated."},
+                },
+                "required": ["candidate_name", "institution", "dimension", "status", "summary", "source_id", "quote"],
+            },
+        },
+        handler=_wrap(gateway.record_observation),
+    )
+    registry.register(
+        name="scientra_record_observations_batch",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_record_observations_batch",
+            "description": "Validate and record multiple quote-backed observations in a single call.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "observations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "candidate_name": {"type": "string"},
+                                "institution": {"type": "string"},
+                                "dimension": {"type": "string", "enum": sorted(OBSERVATION_DIMENSIONS)},
+                                "status": {"type": "string", "enum": sorted(OBSERVATION_STATUSES)},
+                                "summary": {"type": "string"},
+                                "source_id": {"type": "string"},
+                                "quote": {"type": "string"},
+                                "source_date": {"type": "string"},
+                            },
+                            "required": ["candidate_name", "institution", "dimension", "status", "summary", "source_id", "quote"],
+                        },
+                    }
+                },
+                "required": ["observations"],
+            },
+        },
+        handler=_wrap(gateway.record_observations_batch),
+    )

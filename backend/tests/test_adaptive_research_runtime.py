@@ -553,10 +553,10 @@ def test_default_search_uses_openalex_when_public_provider_search_is_disabled(tm
         Action(operation="search", query="Indian thin film experimental research")
     )
 
-    assert result["provider"] == "openalex"
-    assert openalex_calls == [{"search": "Indian thin film experimental research", "per_page": 5}]
+    assert result["status"] == "search_budget_or_provider_stopped"
+    assert openalex_calls == []
     assert provider_calls == []
-    assert web.summary()["web_attempts"] == 1
+    assert web.summary()["web_attempts"] == 0
 
 
 def test_provider_and_openalex_share_combined_search_cap(tmp_path):
@@ -784,7 +784,11 @@ def test_openalex_receipts_stay_within_next_planner_context_limit(tmp_path):
     )
     for index in range(6):
         receipt = engine._dispatch(
-            Action(operation="search", query=f"India thin-film study query {index}")
+            Action(
+                operation="search",
+                route="openalex",
+                query=f"India thin-film study query {index}",
+            )
         )
         engine.recent_receipts.append(receipt)
 

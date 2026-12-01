@@ -1075,14 +1075,6 @@ class ResearchEngine:
         if action.operation == "search":
             if action.route == "openalex":
                 return self.web.search_openalex(action.query)
-            if action.route == "direct":
-                # The default route is the selected public web provider. When
-                # that route is deliberately disabled for a provider-neutral
-                # campaign, keep publication discovery useful through the
-                # separately budgeted OpenAlex lane.
-                usage = self.web.summary()
-                if usage["provider_search_remaining"] == 0 and usage["openalex_remaining"] > 0:
-                    return self.web.search_openalex(action.query)
             return self.web.search(action.query)
         if action.operation == "fetch":
             return self.web.fetch(action.url, action.route)

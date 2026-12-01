@@ -416,6 +416,7 @@ class WebResearch:
         self.openalex_stopped = False
         self.search_count = self.extract_count = self.direct_count = 0
         self.provider_stopped = False
+        self._provider_failures = 0
         self.search_cache: dict[str, dict] = {}
         self.sources: dict[str, dict] = {}
         self.seen_urls: dict[tuple[str, str], dict] = {}
@@ -468,10 +469,16 @@ class WebResearch:
                         }
                     )
                 result = {"status": "ok", "query": query, "hits": hits}
+                self._provider_failures = 0
                 self.search_cache[normalized] = result
             except Exception as exc:
-                self.provider_stopped = True
-                result = {"status": "provider_stopped", "error_type": type(exc).__name__}
+                self._provider_failures += 1
+                if self._provider_failures >= 3 or "worker stopped" in str(exc):
+                    self.provider_stopped = True
+                result = {
+                    "status": "provider_stopped" if self.provider_stopped else "provider_transient_error",
+                    "error_type": type(exc).__name__,
+                }
             self.journal.event("web_search_result", result)
             return result
 
@@ -781,13 +788,13 @@ class WebResearch:
                 try:
                     rows = self.provider.extract(url)
                     if len(rows) != 1 or rows[0].get("error"):
-                        self.provider_stopped = True
                         self.denied.add(url)
-                        receipt = {"status": "provider_extract_stopped"}
+                        receipt = {"status": "provider_extract_failed"}
                     else:
                         row = rows[0]
                         if public_url(row["url"]) != url:
                             raise ValueError("provider returned unexpected source URL")
+                        self._provider_failures = 0
                         receipt = self._capture(
                             url,
                             str(row.get("content") or ""),
@@ -795,10 +802,14 @@ class WebResearch:
                             locator="provider extract; original completeness unverified",
                         )
                 except Exception as exc:
-                    self.provider_stopped = True
+                    self._provider_failures += 1
+                    if self._provider_failures >= 3 or "worker stopped" in str(exc):
+                        self.provider_stopped = True
                     self.denied.add(url)
                     receipt = {
-                        "status": "provider_extract_stopped",
+                        "status": "provider_extract_stopped"
+                        if self.provider_stopped
+                        else "provider_extract_failed",
                         "error_type": type(exc).__name__,
                     }
             else:

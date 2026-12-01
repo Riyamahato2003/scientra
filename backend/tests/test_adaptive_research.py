@@ -399,9 +399,11 @@ def test_provider_failure_does_not_rotate(tmp_path):
 
     p = Broken()
     w = WebResearch(p, Journal(tmp_path / "r"), Limits())
-    assert w.search("Indian thin films")["status"] == "provider_stopped"
-    assert w.search("Indian vacuum coating")["status"] == "search_budget_or_provider_stopped"
-    assert len(p.calls) == 1
+    assert w.search("Indian thin films")["status"] == "provider_transient_error"
+    assert w.search("Indian vacuum coating")["status"] == "provider_transient_error"
+    assert w.search("Indian PVD systems")["status"] == "provider_stopped"
+    assert w.search("Indian MBE labs")["status"] == "search_budget_or_provider_stopped"
+    assert len(p.calls) == 3
 
 
 def test_provider_route_check_counts_one_discovered_extract(tmp_path):
