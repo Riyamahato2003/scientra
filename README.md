@@ -1,54 +1,44 @@
 # Scientra
 
-**Turning scientific intelligence into revenue.**
+**Scientific revenue intelligence for the instrumentation industry.**
 
-An India-first, evidence-backed commercial intelligence platform for global scientific instrument manufacturers and Indian distributors. Initial focus: thin-film deposition and materials science.
+An India-first, evidence-backed research prototype that connects manufacturer product understanding, scientific discovery, independent verification and commercial qualification.
 
-**Status:** Checkpoint 1 foundation only. No live data, agents, qualified opportunities, compliance verdicts or customer accounts are implemented yet.
+## Current status
 
-## Start here
+The local application is integrated: public PDF intake, cited research assignments, owner-authorized adaptive investigation, candidate review, PostgreSQL persistence, evidence inspection and report export. Scientific lead-generation effectiveness and production security are not yet established. Results can be provisional, unresolved or rejected; publication relevance is not purchasing intent.
 
-- [Master blueprint v1.0](docs/master-blueprint.md) — original scope and 11 sections.
-- [Product requirements](docs/product-requirements.md)
-- [Technical architecture](docs/architecture.md)
-- [Agent design](docs/agent-architecture.md)
-- [Data model and source policy](docs/data-design.md)
-- [Checkpoint tracker](docs/checkpoints/README.md)
-- [Checkpoint 1 review](docs/checkpoints/01-foundation.md)
-- [Coding standards](CONTRIBUTING.md) and [agent instructions](AGENTS.md).
+See [development status](docs/checkpoints/README.md), [local setup](docs/local-development.md), [architecture](docs/architecture.md), [product requirements](docs/product-requirements.md), and [data model and source policy](docs/data-design.md).
 
-## Run locally
+## Local development
 
-Requires Docker with Compose v2, Node.js 22, and Python 3.12 for host-side tests. No API key or cloud account required.
+Use Python 3.12, Node.js 22, uv, and Docker with Compose v2.
 
-    docker compose up --build --wait
+For a basic service smoke test:
 
-Open http://localhost:3000 for the foundation status page and http://localhost:8000/docs for the API. GET /health/live checks the API; GET /health/ready checks real PostgreSQL connectivity, schema marker and pgvector. Ports bind to loopback only. The default database password is for disposable local development only.
+```sh
+docker compose up --build --wait
+```
 
-    docker compose logs
-    docker compose down
+Open http://localhost:3000 and check http://localhost:8000/health/ready. Fresh databases initialize migrations 001–005; do not reset existing database volumes just to apply new migrations.
 
-Keep the volume by default. SQL initialization runs on a fresh volume only. For schema changes add versioned migrations; never delete existing data casually.
+The full owner-gated research workspace requires the host-side setup described in [local development](docs/local-development.md). It uses the authorized local Codex App Server Luna route and permitted public sources. It is **not** a production or multi-tenant service.
 
-## Tests
+## Verify
 
-With Compose running, from repository root:
+```sh
+cd backend
+uv sync --frozen --python 3.12
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen pytest -q -rs
+cd ../frontend
+npm ci
+npm run lint
+npm run build -- --webpack
+npm run typecheck
+```
 
-    cd backend
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements-dev.txt
-    ruff check .
-    ruff format --check .
-    DATABASE_URL=postgresql://scientra:scientra_dev_only@localhost:5432/scientra pytest
-    cd ../frontend
-    npm install
-    npm run lint
-    npm run typecheck
-    npm run build
-    npx playwright install chromium
-    npm run test:e2e
+Use a disposable database for integration tests, setting both DATABASE_URL and SCIENTRA_TEST_DATABASE_URL. Retained historical scientific corpora are not included in this public source repository. Their tests explicitly report skips when the required historical data is unavailable. See [evaluation guidance](evaluations/README.md). No scientific acceptance follows from synthetic or historical replay tests.
 
-The GitHub Actions foundation workflow is intended to exercise these checks against real services. Do not claim successful execution without a recorded passing run. Dependency ranges are initial compatibility constraints; resolved lockfiles and image digests remain a review item before customer deployment.
-
-Do not expose this development stack publicly. Cloud hosting, Supabase Auth, protected tenant data, and production secrets are later checkpoints.
+Do not expose local prototype endpoints or process private customer documents. Production tenant isolation, source reuse permissions, human scientific acceptance and commercial pilots remain release gates.

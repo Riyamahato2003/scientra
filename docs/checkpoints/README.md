@@ -1,20 +1,20 @@
-# Master checkpoint tracker
+# Development checkpoints
 
-Baseline: [master-blueprint.md](../master-blueprint.md). Status: 1/12 owner-approved. Checkpoint 1 passed CI and was merged on 2026-11-27. Checkpoint 2 has not started; begin only upon owner instruction.
+The main branch contains the consolidated local research application. Engineering implementation and formal scientific/commercial acceptance are different.
 
-| CP | Work | Gate |
-|---|---|---|
-| 1 | Repository, product requirements, architecture, frontend/backend/database, standards, tests | All base services run and communicate; owner approval |
-| 2 | Data access, permissions, ingestion, source provenance | Real traceable scientific records |
-| 3 | Scientific entities, relationships, duplicates and conflicts | Accurate evidence-linked knowledge graph |
-| 4 | Catalogue ingestion, taxonomy, documented capabilities | Product profiles without invented specifications |
-| 5 | Deep Agents supervisor/specialists, tools, budgets, checkpointing and tracing; baseline | Real investigations within budget |
-| 6 | Matching, buying signals, six levels, independent verification | Top-20 relevance ≥80%, all material claims evidence-linked |
-| 7 | Competitor installations, procurement, market gap, monitoring | Verifiable manufacturer-specific market map |
-| 8 | Onboarding, search, opportunity feed, evidence, reports, distributor access | End-to-end core customer workflow |
-| 9 | Manufacturer-issued compliance review, numeric and wording mismatches | Benchmark critical discrepancies flagged; no commitments invented |
-| 10 | Temporal benchmark, cost, security and tenant isolation | Quality/security/cost acceptance checks pass |
-| 11 | Deploy, onboard, live opportunities, pricing | Target ≥1 paid pilot |
-| 12 | Feedback, RFQs/meetings/pipeline, ranking and expansion | Recurring commercial value demonstrated |
+| Checkpoint | Current status |
+|---|---|
+| CP1 Foundation | Historically accepted; integrated stack retained. |
+| CP2 Scientific data | Partial. Frozen original-evidence gate remains 8/50 vs 45/50. |
+| CP3 Knowledge graph | Partial. Transactional adaptive persistence implemented; live identity accuracy and scientific breadth remain open. |
+| CP4 Product intelligence | Partial. Cited interpretation, configuration scope and research assignments implemented; frozen review 11/14, holdout not established. |
+| CP5 Research intelligence | Partial. Adaptive discovery, provisional publication extraction and candidate-specific follow-up implemented; no live supported new researcher yet. |
+| CP6 Opportunities | Partial. Qualification rules implemented; 16/20 independent human relevance gate unmet. |
+| CP7 Market intelligence | Partial. Equipment and market evidence contracts exist; reliable live enrichment remains open. |
+| CP8 Dashboard | Local workflow integrated, including persistence and export; tenant isolation pending. |
+| CP9 Compliance | Structured comparator implemented; actual customer-document workflow remains incomplete. |
+| CP10 Evaluation/security | Extensive local regressions; scientific benchmarking and production security pending. |
+| CP11 Pilot | Pending. |
+| CP12 Commercial learning | Pending. |
 
-For every checkpoint: read original full task list in master blueprint; record scope, changed files, exact test commands/results, traceability IDs, blockers, deviations and owner decision. Do not mark passing without evidence. All 7 roles, 6 qualification levels and all 12 checkpoints remain mandatory logical scope.
+The latest interpretation and research-strategy corrections were consolidated on 1 December 2026. Historical scientific reports, source captures and campaign ledgers are kept locally, not published in the public repository. No production deployment or customer traction is claimed.

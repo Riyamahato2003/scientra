@@ -2,9 +2,13 @@ import psycopg
 from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
+from app.commercial.showcase import router as showcase_router
 from app.config import Settings
+from app.workflow_local import router as workflow_router
 
 app = FastAPI(title="Scientra", version="0.1.0")
+app.include_router(showcase_router)
+app.include_router(workflow_router)
 
 
 class Health(BaseModel):
@@ -20,7 +24,7 @@ def database_ready() -> bool:
         with psycopg.connect(url, connect_timeout=3) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector'), "
-                "EXISTS (SELECT 1 FROM schema_versions WHERE version = 1)"
+                "(SELECT count(*) FROM schema_versions WHERE version BETWEEN 1 AND 5) = 5"
             )
             return cur.fetchone() == (True, True)
     except psycopg.Error:

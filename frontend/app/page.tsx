@@ -29,6 +29,10 @@ export default async function Home() {
       <p className="text-sm font-semibold uppercase tracking-widest">Checkpoint 01</p>
       <h1 className="mt-4 text-5xl font-semibold tracking-tight">Scientra</h1>
       <p className="mt-4 text-lg">Turning scientific intelligence into revenue.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <a href="/workflow" className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white">Open local research workflow</a>
+        <a href="/showcase" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium">Open replay dashboard</a>
+      </div>
       <section className="mt-10 rounded-xl border border-slate-300 bg-white p-6">
         <h2 className="text-xl font-semibold">Foundation status</h2>
         <p className="mt-4" role="status">

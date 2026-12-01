@@ -1,3 +1,7 @@
-# Evaluations
+# Evaluation guidance
 
-No benchmark data yet. CP5/6: compare 30 real accounts against baseline; CP10: historical holdout, no post-cutoff source leakage. Define reviewer labels and metrics before evaluating. Synthetic fixtures must be labeled; do not present them as market findings. See PRD and master blueprint for acceptance criteria.
+The public source repository contains deterministic and synthetic test code. Retained scientific source captures, raw researcher records, historical commercial assessments, private campaign ledgers and customer-path exports remain local.
+
+Use a read-only historical fixture root when reproducing frozen experiments. Missing optional historical artifacts are reported as skips, not passing scientific evidence. See the local development guide for environment configuration.
+
+Keep scientific relevance, current researcher identity, equipment requirements and commercial demand separate. The formal human-review and live research quality gates remain open.

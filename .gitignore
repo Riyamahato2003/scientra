@@ -12,4 +12,23 @@
 **/coverage/
 *.pyc
 *.tsbuildinfo
+/experiments/integration_results/staged_sources/korvus-hex-series-2025.pdf
+/experiments/foundation_activation/sources/**
 .DS_Store
+
+# Local evidence and overnight run logs are not committed by default.
+/experiments/scientific_research_runs/
+/experiments/overnight/
+
+/experiments/adaptive_research/
+# Private research artifacts, personal run ledgers, and generated browser/build outputs.
+/experiments/
+/evaluations/end_to_end/
+/evaluations/integrated_product/
+/evaluations/scientific_intelligence/
+/evaluations/adversarial_results/
+/work/
+/.playwright-cli/
+/frontend/.next.*/
+**/node_modules
+**/.local-workflow-data/

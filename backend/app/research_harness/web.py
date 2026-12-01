@@ -1,0 +1,900 @@
+"""Explicit provider ports, scoped web access, immutable source captures.
+
+Hermes MIT-licensed provider implementation is reused at runtime (not copied).
+No automatic failover on quota, access denials, or errors. Direct fetching uses
+existing pinned-IP retrieval; provider text is discovery evidence, not an
+authoritative direct copy of the original. No secret-bearing URLs or queries.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import queue
+import re
+import subprocess
+import tempfile
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import parse_qsl, urljoin, urlsplit
+
+from app.cp5.evidence import Journal, key
+from app.discovery.budget import BudgetExceeded, SharedSearchBudget
+from app.discovery.fetch import DirectFetcher
+from app.discovery.models import ProviderResponse
+from app.discovery.urls import canonicalize_url, resolve_public_destination
+from app.foundation_activation.documents import extract_document
+
+HERMES_REV = "cb07391753b64cb7132396272cc7b3f255ee16cd"
+SECRET = re.compile(
+    r"(api[_ -]?key|access[_ -]?token|authorization|password|bearer|signature|credential|secret)",
+    re.I,
+)
+LITERAL_URL = re.compile(r"https?://[^\s<>\"'`]+", re.I)
+DOI_IN_PATH = re.compile(r"(?i)(10\.\d{4,9}/[^/?#]+(?:/[^?#]*)?)")
+
+_NAVIGATION_CUES = (
+    ("author_byline", re.compile(r"(?im)^\s*authors?\s*$")),
+    ("affiliation", re.compile(r"(?im)^\s*affiliations?\s*$")),
+    ("abstract", re.compile(r"(?im)^\s*(?:\[#artAbst\]|abstract|summary)\s*$")),
+    (
+        "method_section",
+        re.compile(
+            r"(?im)^\s*(?:\d+(?:\.\d+)*\.?\s*)?"
+            r"(?:materials\s+and\s+methods|methods\s+and\s+materials|"
+            r"experimental(?:\s+(?:methods?|procedure|procedures|details))?|"
+            r"methodology|methods?)\s*[:.]?\s*$"
+        ),
+    ),
+)
+_ARTICLE_SECTION_LOCATION = re.compile(r"(?im)^\s*\[#([a-z0-9_-]+s\d+(?:-\d+)?)\]\s*$")
+_PROCESS_TEXT_CUE = re.compile(
+    r"\b(?:was|were|is|are)\s+"
+    r"(?:deposited|prepared|fabricated|characterized|measured|synthesized|"
+    r"grown|coated|used|utilized|employed|performed)\b",
+    re.I,
+)
+
+
+def evidence_navigation_preview(text: str, max_chars: int = 3200) -> str:
+    """Return bounded exact text windows around common scholarly section markers.
+
+    Offsets are character offsets into the retained source text. The cue labels
+    only identify a matching heading/marker; they make no assertion about the
+    evidence in the quoted slice.
+    """
+    if max_chars < 1:
+        return ""
+    # Too little room for a useful offset header; preserve the hard output cap.
+    if max_chars < 40:
+        return text[:max_chars]
+    candidates: list[tuple[int, int, str]] = []
+    # Text extracted from PDFs can flatten the title, DOI, byline, affiliations,
+    # and abstract into a single paragraph-like stream. Keep a bounded exact
+    # opening window even when later process cues are available so provenance
+    # and identity evidence is not displaced by method excerpts.
+    if re.match(r"^\s*\[PDF page 1\]", text, re.I):
+        candidates.append((0, min(len(text), 1400), "pdf_source_opening"))
+    abstract_offset: int | None = None
+    for cue, pattern in _NAVIGATION_CUES:
+        match = pattern.search(text)
+        if match is None:
+            continue
+        if cue == "abstract":
+            abstract_offset = match.start()
+        start = max(0, match.start() - 180)
+        end = min(len(text), max(match.end() + 460, start + 220))
+        candidates.append((start, end, cue))
+
+    process_start = (abstract_offset + 500) if abstract_offset is not None else 0
+    process_count = 0
+    for match in _PROCESS_TEXT_CUE.finditer(text, process_start):
+        start = max(0, match.start() - 220)
+        end = min(len(text), match.end() + 480)
+        candidates.append((start, end, "process_text_location"))
+        process_count += 1
+        if process_count == 2:
+            break
+
+    # IOP's retained HTML text uses stable article-section IDs rather than
+    # always exposing a textual heading. Surface a couple of exact locations
+    # after the abstract so planning can navigate body evidence without
+    # labeling those sections as Methods or drawing a claim from their content.
+    section_matches = []
+    for match in _ARTICLE_SECTION_LOCATION.finditer(text):
+        if abstract_offset is not None and match.start() <= abstract_offset:
+            continue
+        following = text[match.end() : match.end() + 1400]
+        if len(following.strip()) < 100:
+            continue
+        score = sum(
+            bool(re.search(term, following, re.I))
+            for term in (
+                r"method",
+                r"experiment",
+                r"deposi(?:t|tion)",
+                r"sputter",
+                r"fabricat",
+                r"substrate",
+                r"sample",
+                r"characteri[sz]",
+                r"measurement",
+            )
+        )
+        start = max(0, match.start() - 40)
+        end = min(len(text), match.end() + 900)
+        section_matches.append((score, start, end))
+    for _, start, end in sorted(section_matches, key=lambda item: (-item[0], item[1]))[:2]:
+        candidates.append((start, end, "article_section_location"))
+
+    if not candidates:
+        end = min(len(text), max(0, max_chars - 40))
+        label = f"[chars 0:{end}; cue=source_start]\n"
+        end = min(len(text), max(0, max_chars - len(label)))
+        return f"[chars 0:{end}; cue=source_start]\n{text[:end]}"
+
+    # Merge overlapping windows so a byline and its affiliations are not
+    # repeated as separate snippets.
+    merged: list[tuple[int, int, list[str]]] = []
+    for start, end, cue in sorted(candidates):
+        if merged and start <= merged[-1][1]:
+            old_start, old_end, cues = merged[-1]
+            merged[-1] = (old_start, max(old_end, end), [*cues, cue])
+        else:
+            merged.append((start, end, [cue]))
+
+    parts: list[str] = []
+    used = 0
+    for start, end, cues in merged:
+        snippet_end = end
+        label = f"[chars {start}:{snippet_end}; cues={','.join(cues)}]\n"
+        available = max_chars - used - len(label)
+        if available <= 0:
+            break
+        snippet_end = min(end, start + available)
+        if snippet_end <= start:
+            continue
+        label = f"[chars {start}:{snippet_end}; cues={','.join(cues)}]\n"
+        part = label + text[start:snippet_end]
+        parts.append(part)
+        used += len(part) + 1
+    return "\n".join(parts)
+
+
+def public_url(url: str) -> str:
+    canonical = canonicalize_url(url)
+    if any(SECRET.search(k) for k, _ in parse_qsl(urlsplit(canonical).query)):
+        raise ValueError("secret-bearing URL")
+    return canonical
+
+
+def _doi_work_key(url: str) -> str | None:
+    """Return a DOI key when a public locator embeds one in its path.
+
+    Publishers expose the same paper through endpoints such as ``/doi/pdf/<doi>``
+    and ``/content/pdf/<doi>.pdf`` as well as ``doi.org/<doi>``. Treat those as
+    one work for direct-fetch accounting so a denied or already captured paper
+    cannot consume the run's source budget again through an equivalent URL.
+    """
+    path = urlsplit(url).path
+    match = DOI_IN_PATH.search(path)
+    if match is None:
+        return None
+    doi = match.group(1).rstrip(".,;:!?)]}")
+    doi = re.sub(r"\.(?:pdf|html?)$", "", doi, flags=re.I)
+    return f"doi:{doi.casefold()}"
+
+
+def source_links(raw: bytes, base: str) -> list[str]:
+    """Expose bounded literal links in retrieved HTML, without fetching them."""
+    external_links: list[str] = []
+    internal_links: list[str] = []
+    base_host = (urlsplit(base).hostname or "").casefold()
+
+    class Collector(HTMLParser):
+        hidden_depth = 0
+
+        def add(self, value: str) -> None:
+            try:
+                target = public_url(urljoin(base, value))
+            except (ValueError, TypeError):
+                return
+            target_host = (urlsplit(target).hostname or "").casefold()
+            bucket = internal_links if target_host == base_host else external_links
+            if target != base and target not in external_links and target not in internal_links:
+                if len(bucket) < 40:
+                    bucket.append(target)
+
+        def handle_starttag(self, tag, attrs):
+            if tag in {"script", "style", "noscript"}:
+                self.hidden_depth += 1
+            if tag == "a":
+                href = dict(attrs).get("href")
+                if href and not href.startswith("#"):
+                    self.add(href)
+
+        def handle_endtag(self, tag):
+            if tag in {"script", "style", "noscript"} and self.hidden_depth:
+                self.hidden_depth -= 1
+
+        def handle_data(self, data):
+            if self.hidden_depth or len(external_links) >= 40 and len(internal_links) >= 40:
+                return
+            for candidate in LITERAL_URL.findall(data):
+                candidate = candidate.rstrip(".,;:!?)]}")
+                if candidate:
+                    self.add(candidate)
+
+    Collector().feed(raw.decode("utf-8", errors="replace"))
+    return (external_links + internal_links)[:40]
+
+
+class WebPort(Protocol):
+    name: str
+    mode: str
+
+    def search(self, query: str, limit: int) -> dict: ...
+    def extract(self, url: str) -> list[dict]: ...
+
+
+class HermesProvider:
+    """One isolated worker, pinned installed Hermes version, explicit free route."""
+
+    mode = "authorized_keyless_experiment"
+
+    def __init__(self, root: Path, provider: str, *, authorized: bool):
+        if not authorized:
+            raise ValueError("explicit provider permission is required")
+        if provider not in {"exa", "parallel"}:
+            raise ValueError("select exa or parallel")
+        self.name = provider
+        self.root = root.resolve()
+        rev = subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        if rev != HERMES_REV:
+            raise ValueError("Hermes revision changed; review the provider contract before use")
+        dirty = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(self.root),
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+                "--",
+                "plugins/web",
+                "agent/web_search_provider.py",
+                "agent/__init__.py",
+                "plugins/__init__.py",
+            ],
+            text=True,
+        )
+        if dirty.strip():
+            raise ValueError("Hermes provider source is modified")
+        interpreter = self.root / "venv/bin/python"
+        if not interpreter.is_file():
+            raise ValueError("Hermes venv is missing")
+        self._home = tempfile.TemporaryDirectory(prefix="scientra-hermes-web-")
+        home = self._home.name
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k
+            in {"PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"}
+        }
+        env.update(HOME=home, HERMES_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home)
+        self._events: queue.Queue = queue.Queue()
+        self._lock = threading.Lock()
+        self._process = subprocess.Popen(
+            [
+                str(interpreter),
+                "-I",
+                str(Path(__file__).with_name("hermes_worker.py")),
+                str(self.root),
+                provider,
+            ],
+            cwd=home,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
+
+        def read() -> None:
+            try:
+                for line in self._process.stdout:
+                    self._events.put(line)
+            finally:
+                self._events.put(None)
+
+        threading.Thread(target=read, daemon=True).start()
+        try:
+            if self._receive(20) != {"ready": True, "provider": provider}:
+                raise RuntimeError("Hermes worker handshake failed")
+        except BaseException:
+            self.close()
+            raise
+
+    def _receive(self, seconds: float) -> dict:
+        try:
+            line = self._events.get(timeout=seconds)
+        except queue.Empty:
+            self._process.kill()
+            raise TimeoutError("Hermes worker deadline") from None
+        if not line or len(line.encode()) > 3_100_000:
+            raise RuntimeError("Hermes worker invalid response")
+        return json.loads(line)
+
+    def _call(self, request: dict) -> Any:
+        with self._lock:
+            if self._process.poll() is not None:
+                raise RuntimeError("provider worker stopped; no automatic restart")
+            self._process.stdin.write(json.dumps(request) + "\n")
+            self._process.stdin.flush()
+            response = self._receive(45)
+            if not response.get("ok"):
+                raise RuntimeError("Hermes provider operation failed")
+            return response["data"]
+
+    def search(self, query: str, limit: int) -> dict:
+        return self._call({"operation": "search", "query": query, "limit": limit})
+
+    def extract(self, url: str) -> list[dict]:
+        # Provider-side DNS/redirect handling is outside our control; do not send
+        # local targets, private documents or previously restricted sources.
+        resolve_public_destination(public_url(url))
+        return self._call({"operation": "extract", "url": url})
+
+    def close(self) -> None:
+        p = self._process
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=3)
+        self._home.cleanup()
+
+
+@dataclass(frozen=True)
+class Limits:
+    search: int = 8
+    extract: int = 6
+    direct: int = 8
+    preview_chars: int = 3200
+    max_source_chars: int = 250_000
+
+
+class WebResearch:
+    """Host-owned dedup, per-run quotas, immutable capture and compact receipts.
+
+    Provider calls are counted before dispatch; OpenAlex HTTP retries reserve
+    individually in the shared search budget. Failed attempts remain charged.
+    A provider error stops further use of that provider for the run. Direct
+    access is not a fallback to evade provider/source restrictions.
+    """
+
+    def __init__(
+        self,
+        provider: WebPort,
+        journal: Journal,
+        limits: Limits,
+        *,
+        direct: DirectFetcher | None = None,
+        direct_attempts: Callable[[], int] | None = None,
+        openalex_search: Callable[[dict], ProviderResponse] | None = None,
+        openalex_limit: int = 0,
+        search_attempt_budget: SharedSearchBudget | None = None,
+        openalex_institution_country_code: str | None = None,
+        provider_search_limit: int | None = None,
+    ):
+        self.provider, self.journal, self.limits = provider, journal, limits
+        self.direct = direct
+        self._direct_attempts = direct_attempts
+        self.openalex_search = openalex_search
+        self.openalex_limit = openalex_limit
+        self.search_attempt_budget = search_attempt_budget
+        if openalex_institution_country_code is not None and not re.fullmatch(
+            r"[A-Z]{2}", openalex_institution_country_code
+        ):
+            raise ValueError("OpenAlex institution country code must be uppercase ISO alpha-2")
+        self.openalex_institution_country_code = openalex_institution_country_code
+        self.provider_search_limit = provider_search_limit
+        if provider_search_limit is not None and not 0 <= provider_search_limit <= limits.search:
+            raise ValueError("provider search limit must fit the shared search ceiling")
+        self.openalex_count = 0
+        self.openalex_stopped = False
+        self.search_count = self.extract_count = self.direct_count = 0
+        self.provider_stopped = False
+        self.search_cache: dict[str, dict] = {}
+        self.sources: dict[str, dict] = {}
+        self.seen_urls: dict[tuple[str, str], dict] = {}
+        self.direct_work_receipts: dict[str, dict] = {}
+        self.discovered: set[str] = set()
+        self.denied: set[str] = set()
+        self._lock = threading.RLock()
+
+    def search(self, query: str) -> dict:
+        query = " ".join(query.split())
+        if not 3 <= len(query.split()) <= 30 or len(query) > 250 or SECRET.search(query):
+            return {"status": "invalid_query"}
+        normalized = query.casefold()
+        # Serializes provider use and single-flights duplicate queries. Direct
+        # fetch can be parallelized separately without sharing provider session.
+        with self._lock:
+            if normalized in self.search_cache:
+                return {**self.search_cache[normalized], "cached": True}
+            if (
+                self.provider_stopped
+                or self.search_count >= self._provider_search_ceiling()
+                or self._search_attempt_count() >= self.limits.search
+            ):
+                return {"status": "search_budget_or_provider_stopped"}
+            if self.search_attempt_budget is not None:
+                try:
+                    self.search_attempt_budget.reserve_provider()
+                except BudgetExceeded:
+                    return {"status": "search_budget_or_provider_stopped"}
+            self.search_count += 1
+            self.journal.event(
+                "web_search_attempt", {"query": query, "provider": self.provider.name}
+            )
+            try:
+                raw = self.provider.search(query, 10)
+                if not raw.get("success"):
+                    raise RuntimeError("provider_error")
+                hits = []
+                for row in raw.get("data", {}).get("web", [])[:10]:
+                    try:
+                        url = public_url(row["url"])
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    self.discovered.add(url)
+                    hits.append(
+                        {
+                            "url": url,
+                            "title": str(row.get("title") or "")[:250],
+                            "snippet": str(row.get("description") or "")[:500],
+                        }
+                    )
+                result = {"status": "ok", "query": query, "hits": hits}
+                self.search_cache[normalized] = result
+            except Exception as exc:
+                self.provider_stopped = True
+                result = {"status": "provider_stopped", "error_type": type(exc).__name__}
+            self.journal.event("web_search_result", result)
+            return result
+
+    def search_openalex(self, query: str) -> dict:
+        query = " ".join(query.split())
+        if not 3 <= len(query.split()) <= 30 or len(query) > 250 or SECRET.search(query):
+            return {"status": "invalid_query"}
+        cache_key = "openalex:" + query.casefold()
+        with self._lock:
+            if cache_key in self.search_cache:
+                return {**self.search_cache[cache_key], "cached": True}
+            if (
+                self.openalex_search is None
+                or self.openalex_stopped
+                or self._openalex_attempt_count() >= self.openalex_limit
+                or self._search_attempt_count() >= self.limits.search
+            ):
+                return {"status": "openalex_budget_or_provider_stopped"}
+            self.openalex_count += 1
+            request = {"search": query, "per_page": 5}
+            if self.openalex_institution_country_code:
+                request["institution_country_code"] = self.openalex_institution_country_code
+            self.journal.event(
+                "web_search_attempt",
+                {
+                    "query": query,
+                    "provider": "openalex",
+                    "institution_country_code": self.openalex_institution_country_code,
+                },
+            )
+            try:
+                response = self.openalex_search(request)
+                hits = []
+                for hit in response.hits[:5]:
+                    try:
+                        work_url = public_url(hit.url)
+                    except (ValueError, TypeError):
+                        continue
+                    self.discovered.add(work_url)
+                    metadata = hit.provider_metadata
+                    discovery_context = None
+                    fetch_url = work_url
+                    if metadata:
+                        authors = []
+                        raw_authorships = metadata.get("authorships")
+                        if isinstance(raw_authorships, list):
+                            for authorship in raw_authorships[:3]:
+                                if not isinstance(authorship, dict):
+                                    continue
+                                institutions = authorship.get("institutions")
+                                if not isinstance(institutions, list):
+                                    institutions = []
+                                authors.append(
+                                    {
+                                        "author_name": str(authorship.get("author_name") or "")[
+                                            :160
+                                        ],
+                                        "author_id": str(authorship.get("author_id") or "")[:200],
+                                        "institutions": [
+                                            {
+                                                "display_name": str(item.get("display_name") or "")[
+                                                    :160
+                                                ],
+                                                "id": str(item.get("id") or "")[:200],
+                                                "country_code": str(item.get("country_code") or "")[
+                                                    :8
+                                                ],
+                                            }
+                                            for item in institutions[:1]
+                                            if isinstance(item, dict)
+                                        ],
+                                    }
+                                )
+                        best_oa = metadata.get("best_oa_location")
+                        public_locations = []
+                        location_is_oa = isinstance(best_oa, dict) and best_oa.get("is_oa") is True
+                        if location_is_oa:
+                            for location_key in ("landing_page_url", "pdf_url"):
+                                candidate_url = best_oa.get(location_key)
+                                if not isinstance(candidate_url, str) or not candidate_url:
+                                    continue
+                                try:
+                                    canonical = public_url(candidate_url)
+                                except (ValueError, TypeError):
+                                    continue
+                                self.discovered.add(canonical)
+                                public_locations.append({"kind": location_key, "url": canonical})
+                        if location_is_oa:
+                            # Prefer a direct, explicitly open-access location for inspection.
+                            # The DOI/Work URL remains separately available as a bibliographic
+                            # locator; neither OpenAlex metadata nor this URL selection is
+                            # claim evidence or a promise that the source is accessible. A
+                            # work-level OA flag cannot override a closed/unknown location flag.
+                            for location_key in ("pdf_url", "landing_page_url"):
+                                candidate_url = (
+                                    best_oa.get(location_key) if isinstance(best_oa, dict) else None
+                                )
+                                if not isinstance(candidate_url, str) or not candidate_url:
+                                    continue
+                                try:
+                                    fetch_url = public_url(candidate_url)
+                                except (ValueError, TypeError):
+                                    continue
+                                break
+                        excerpts = [
+                            str(value)[:400]
+                            for value in hit.excerpts[:1]
+                            if isinstance(value, str) and value
+                        ]
+                        discovery_context = {
+                            "source": "OpenAlex metadata; discovery only, not claim evidence",
+                            "work_id": str(metadata.get("work_id") or "")[:200],
+                            "doi": str(metadata.get("doi") or "")[:300],
+                            "publication_year": metadata.get("publication_year")
+                            if type(metadata.get("publication_year")) is int
+                            else None,
+                            "open_access": metadata.get("open_access")
+                            if isinstance(metadata.get("open_access"), dict)
+                            else {},
+                            "best_oa_location": {
+                                key: best_oa.get(key)
+                                for key in ("license", "is_oa", "version")
+                                if isinstance(best_oa, dict) and key in best_oa
+                            },
+                            "public_locations": public_locations[:2],
+                            "authors_and_publication_affiliations": authors,
+                            "abstract_discovery_excerpt": excerpts[0] if excerpts else "",
+                        }
+                    if fetch_url != work_url:
+                        self.discovered.add(fetch_url)
+                    hits.append(
+                        {
+                            "url": fetch_url,
+                            "work_url": work_url,
+                            "title": (hit.title or "")[:250],
+                            "published_at": hit.published_at.isoformat()
+                            if hit.published_at
+                            else None,
+                            "openalex_metadata_discovery_only": discovery_context,
+                        }
+                    )
+                receipt = {"status": "ok", "query": query, "provider": "openalex", "hits": hits}
+                self.search_cache[cache_key] = receipt
+            except Exception as exc:
+                self.openalex_stopped = True
+                receipt = {"status": "openalex_stopped", "error_type": type(exc).__name__}
+                error_code = getattr(exc, "code", None)
+                if isinstance(error_code, str) and re.fullmatch(r"[a-z_]{1,40}", error_code):
+                    receipt["error_code"] = error_code
+                error_reason = getattr(exc, "reason", None)
+                allowed_reasons = {
+                    "requests_per_second",
+                    "broad_boolean_query",
+                    "wide_or_filter",
+                    "semantic_search",
+                    "first_dollar",
+                    "daily_budget",
+                    "not_enough_credits",
+                }
+                if error_reason in allowed_reasons:
+                    receipt["error_reason"] = error_reason
+            self.journal.event("web_search_result", receipt)
+            return receipt
+
+    def _used_direct_attempts(self) -> int:
+        return self._direct_attempts() if self._direct_attempts else self.direct_count
+
+    def _provider_search_ceiling(self) -> int:
+        return (
+            self.limits.search if self.provider_search_limit is None else self.provider_search_limit
+        )
+
+    def _openalex_attempt_count(self) -> int:
+        if self.search_attempt_budget is not None:
+            return self.search_attempt_budget.openalex_attempts()
+        return self.openalex_count
+
+    def _search_attempt_count(self) -> int:
+        if self.search_attempt_budget is not None:
+            return self.search_attempt_budget.snapshot().reserved
+        return self.search_count + self.openalex_count
+
+    def _capture(
+        self, url: str, text: str, route: str, *, locator: str, original_sha256: str | None = None
+    ) -> dict:
+        # Store exact retained text; preserve explicit truncation rather than
+        # presenting a prefix as complete original source.
+        original_length = len(text)
+        retained = text[: self.limits.max_source_chars]
+        if not retained.strip():
+            return {"status": "empty_source", "url": url}
+        entry = {
+            "url": url,
+            "route": route,
+            "locator": locator,
+            "retrieved_at": datetime.now(UTC).isoformat(),
+            "text": retained,
+            "retained_sha256": hashlib.sha256(retained.encode()).hexdigest(),
+            "original_sha256": original_sha256,
+            "truncated": len(retained) < original_length,
+            "original_length": original_length,
+        }
+        sid = key("source", entry)
+        self.sources[sid] = entry
+        self.journal.event("web_source", {"source_id": sid, **entry})
+        return {
+            "status": "ok",
+            "source_id": sid,
+            "url": url,
+            "route": route,
+            "length": len(retained),
+            "truncated": entry["truncated"],
+            "preview": evidence_navigation_preview(retained, self.limits.preview_chars),
+        }
+
+    def fetch(self, url: str, route: str = "direct") -> dict:
+        try:
+            url = public_url(url)
+        except (ValueError, TypeError):
+            return {"status": "unsafe_url"}
+        with self._lock:
+            if url not in self.discovered:
+                return {"status": "url_not_discovered"}
+            work_key = _doi_work_key(url)
+            if route == "direct" and work_key in self.direct_work_receipts:
+                return {**self.direct_work_receipts[work_key], "cached": True}
+            if route == "provider" and work_key in self.direct_work_receipts:
+                return {**self.direct_work_receipts[work_key], "cached": True}
+            if url in self.denied:
+                return {"status": "source_restricted"}
+            cache_key = (url, route)
+            if cache_key in self.seen_urls:
+                return {**self.seen_urls[cache_key], "cached": True}
+            # A successful provider preview may be upgraded to the direct
+            # original. Never use a new route to rescue a denied source.
+            if route == "provider" and (url, "direct") in self.seen_urls:
+                return {**self.seen_urls[(url, "direct")], "cached": True}
+            if route == "direct":
+                if self.direct is None:
+                    return {"status": "direct_disabled"}
+                if self._used_direct_attempts() >= self.limits.direct:
+                    return {"status": "direct_budget_exhausted"}
+                self.direct_count += 1
+                self.journal.event("direct_fetch_attempt", {"url": url})
+                try:
+                    result = self.direct.fetch(url)
+                    if not result.accepted_as_evidence:
+                        self.denied.add(url)
+                        receipt = {"status": result.reason, "url": url}
+                        try:
+                            final_url = public_url(result.final_url)
+                            self.denied.add(final_url)
+                            receipt["final_url"] = final_url
+                        except (ValueError, TypeError):
+                            pass
+                    else:
+                        # Never execute HTML or scripts. Keep raw bytes with
+                        # content digest and derived page-aware text separately.
+                        final_url = public_url(result.final_url)
+                        ctype = next(
+                            (
+                                v.lower()
+                                for k, v in result.headers.items()
+                                if k.lower() == "content-type"
+                            ),
+                            "",
+                        )
+                        is_pdf = result.body.startswith(b"%PDF-")
+                        if not is_pdf and not (
+                            "html" in ctype or b"<html" in result.body[:2048].lower()
+                        ):
+                            raise ValueError("unsupported source media type")
+                        digest = hashlib.sha256(result.body).hexdigest()
+                        path = self.journal.path / "sources" / digest
+                        path.parent.mkdir(exist_ok=True)
+                        suffix = ".pdf" if result.body.startswith(b"%PDF-") else ".html"
+                        path = path.with_suffix(suffix)
+                        if not path.exists():
+                            path.write_bytes(result.body)
+                            path.chmod(0o600)
+                        doc = extract_document(path, source_url=final_url)
+                        text = "\n\n".join(f"[{p.locator}]\n{p.text}" for p in doc.pages)
+                        receipt = self._capture(
+                            final_url,
+                            text,
+                            "direct_public_source",
+                            locator="derived document text with page markers",
+                            original_sha256=digest,
+                        )
+                        if not is_pdf and receipt.get("status") == "ok":
+                            links = source_links(result.body, final_url)
+                            self.discovered.update(links)
+                            receipt["links"] = links
+                            self.journal.event(
+                                "source_links", {"source_id": receipt["source_id"], "links": links}
+                            )
+                except Exception as exc:
+                    receipt = {"status": "direct_fetch_failed", "error_type": type(exc).__name__}
+                    self.denied.add(url)
+            elif route == "provider":
+                if self.provider_stopped or self.extract_count >= self.limits.extract:
+                    return {"status": "extract_budget_or_provider_stopped"}
+                self.extract_count += 1
+                self.journal.event(
+                    "provider_extract_attempt", {"url": url, "provider": self.provider.name}
+                )
+                try:
+                    rows = self.provider.extract(url)
+                    if len(rows) != 1 or rows[0].get("error"):
+                        self.provider_stopped = True
+                        self.denied.add(url)
+                        receipt = {"status": "provider_extract_stopped"}
+                    else:
+                        row = rows[0]
+                        if public_url(row["url"]) != url:
+                            raise ValueError("provider returned unexpected source URL")
+                        receipt = self._capture(
+                            url,
+                            str(row.get("content") or ""),
+                            f"{self.provider.name}_provider_text",
+                            locator="provider extract; original completeness unverified",
+                        )
+                except Exception as exc:
+                    self.provider_stopped = True
+                    self.denied.add(url)
+                    receipt = {
+                        "status": "provider_extract_stopped",
+                        "error_type": type(exc).__name__,
+                    }
+            else:
+                return {"status": "unknown_route"}
+            self.seen_urls[cache_key] = receipt
+            if route == "direct" and work_key is not None:
+                self.direct_work_receipts[work_key] = receipt
+            self.journal.event("web_fetch_receipt", receipt)
+            return receipt
+
+    def read(self, source_id: str, start: int = 0, length: int = 4000) -> dict:
+        e = self.sources.get(source_id)
+        if e is None or start < 0 or not 1 <= length <= 8000 or start >= len(e["text"]):
+            return {"status": "invalid_source_or_range"}
+        text = e["text"][start : start + length]
+        return {
+            "status": "ok",
+            "source_id": source_id,
+            "start": start,
+            "end": start + len(text),
+            "text": text,
+            "route": e["route"],
+        }
+
+    def seed_denial(self, url: str) -> str:
+        """Carry an earlier source restriction into a later run without retrying it."""
+        normalized = public_url(url)
+        with self._lock:
+            self.denied.add(normalized)
+        return normalized
+
+    def summary(self) -> dict:
+        return {
+            "provider": self.provider.name,
+            "mode": self.provider.mode,
+            "search_attempts": self.search_count,
+            "openalex_search_attempts": self._openalex_attempt_count(),
+            "provider_search_remaining": max(
+                0,
+                min(
+                    self._provider_search_ceiling() - self.search_count,
+                    self.limits.search - self._search_attempt_count(),
+                ),
+            ),
+            "extract_url_attempts": self.extract_count,
+            "search_remaining": max(0, self.limits.search - self._search_attempt_count()),
+            "openalex_remaining": max(
+                0,
+                min(
+                    self.openalex_limit - self._openalex_attempt_count(),
+                    self.limits.search - self._search_attempt_count(),
+                ),
+            ),
+            "openalex_stopped": self.openalex_stopped,
+            "extract_remaining": max(0, self.limits.extract - self.extract_count),
+            "provider_stopped": self.provider_stopped,
+            "sources": len(self.sources),
+            "direct_enabled": self.direct is not None,
+            "direct_source_attempts": self.direct_count,
+            "direct_http_attempts": self._used_direct_attempts(),
+            "direct_remaining": max(0, self.limits.direct - self._used_direct_attempts()),
+            "web_attempts": (
+                self.search_count
+                + self._openalex_attempt_count()
+                + self.extract_count
+                + self._used_direct_attempts()
+            ),
+        }
+
+
+def verify_provider_route(web: WebResearch, query: str) -> dict:
+    """Exercise one counted search and extraction in the active provider session.
+
+    Extracted content remains candidate evidence; this check only establishes
+    that the selected route returned content for a URL it discovered.
+    """
+    search = web.search(query)
+    if search.get("status") != "ok":
+        return {"status": "failed", "stage": "search", "receipt": search}
+    hits = search.get("hits") or []
+    if not hits:
+        return {"status": "failed", "stage": "search", "reason": "no_public_hits"}
+    url = hits[0]["url"]
+    extraction = web.fetch(url, route="provider")
+    if extraction.get("status") != "ok":
+        return {
+            "status": "failed",
+            "stage": "extract",
+            "url": url,
+            "receipt": extraction,
+        }
+    result = {
+        "status": "ok",
+        "provider": web.provider.name,
+        "url": url,
+        "source_id": extraction["source_id"],
+    }
+    web.journal.event("provider_route_confirmed", result)
+    return result

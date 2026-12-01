@@ -1,5 +1,7 @@
 # Database
 
-PostgreSQL 16 + pgvector. Migration 001 creates the extension and version marker only. No scientific or private customer data yet. Compose applies SQL on first initialization. Future migrations must be versioned and tested against existing data; use a non-superuser app role and tenant policies before real data. Do not treat this local database user as a production role.
+PostgreSQL 16 + pgvector. Migrations 001–005 define the foundation, scientific knowledge graph, activation-budget events, equipment parameters and restore semantics. Fresh Compose databases apply them in filename order.
 
-Verify: `docker compose exec db psql -U scientra -d scientra -c "SELECT extversion FROM pg_extension WHERE extname='vector';"`
+For an existing database, review its version markers and back it up before applying missing migrations. Never reinitialize a valuable volume. The local development user is not a production role. Tenant authorization, data isolation and a restricted application role remain production gates.
+
+Verify the schema: `SELECT version FROM schema_versions ORDER BY version;` should include 1 through 5; `SELECT extversion FROM pg_extension WHERE extname='vector';` should return a version.

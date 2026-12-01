@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Scientra | Project foundation",
-  description: "Scientific revenue intelligence — development foundation.",
+  title: "Scientra | Research workspace",
+  description: "Evidence-backed scientific research and commercial qualification.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
