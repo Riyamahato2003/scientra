@@ -175,3 +175,42 @@ def test_lab_facility_accounts_without_pi_remain_distinct_and_eligible() -> None
     assert "csir cecri::solar energy materials lab" in keys
     eligible = [a for a in ranked if (a.lead_researcher or a.laboratory or a.commercial_signals) and a.institution != "Unknown Institution"]
     assert len(eligible) == 2
+
+
+def test_blinded_dossier_omits_validator_scores_and_dispositions(tmp_path) -> None:
+    from app.research_harness.adaptive_scout_comparison import (
+        DEFAULT_EXCLUDED_CANDIDATES,
+        write_blinded_dossiers_markdown,
+    )
+
+    assert "Nikhil Deep Gupta" in DEFAULT_EXCLUDED_CANDIDATES
+    assert "Santanu Manna" in DEFAULT_EXCLUDED_CANDIDATES
+
+    out = write_blinded_dossiers_markdown(
+        arm_a_report={
+            "validated_leads": [
+                {
+                    "researcher": "Dr. Fresh PI",
+                    "laboratory": "Thin Film Lab",
+                    "institution": "IISER Pune",
+                    "validation": {
+                        "report": {
+                            "buying_potential_score": 82,
+                            "commercial_disposition": "pursue_now",
+                            "why_future_purchase": "Establishing new perovskite lab.",
+                            "recommended_sales_action": "Discuss glovebox HEX config.",
+                            "supporting_evidence": ["New lab grant"],
+                            "contradictory_evidence": [],
+                            "weaknesses": [],
+                        }
+                    },
+                }
+            ]
+        },
+        arm_b_report={"validated_leads": []},
+        out_path=tmp_path / "blinded.md",
+    )
+    txt = out.read_text()
+    assert "Dr. Fresh PI" in txt
+    assert "pursue_now" not in txt
+    assert "82" not in txt

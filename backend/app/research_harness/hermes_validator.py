@@ -32,6 +32,7 @@ Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}
    - Existing equivalent equipment in the researcher's own lab without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100). NOTE: Existing *shared* equipment is NOT automatically a disqualifier if there is evidence of a distinct capability, access, configuration, or capacity requirement. Absence of equipment from a website is NOT evidence that it does not exist.
    - Scientific relevance without a credible future buying rationale (`scientific_relevance_without_buying_rationale=true`, max 49/100).
    - Emerging need with uncertain financial capacity (`uncertain_financial_capacity=true`, max 69/100). NOTE: Distinguish confirmed line-item equipment allocation from credible financial capacity; a public line-item equipment budget is NOT mandatory for an early-stage prospect if strong verified evidence supports a realistic purchasing pathway and emerging need.
+   - Apply caps ONLY when their conditions are supported. Distinguish missing information from negative evidence, technical compatibility from emerging equipment requirement, existing shared facilities from confirmed adequate access, and scientific improvement hypotheses from actual purchasing intent.
 3. **Score out of 100** (heuristic commercial priority score — NOT a statistical purchase probability; strong scientific fit or funding MUST NOT override unfavourable timing):
    - `scientific_product_compatibility` (0–20)
    - `emerging_equipment_requirement` (0–30)

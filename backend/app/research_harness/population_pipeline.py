@@ -516,6 +516,7 @@ def run_population_pipeline(
     max_promoted_total: int | None = None,
     register_queries: list[str] | None = None,
     max_register_sources: int = 12,
+    exclude_candidates: set[str] | None = None,
 ) -> dict[str, Any]:
     """Execute Milestone 3-5A end-to-end: paper intel + source-first registers + signals -> rank -> selective investigate + validate."""
     from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
@@ -651,10 +652,19 @@ def run_population_pipeline(
     )
 
     # Stage 4: Selective deep investigation + independent validation on top-K accounts (+ dynamic promotion)
+    norm_excludes = {normalize_researcher(x) for x in (exclude_candidates or set()) if normalize_researcher(x)}
+
+    def _is_excluded(a: RankedAccount) -> bool:
+        if not norm_excludes:
+            return False
+        candidates_to_check = [a.lead_researcher, a.laboratory, a.institution] + list(a.researchers)
+        return any(normalize_researcher(c) in norm_excludes for c in candidates_to_check if c)
+
     eligible = [
         a for a in ranked
         if (a.lead_researcher or a.laboratory or a.commercial_signals)
         and a.institution != "Unknown Institution"
+        and not _is_excluded(a)
     ]
     cap_total = max_promoted_total if max_promoted_total is not None else top_k
     cursor = min(top_k, len(eligible))
