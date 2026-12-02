@@ -581,9 +581,9 @@ def qualify_commercial_observations(
 
     if level == "L4":
         disposition = "qualified"
-    elif level == "L3" or (level == "L2" and need == "supported"):
+    elif (level == "L3" and need in ("supported", "partial")) or (level == "L2" and need == "supported"):
         disposition = "promising"
-    elif level in ("L1", "L2"):
+    elif level in ("L1", "L2", "L3"):
         disposition = "unresolved"
     else:
         disposition = "unresolved"

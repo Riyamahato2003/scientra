@@ -163,13 +163,14 @@ def test_qualification_separates_facts_inferences_promising_and_disqualified(tmp
             {"dimension": "equipment_compatibility", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "HEX thermal", "quote": "thermal evaporation of perovskite solar cells"},
             {"dimension": "role_activity", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "Assistant Professor", "quote": "Dr. X is Assistant Professor"},
             {"dimension": "funding", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "ANRF 2025-2028", "quote": "ANRF 2025-2028"},
+            {"dimension": "unmet_need", "status": "partial", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "Needs dedicated thermal evaporator for new perovskite line", "quote": "thermal evaporation of perovskite solar cells"},
             {"dimension": "disqualifying_evidence", "status": "supported", "source_id": sid, "source_url": "https://example.ac.in/lab", "summary": "No recent purchase found", "quote": "Dr. X is Assistant Professor"},
         ],
         sources=gw.web.sources,
     )
     assert promising.disposition == "promising"
     assert promising.qualification_level == "L3"
-    assert len(promising.verified_facts) == 5
+    assert len(promising.verified_facts) == 6
     assert len(promising.inferences) >= 2
 
     # Computational mismatch -> disqualified
@@ -200,6 +201,23 @@ def test_qualification_separates_facts_inferences_promising_and_disqualified(tmp
     )
     assert disq_override.disposition == "disqualified"
     assert disq_override.qualification_level == "disqualified"
+
+    # Funding + scientific_fit + clean disq WITHOUT a specific buying reason (unmet_need=unresolved) must NOT be promising
+    no_reason = qualify_commercial_observations(
+        candidate_key="pi_noreason",
+        name="Dr. Funded Only",
+        institution="Inst E",
+        observations=[
+            {"dimension": "role_activity", "status": "supported", "source_id": sid, "summary": "PI", "quote": "Dr. X is Assistant Professor"},
+            {"dimension": "scientific_fit", "status": "supported", "source_id": sid, "summary": "Fit", "quote": "thermal evaporation of perovskite solar cells"},
+            {"dimension": "equipment_compatibility", "status": "supported", "source_id": sid, "summary": "Compat", "quote": "thermal evaporation of perovskite solar cells"},
+            {"dimension": "funding", "status": "supported", "source_id": sid, "summary": "ANRF grant", "quote": "ANRF 2025-2028"},
+            {"dimension": "disqualifying_evidence", "status": "supported", "source_id": sid, "summary": "Clean", "quote": "Dr. X is Assistant Professor"},
+        ],
+        sources=gw.web.sources,
+    )
+    assert no_reason.qualification_level == "L3"
+    assert no_reason.disposition == "unresolved"
 
 
 def test_task_store_resume_persistence(tmp_path):
