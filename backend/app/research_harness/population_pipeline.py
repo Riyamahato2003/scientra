@@ -81,6 +81,19 @@ class PreliminaryScoreBreakdown(BaseModel):
     convergence_signals: list[str] = Field(default_factory=list)
 
 
+class TechnicalHypothesis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    material_or_sample: str = ""
+    existing_experimental_process: str = ""
+    limitation_or_requirement: str = ""
+    recommended_configuration: str = ""
+    expected_improvement: str = ""
+    alternative_methods: str = ""
+    supporting_evidence: list[str] = Field(default_factory=list)
+    claim_basis: Literal["explicit", "inferred", "none"] = "none"
+
+
 class RankedAccount(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -96,6 +109,8 @@ class RankedAccount(BaseModel):
     future_opportunity_papers: int = 0
     commercial_signals: list[CommercialSignal] = Field(default_factory=list)
     institution_context_signals: list[CommercialSignal] = Field(default_factory=list)
+    linked_papers: list[dict[str, Any]] = Field(default_factory=list)
+    technical_hypothesis: TechnicalHypothesis | None = None
     paper_titles: list[str] = Field(default_factory=list)
     pain_point_summaries: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
@@ -151,6 +166,89 @@ Your focused mission (max 6 iterations):
 4. Use `scientra_web_search`, `scientra_fetch_source`, and `scientra_read_source` (with `keywords`) to inspect primary sources and record verified facts with `scientra_record_observations_batch`.
 
 Return a concise factual brief covering: (a) responsible director/PI/coordinator, (b) existing equipment check, (c) future buying rationale & timing, (d) financial pathway, and (e) key uncertainties."""
+
+
+def _classify_process_modality(blob: str) -> str:
+    b = (blob or "").lower()
+    found: list[str] = []
+    checks = [
+        ("PVD (sputtering/thermal/e-beam evaporation)", ("sputter", "thermal evaporat", "e-beam", "physical vapor deposition", "pvd")),
+        ("MBE", ("molecular beam epitaxy", "mbe")),
+        ("ALD", ("atomic layer deposition", "ald")),
+        ("CVD", ("chemical vapor deposition", "cvd", "pecvd", "mocvd")),
+        ("PLD", ("pulsed laser deposition", "pld")),
+        ("Solution processing", ("spin coat", "spin-coat", "solution process", "sol-gel", "doctor blade", "spray pyrolysis")),
+        ("Electrochemical", ("electrodeposition", "electrochemical", "electropolymer", "pouch cell", "slurry coat")),
+    ]
+    for label, kws in checks:
+        if any(k in b for k in kws):
+            found.append(label)
+    return "; ".join(found) if found else "Unspecified experimental process"
+
+
+def build_technical_hypothesis(
+    recs: list[PaperEvidenceRecord],
+    sigs: list[CommercialSignal],
+    materials: list[str],
+    methods: list[str],
+) -> TechnicalHypothesis:
+    """Build an 8-part scientific product-matching hypothesis preserving explicit vs inferred distinction."""
+    ev_refs: list[str] = []
+    best_pm = None
+    best_pp = None
+    for r in recs:
+        if r.doi:
+            ev_refs.append(f"DOI:{r.doi} ({r.title[:70]})")
+        elif r.title:
+            ev_refs.append(r.title[:80])
+        if r.product_match and (r.product_match.addresses_pain_point or best_pm is None):
+            best_pm = r.product_match
+        for pp in r.pain_points:
+            if pp.attribution_is_authors_own_system and (pp.claim_type == "explicit_limitation" or best_pp is None):
+                best_pp = pp
+    for s in sigs[:3]:
+        ev_refs.append(f"[{s.signal_type}] {s.url}")
+
+    sig_blob = " ".join(f"{s.title} {s.summary} {s.verbatim_snippet}" for s in sigs)
+    proc_blob = " ".join(methods) + " " + sig_blob
+    modality = _classify_process_modality(proc_blob)
+
+    mat_str = ", ".join(materials[:6]) if materials else "Thin-film / device materials (from programme scope)"
+    if best_pm and best_pm.product_configuration:
+        rec_cfg = best_pm.product_configuration
+        exp_imp = best_pm.expected_scientific_improvement or best_pm.rationale
+        alt = best_pm.alternative_solutions or "Continue existing process or use shared facility"
+        lim = best_pp.description if best_pp else best_pm.rationale
+        basis: Literal["explicit", "inferred", "none"] = (
+            "explicit" if (best_pp and best_pp.claim_type == "explicit_limitation" and best_pm.addresses_pain_point) else "inferred"
+        )
+    elif sigs:
+        sb = sig_blob.lower()
+        if any(k in sb for k in ("glovebox", "glove box", "perovskite", "oled", "organic")):
+            rec_cfg = "Korvus HEX with ORCA organic/thermal evaporation and glovebox interface (conditional on unverified deposition gap)"
+        elif any(k in sb for k in ("cleanroom", "metalliz", "sputter", "nanofab", "vlsi", "photonic")):
+            rec_cfg = "Korvus HEX with Fission magnetron sputtering / mini e-beam (conditional on unverified deposition gap)"
+        elif any(k in sb for k in ("solid-state battery", "solid state battery", "electrolyte", "interlayer")):
+            rec_cfg = "None verified yet — battery programmes often use electrochemical/slurry routes; qualify whether vacuum thin-film PVD is required"
+        else:
+            rec_cfg = "None verified yet — requires experimental workflow confirmation"
+        lim = sigs[0].summary[:220]
+        exp_imp = "Potential controlled-atmosphere or multi-source thin-film deposition if programme requires vacuum PVD"
+        alt = "Solution processing, ALD/CVD, or existing shared/campus deposition facilities"
+        basis = "inferred" if any(k in sb for k in ("cleanroom", "glovebox", "sputter", "evaporat", "metalliz")) else "none"
+    else:
+        return TechnicalHypothesis(claim_basis="none")
+
+    return TechnicalHypothesis(
+        material_or_sample=mat_str,
+        existing_experimental_process=f"{modality}" + (f" ({', '.join(methods[:4])})" if methods else ""),
+        limitation_or_requirement=lim,
+        recommended_configuration=rec_cfg,
+        expected_improvement=exp_imp,
+        alternative_methods=alt,
+        supporting_evidence=ev_refs[:6],
+        claim_basis=basis,
+    )
 
 
 def _split_researchers(raw: str) -> list[str]:
@@ -432,6 +530,23 @@ def aggregate_and_rank_accounts(
         if has_negative_opp:
             reasons.append("negative_own_opportunity_signal")
 
+        linked_papers = [
+            {
+                "work_id": r.work_id,
+                "doi": r.doi,
+                "title": r.title,
+                "publication_year": r.publication_year,
+                "source_url": r.source_url,
+                "content_scope": r.content_scope,
+                "materials": r.materials[:8],
+                "existing_methods_instruments": r.existing_methods_instruments[:6],
+                "pain_points": [pp.model_dump(mode="json") for pp in r.pain_points[:4]],
+                "product_match": r.product_match.model_dump(mode="json") if r.product_match else None,
+            }
+            for r in recs[:6]
+        ]
+        tech_hyp = build_technical_hypothesis(recs, sigs, materials, methods)
+
         ranked.append(
             RankedAccount(
                 account_key=key,
@@ -446,6 +561,8 @@ def aggregate_and_rank_accounts(
                 future_opportunity_papers=opp_count,
                 commercial_signals=sigs,
                 institution_context_signals=ctx_sigs,
+                linked_papers=linked_papers,
+                technical_hypothesis=tech_hyp,
                 paper_titles=[r.title for r in recs[:6]],
                 pain_point_summaries=own_pps[:6],
                 materials=materials[:12],
@@ -484,7 +601,19 @@ def build_compact_evidence_packet(acct: RankedAccount, inv_summary: str) -> str:
         lines.append("Institution Context (NOT automatically attributed to this researcher):")
         for s in acct.institution_context_signals[:2]:
             lines.append(f"  - [{s.signal_type}] {s.summary} (Source: {s.url})")
-    if acct.paper_titles:
+    if acct.technical_hypothesis and acct.technical_hypothesis.claim_basis != "none":
+        th = acct.technical_hypothesis
+        lines.append(
+            f"Technical Hypothesis ({th.claim_basis}): Material={th.material_or_sample} | "
+            f"Process={th.existing_experimental_process} | Need={th.limitation_or_requirement[:180]} | "
+            f"Config={th.recommended_configuration[:180]}"
+        )
+    if acct.linked_papers:
+        lines.append("Linked Scientific Papers:")
+        for lp in acct.linked_papers[:3]:
+            doi_s = f"DOI:{lp['doi']} " if lp.get("doi") else ""
+            lines.append(f"  - {doi_s}{lp.get('title', '')[:100]} [{lp.get('content_scope', '')}]")
+    elif acct.paper_titles:
         lines.append(f"Publications ({acct.paper_count}): " + "; ".join(acct.paper_titles[:3]))
     if acct.pain_point_summaries:
         lines.append("Scientific Pain Points: " + "; ".join(acct.pain_point_summaries[:3]))
@@ -787,7 +916,17 @@ def _investigate_and_validate_accounts(
         seed_lines = [
             f"- Opportunity: {acct.account_key} | Preliminary Rank: {acct.rank_score}/100 ({', '.join(acct.rank_reasons)})",
         ]
-        if acct.paper_titles:
+        if acct.technical_hypothesis and acct.technical_hypothesis.claim_basis != "none":
+            th = acct.technical_hypothesis
+            seed_lines.append(
+                f"- Technical hypothesis ({th.claim_basis}): Material={th.material_or_sample} | "
+                f"Process={th.existing_experimental_process} | Config={th.recommended_configuration}"
+            )
+        if acct.linked_papers:
+            for lp in acct.linked_papers[:3]:
+                doi_s = f"DOI:{lp['doi']} " if lp.get("doi") else ""
+                seed_lines.append(f"- Paper: {doi_s}{lp.get('title', '')}")
+        elif acct.paper_titles:
             seed_lines.append(f"- Papers ({acct.paper_count}): {'; '.join(acct.paper_titles[:3])}")
         if acct.pain_point_summaries:
             seed_lines.append(f"- Own-system pain points: {'; '.join(acct.pain_point_summaries[:3])}")
@@ -850,6 +989,9 @@ def _investigate_and_validate_accounts(
                 "researcher": target_name,
                 "laboratory": acct.laboratory,
                 "institution": acct.institution,
+                "technical_hypothesis": acct.technical_hypothesis.model_dump(mode="json") if acct.technical_hypothesis else None,
+                "linked_papers": acct.linked_papers,
+                "commercial_signals": [s.model_dump(mode="json") for s in acct.commercial_signals],
                 "investigation_tokens": inv_res.get("total_tokens") or 0,
                 "validation": v_res,
             }

@@ -255,14 +255,24 @@ def write_blinded_dossiers_markdown(
             v = vl.get("validation") or {}
             rpt = v.get("report") or {}
             sd = vl.get("scout_dossier") or {}
+            th = vl.get("technical_hypothesis") or {}
+            lps = vl.get("linked_papers") or []
+            lp_text = "; ".join(
+                f"{'DOI:' + lp['doi'] + ' ' if lp.get('doi') else ''}{lp.get('title', '')} [{lp.get('content_scope', '')}]"
+                for lp in lps[:3]
+            )
             lines.extend(
                 [
                     f"## Opportunity {idx}: {vl.get('researcher')} — {vl.get('institution')}",
                     f"- **Discovery Arm:** {arm_label}",
                     f"- **Laboratory / Centre:** {vl.get('laboratory') or sd.get('laboratory') or 'Not specified'}",
-                    f"- **Scientific Research & Experimental Requirements:** {sd.get('scientific_requirements') or rpt.get('why_future_purchase') or 'See supporting evidence'}",
-                    f"- **Relevant Papers / Technical Limitations:** {sd.get('relevant_papers_and_limitations') or '; '.join(rpt.get('supporting_evidence', [])[:2])}",
-                    f"- **Recommended Product Configuration:** {sd.get('recommended_configuration') or 'Korvus HEX Series modular PVD'}",
+                    f"- **Material / Sample:** {th.get('material_or_sample') or sd.get('scientific_requirements') or 'Not specified'}",
+                    f"- **Existing Experimental Process:** {th.get('existing_experimental_process') or 'Not specified'}",
+                    f"- **Relevant Limitation / Requirement ({th.get('claim_basis', 'inferred')}):** {th.get('limitation_or_requirement') or sd.get('relevant_papers_and_limitations') or 'See supporting evidence'}",
+                    f"- **Relevant Papers (DOI & Scope):** {lp_text or sd.get('relevant_papers_and_limitations') or 'None linked'}",
+                    f"- **Specific Product Configuration:** {th.get('recommended_configuration') or sd.get('recommended_configuration') or 'None verified — requires experimental workflow confirmation'}",
+                    f"- **Expected Scientific Improvement:** {th.get('expected_improvement') or sd.get('expected_scientific_improvement') or 'Conditional on verified deposition gap'}",
+                    f"- **Alternative Methods:** {th.get('alternative_methods') or 'Solution processing / ALD / CVD / existing shared facilities'}",
                     f"- **Expected Scientific Improvement:** {sd.get('expected_scientific_improvement') or 'Controlled thin-film deposition / glovebox integration'}",
                     f"- **Future Purchasing Rationale & Timing:** {sd.get('future_purchasing_rationale') or rpt.get('why_future_purchase')}",
                     f"- **Credible Financial Pathway:** {sd.get('financial_pathway') or 'See supporting evidence'}",

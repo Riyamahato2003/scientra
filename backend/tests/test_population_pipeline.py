@@ -214,3 +214,49 @@ def test_blinded_dossier_omits_validator_scores_and_dispositions(tmp_path) -> No
     assert "Dr. Fresh PI" in txt
     assert "pursue_now" not in txt
     assert "82" not in txt
+
+
+def test_technical_hypothesis_distinguishes_modalities_and_propagates_doi() -> None:
+    rec = PaperEvidenceRecord(
+        work_id="https://openalex.org/W99",
+        doi="10.1000/ald-only",
+        title="ALD W-doped SnO2 TFTs",
+        publication_year=2025,
+        source_url="https://openalex.org/W99",
+        content_scope="full_text",
+        evidence_confidence="high",
+        full_text_source="openalex_grobid_xml",
+        lead_researchers=["Prof. Device PI"],
+        institutions=["IISER Pune"],
+        materials=["W-doped SnO2", "HfO2"],
+        existing_methods_instruments=["Atomic layer deposition (ALD)"],
+        pain_points=[
+            ScientificPainPoint(
+                category="integration",
+                description="Contact metal deposition required external facility.",
+                claim_type="explicit_limitation",
+                section="Methods",
+                verbatim_passage="Top contacts were deposited at an external cleanroom.",
+                attribution_is_authors_own_system=True,
+            )
+        ],
+        product_match=ProductCapabilityMatch(
+            product_configuration="Korvus HEX with mini e-beam evaporator for top metal contacts",
+            addresses_pain_point=True,
+            expected_scientific_improvement="In-house contact metallization without external wait times",
+            alternative_solutions="Continue using external cleanroom",
+            creates_future_opportunity=True,
+            rationale="Explicit external facility dependence for contact metallization.",
+        ),
+    )
+    ranked = aggregate_and_rank_accounts([rec], [])
+    assert len(ranked) == 1
+    acct = ranked[0]
+    assert acct.linked_papers and acct.linked_papers[0]["doi"] == "10.1000/ald-only"
+    assert acct.technical_hypothesis is not None
+    assert "ALD" in acct.technical_hypothesis.existing_experimental_process
+    assert acct.technical_hypothesis.claim_basis == "explicit"
+    assert "mini e-beam" in acct.technical_hypothesis.recommended_configuration
+    pkt = build_compact_evidence_packet(acct, "Verified external contact metallization.")
+    assert "DOI:10.1000/ald-only" in pkt
+    assert "Technical Hypothesis (explicit):" in pkt
