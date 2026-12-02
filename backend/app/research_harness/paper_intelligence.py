@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Literal
 
@@ -61,6 +62,8 @@ class PaperEvidenceRecord(BaseModel):
     publication_year: int | None = None
     source_url: str
     content_scope: Literal["full_text", "abstract_only"]
+    evidence_confidence: Literal["high", "medium", "low"] = "low"
+    full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
     lead_researchers: list[str] = Field(default_factory=list)
     institutions: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
@@ -145,6 +148,47 @@ def extract_targeted_sections(full_text: str, *, max_chars: int = 8500) -> str:
     return "\n\n".join(chunks)[:max_chars]
 
 
+def extract_openalex_short_id(work_id: str | None) -> str | None:
+    """Extract OpenAlex short ID (e.g. W4406846456) from a work URL or ID string."""
+    if not work_id:
+        return None
+    m = re.search(r"\b(W\d{4,})\b", work_id)
+    return m.group(1) if m else None
+
+
+def parse_grobid_tei_xml(xml_bytes: bytes) -> str:
+    """Parse OpenAlex GROBID TEI XML into section-headed plain text."""
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError:
+        return ""
+    ns = {"tei": "http://www.tei-c.org/ns/1.0"}
+    sections: list[str] = []
+
+    def _txt(el: ET.Element | None) -> str:
+        if el is None:
+            return ""
+        return " ".join("".join(el.itertext()).split())
+
+    abstract_el = root.find(".//tei:teiHeader//tei:profileDesc/tei:abstract", ns)
+    abs_txt = _txt(abstract_el)
+    if abs_txt:
+        sections.append(f"## Abstract\n{abs_txt}")
+
+    for container_xpath in (".//tei:text/tei:body//tei:div", ".//tei:text/tei:back//tei:div"):
+        for div in root.findall(container_xpath, ns):
+            head_el = div.find("tei:head", ns)
+            head = _txt(head_el)
+            paras = [_txt(p) for p in div.findall("tei:p", ns)]
+            paras = [p for p in paras if p]
+            if not paras:
+                continue
+            header = f"## {head}" if head else "## Section"
+            sections.append(f"{header}\n" + "\n".join(paras))
+
+    return "\n\n".join(sections).strip()
+
+
 _EXTRACT_PROMPT = """You are a senior scientific instrumentation analyst evaluating **{manufacturer} {family}** ({product_summary}).
 
 Analyze the following {count} research paper(s). For EACH paper:
@@ -199,10 +243,12 @@ def run_paper_intelligence(
     out_dir: Path,
     country_code: str = "IN",
     from_date: str = "2023-01-01",
-    max_papers: int = 8,
+    per_page: int = 20,
+    max_papers: int = 12,
     batch_size: int = 2,
+    enable_full_text: bool = True,
 ) -> dict[str, Any]:
-    """Bounded Milestone 2 pipeline: OpenAlex batch -> dedup -> screen -> OA full-text -> batched extraction."""
+    """Abstract-first, full-text-optional paper intelligence via OpenAlex + batched extraction."""
     from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
 
     t0 = time.time()
@@ -212,12 +258,13 @@ def run_paper_intelligence(
 
     scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
+    openalex_api_key = scientra_env.get("OPENALEX_API_KEY")
 
-    search_budget = SharedSearchBudget(30, openalex_limit=20, provider_limit=10)
-    direct_budget = SharedCallBudget(30)
+    search_budget = SharedSearchBudget(40, openalex_limit=30, provider_limit=10)
+    direct_budget = SharedCallBudget(max(30, max_papers * 2 + 5))
     alex = OpenAlexClient(
         budget=search_budget,
-        api_key=scientra_env.get("OPENALEX_API_KEY"),
+        api_key=openalex_api_key,
         max_retries=1,
         timeout=15,
     )
@@ -239,7 +286,7 @@ def run_paper_intelligence(
                     "search": q,
                     "institution_country_code": country_code,
                     "from_publication_date": from_date,
-                    "per_page": 10,
+                    "per_page": per_page,
                 }
             )
             for h in resp.hits:
@@ -257,72 +304,119 @@ def run_paper_intelligence(
         else:
             screened_out.append({"title": str(h.get("title") or ""), "reason": reason})
 
-    # Prioritize OA papers with pdf_url or landing_page_url
+    # Prioritize OA & recent papers with rich abstracts
     screened_in.sort(
         key=lambda x: (
-            1 if ((x.get("provider_metadata") or {}).get("best_oa_location") or {}).get("pdf_url") else 0,
             1 if ((x.get("provider_metadata") or {}).get("open_access") or {}).get("is_oa") else 0,
+            1 if len(" ".join(x.get("excerpts") or ())) >= 300 else 0,
             int((x.get("provider_metadata") or {}).get("publication_year") or 0),
         ),
         reverse=True,
     )
     selected = screened_in[:max_papers]
 
-    # Selective authorized full-text retrieval
+    # Abstract-first with one focused optional full-text attempt via OpenAlex authenticated content API
     prepared: list[dict[str, Any]] = []
     full_text_count = 0
     abstract_only_count = 0
     direct_fetch_calls = 0
     direct_fetch_failures = 0
-    archived_urls: set[str] = set()
 
     for h in selected:
         meta = h.get("provider_metadata") or {}
         boa = meta.get("best_oa_location") or {}
-        candidate_url = boa.get("pdf_url") or boa.get("landing_page_url") or h.get("url")
+        wid_raw = str(meta.get("work_id") or h.get("url") or "")
+        short_id = extract_openalex_short_id(wid_raw)
+        public_source_url = str(boa.get("landing_page_url") or boa.get("pdf_url") or h.get("url") or wid_raw)
         abstract_text = " ".join(h.get("excerpts") or ())
         content_scope: Literal["full_text", "abstract_only"] = "abstract_only"
+        full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
         body_text = abstract_text
-        if candidate_url and candidate_url not in archived_urls:
+
+        if enable_full_text and short_id and openalex_api_key:
+            grobid_public = f"https://content.openalex.org/works/{short_id}.grobid-xml"
+            grobid_auth = f"{grobid_public}?api_key={openalex_api_key}"
             direct_fetch_calls += 1
+            enriched = False
             try:
-                cap = direct.fetch(candidate_url)
-                archived_urls.add(candidate_url)
-                ext = ".pdf" if "pdf" in (cap.content_type or "").lower() else ".html"
-                sha = hashlib.sha256(cap.body).hexdigest()
-                src_file = journal_path / "sources" / f"{sha}{ext}"
-                if not src_file.exists():
-                    src_file.write_bytes(cap.body)
-                doc = extract_document(src_file, source_url=cap.final_url)
-                full = "\n\n".join(f"[{pg.locator}]\n{pg.text}" for pg in doc.pages).strip()
-                if len(full) > 1200:
+                cap = direct.fetch(grobid_auth)
+                parsed_xml = parse_grobid_tei_xml(cap.body)
+                if len(parsed_xml) > 1200:
+                    sha = hashlib.sha256(cap.body).hexdigest()
+                    src_file = journal_path / "sources" / f"{sha}.tei.xml"
+                    if not src_file.exists():
+                        src_file.write_bytes(cap.body)
                     content_scope = "full_text"
-                    body_text = extract_targeted_sections(full)
+                    full_text_source = "openalex_grobid_xml"
+                    body_text = extract_targeted_sections(parsed_xml)
+                    public_source_url = grobid_public
                     full_text_count += 1
-                else:
-                    abstract_only_count += 1
+                    enriched = True
             except Exception:
                 direct_fetch_failures += 1
+
+            if not enriched:
+                pdf_public = f"https://content.openalex.org/works/{short_id}.pdf"
+                pdf_auth = f"{pdf_public}?api_key={openalex_api_key}"
+                direct_fetch_calls += 1
+                try:
+                    cap = direct.fetch(pdf_auth)
+                    sha = hashlib.sha256(cap.body).hexdigest()
+                    src_file = journal_path / "sources" / f"{sha}.pdf"
+                    if not src_file.exists():
+                        src_file.write_bytes(cap.body)
+                    doc = extract_document(src_file, source_url=pdf_public)
+                    full = "\n\n".join(f"[{pg.locator}]\n{pg.text}" for pg in doc.pages).strip()
+                    if len(full) > 1200:
+                        content_scope = "full_text"
+                        full_text_source = "openalex_pdf"
+                        body_text = extract_targeted_sections(full)
+                        public_source_url = pdf_public
+                        full_text_count += 1
+                        enriched = True
+                except Exception:
+                    direct_fetch_failures += 1
+
+            if not enriched:
                 abstract_only_count += 1
         else:
             abstract_only_count += 1
 
         auths = meta.get("authorships") or []
-        researchers = [str(a.get("author_name") or "").strip() for a in auths if a.get("author_name")]
-        insts: list[str] = []
+        target_cc = (country_code or "").strip().upper()
+        matched_researchers: list[str] = []
+        all_researchers: list[str] = []
+        matched_insts: list[str] = []
+        other_insts: list[str] = []
         for a in auths:
+            aname = str(a.get("author_name") or "").strip()
+            if aname and aname not in all_researchers:
+                all_researchers.append(aname)
+            author_in_target = False
             for ins in a.get("institutions") or []:
                 nm = str(ins.get("display_name") or "").strip()
-                if nm and nm not in insts:
-                    insts.append(nm)
+                cc = str(ins.get("country_code") or "").strip().upper()
+                if not nm:
+                    continue
+                if target_cc and cc == target_cc:
+                    author_in_target = True
+                    if nm not in matched_insts:
+                        matched_insts.append(nm)
+                elif nm not in other_insts:
+                    other_insts.append(nm)
+            if author_in_target and aname and aname not in matched_researchers:
+                matched_researchers.append(aname)
+        researchers = matched_researchers or all_researchers
+        insts = matched_insts + [x for x in other_insts if x not in matched_insts]
         prepared.append(
             {
-                "work_id": str(meta.get("work_id") or h.get("url") or ""),
+                "work_id": wid_raw,
                 "doi": normalize_doi(meta.get("doi")),
                 "title": str(h.get("title") or ""),
                 "publication_year": meta.get("publication_year"),
-                "source_url": str(candidate_url or h.get("url") or ""),
+                "source_url": public_source_url,
                 "content_scope": content_scope,
+                "full_text_source": full_text_source,
                 "lead_researchers": researchers[:8],
                 "institutions": insts[:6],
                 "text": body_text,
@@ -419,6 +513,15 @@ def run_paper_intelligence(
                     creates_future_opportunity=bool(pm_raw.get("creates_future_opportunity")),
                     rationale=str(pm_raw.get("rationale") or ""),
                 )
+            own_pps = [p for p in pain_points if p.attribution_is_authors_own_system]
+            if pitem["content_scope"] == "full_text":
+                ev_conf: Literal["high", "medium", "low"] = (
+                    "high"
+                    if (own_pps or ext_d.get("existing_methods_instruments") or ext_d.get("funding_acknowledgments"))
+                    else "medium"
+                )
+            else:
+                ev_conf = "medium" if own_pps else "low"
             records.append(
                 PaperEvidenceRecord(
                     work_id=pitem["work_id"],
@@ -427,6 +530,8 @@ def run_paper_intelligence(
                     publication_year=pitem["publication_year"],
                     source_url=pitem["source_url"],
                     content_scope=pitem["content_scope"],
+                    evidence_confidence=ev_conf,
+                    full_text_source=pitem["full_text_source"],
                     lead_researchers=pitem["lead_researchers"],
                     institutions=pitem["institutions"],
                     materials=[str(x) for x in (ext_d.get("materials") or [])],

@@ -3,8 +3,10 @@
 from app.research_harness.paper_intelligence import (
     PaperEvidenceRecord,
     deduplicate_works,
+    extract_openalex_short_id,
     extract_targeted_sections,
     normalize_doi,
+    parse_grobid_tei_xml,
     screen_abstract,
 )
 
@@ -57,3 +59,28 @@ def test_extract_targeted_sections_and_record_scope():
         content_scope="abstract_only",
     )
     assert rec.content_scope == "abstract_only"
+    assert rec.evidence_confidence == "low"
+    assert rec.full_text_source == "none"
+
+
+def test_openalex_short_id_and_grobid_tei_xml_parsing():
+    assert extract_openalex_short_id("https://openalex.org/W4406846456") == "W4406846456"
+    assert extract_openalex_short_id("W12345") == "W12345"
+    assert extract_openalex_short_id("invalid") is None
+
+    tei = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <TEI xmlns="http://www.tei-c.org/ns/1.0">
+      <teiHeader><profileDesc><abstract><p>Short abstract text.</p></abstract></profileDesc></teiHeader>
+      <text>
+        <body>
+          <div><head>Experimental Methods</head><p>Deposited via thermal evaporation at 1e-6 mbar.</p></div>
+        </body>
+        <back>
+          <div><head>Acknowledgments</head><p>Funded by ANRF grant.</p></div>
+        </back>
+      </text>
+    </TEI>"""
+    parsed = parse_grobid_tei_xml(tei)
+    assert "## Abstract\nShort abstract text." in parsed
+    assert "## Experimental Methods\nDeposited via thermal evaporation at 1e-6 mbar." in parsed
+    assert "## Acknowledgments\nFunded by ANRF grant." in parsed
