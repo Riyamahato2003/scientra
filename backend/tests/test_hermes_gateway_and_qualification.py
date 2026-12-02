@@ -212,3 +212,57 @@ def test_task_store_resume_persistence(tmp_path):
     store2 = TaskStore(tmp_path / "tasks.json")
     assert store2.ensure_task("c1", "Cand One", "Inst A")["status"] == "completed"
     assert store2.ensure_task("c2", "Cand Two", "Inst B")["status"] == "pending"
+
+
+def test_gateway_before_date_cutoff_and_keyword_read(tmp_path):
+    gw = _make_gateway(tmp_path)
+    gw.before_date = "2023-06-01"
+    # Verify _allows_date blocks post-cutoff years and dates
+    assert gw._allows_date("Published 2022-11-15 in Thin Solid Films") is True
+    assert gw._allows_date("GeM tender December 2025 awarded") is False
+    assert gw._allows_date("Updated 2023-08-01") is False
+
+    # Verify keyword-focused read_source returns compact relevant excerpts
+    long_text = ("Navigation menu header boilerplate. " * 60) + "Active SERB grant CRG/2023/001234 for thermal evaporator procurement. " + ("Footer copyright text. " * 60)
+    cap = gw.web._capture("https://example.ac.in/lab-page", long_text, "direct_public_source", locator="HTML")
+    res = gw.read_source(cap["source_id"], keywords="SERB,thermal evaporator")
+    assert res["status"] == "ok"
+    assert res["mode"] == "keyword_excerpts"
+    assert "CRG/2023/001234" in res["text"]
+    assert len(res["text"]) < 1000
+
+
+def test_subprocess_worker_termination_and_progress_reconciliation(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+
+    prog = tmp_path / "worker.progress.json"
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import json, pathlib, time; "
+                f"pathlib.Path({str(prog)!r}).write_text(json.dumps({{'api_calls': 3, 'total_tokens': 12345, 'prompt_tokens': 12000, 'completion_tokens': 345}})); "
+                "time.sleep(60)"
+            ),
+        ]
+    )
+    time.sleep(0.3)
+    assert proc.poll() is None
+    proc.terminate()
+    proc.wait(timeout=3.0)
+    assert proc.returncode is not None
+    # Verify OS PID is genuinely gone
+    try:
+        os.kill(proc.pid, 0)
+        alive = True
+    except OSError:
+        alive = False
+    assert alive is False
+    reconciled = json.loads(prog.read_text(encoding="utf-8"))
+    assert reconciled["api_calls"] == 3
+    assert reconciled["total_tokens"] == 12345

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -104,21 +106,31 @@ EXPAND_LANE_PROMPT = (
     'Return ONLY a JSON array: [{{"name": "...", "institution": "...", "seed_url": "..."}}].'
 )
 
+SCREEN_PROMPT = """Lightweight Stage-1 screening for **{manufacturer} {family}** ({product_summary}):
+Candidate: **{name}** — **{institution}** (seed: {seed_url})
+
+Run AT MOST 2 searches (`scientra_web_search` and/or `scientra_openalex_search`) to check:
+1. Is {name} an active experimental PI/faculty/lab lead at {institution} (not a generic shared-facility user group or student)?
+2. Does their research involve experimental thin-film deposition / materials compatible with {manufacturer} {family} (REJECT if purely computational/DFT/simulation-only or unrelated biology/clinical/theoretical)?
+
+Return ONLY a JSON object:
+{{"verdict": "pass" | "reject", "reason": "<concise 1-sentence reason>"}}"""
+
 INVESTIGATE_PROMPT = """Independently investigate ONE candidate for **{manufacturer} {family}** ({product_summary}):
 
 Candidate: **{name}** — **{institution}** (seed: {seed_url})
 
 Instructions:
-1. Search & fetch official `.ac.in`/`.res.in` faculty/lab pages, active 2024-2028 grants, and 2023-2026 experimental publications (`scientra_web_search`, `scientra_openalex_search`, `scientra_fetch_source`, `scientra_read_source`). Never bypass access restrictions.
+1. Search & fetch official `.ac.in`/`.res.in` faculty/lab pages, active 2024-2028 grants, and 2023-2026 experimental publications (`scientra_web_search`, `scientra_openalex_search`, `scientra_fetch_source`). Use `scientra_read_source` with `keywords="grant,funding,equipment,evaporat,sputter,deposition,procurement,tender"` to minimize token usage. Never bypass access restrictions.
 2. Establish:
    - `role_activity`: current official appointment & active experimental lab
    - `scientific_fit`: actual experimental deposition methods (`status="contradicted"` if computational/simulation-only)
    - `equipment_compatibility`: specific compatible {manufacturer} {family} configuration (or mismatch)
    - `funding`: active 2024-2028 grants / equipment allocation / purchasing pathway
-   - `unmet_need`: explicit requirement, external/shared facility dependency, or new lab setup (never infer from missing website info alone)
+   - `unmet_need`: specific capability gap, shared/external institutional facility reliance, or lab expansion. Existing institutional/shared equipment is relevant context, NOT an automatic disqualification. Allow defensible commercial inferences clearly separated from verified facts; do NOT require explicit purchasing announcements or tenders.
    - `commercial_timing`: early-stage pre-procurement timing (tenders are NOT positive discovery signals)
-   - `disqualifying_evidence`: search `"<Name>" "<Institute>" ("installed" OR "commissioned" OR "tender" OR "awarded" OR "Moorfield" OR "HHV" OR "Korvus" OR "PREVAC" OR "AJA")`. Set `status="disqualified"` ONLY if tied to this specific lab/opportunity; set `status="supported"` ONLY if clean search succeeded with no disqualifying acquisition; set `status="unresolved"` if search failed.
-3. Call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s.
+   - `disqualifying_evidence`: search `"<Name>" "<Institute>" ("installed" OR "commissioned" OR "tender" OR "awarded" OR "Moorfield" OR "HHV" OR "Korvus" OR "PREVAC" OR "AJA")`. Set `status="disqualified"` ONLY if this specific lab recently acquired/awarded an equivalent system with no expansion gap; set `status="supported"` if clean search succeeded with no disqualifying acquisition; set `status="unresolved"` if search failed.
+3. Finish searching/reading within 10–12 tool calls, then IMMEDIATELY call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s (do NOT wait until the last turn).
 4. Summarize briefly and stop."""
 
 
@@ -133,7 +145,7 @@ def _load_env(path: str) -> dict[str, str]:
     return out
 
 
-def _init_hermes():
+def _init_hermes(progress_path: Path | None = None):
     os.environ["HERMES_API_TIMEOUT"] = "45"
     hermes_root = Path("/Users/devayushrout/.hermes/hermes-agent")
     if str(hermes_root) not in sys.path:
@@ -150,6 +162,26 @@ def _init_hermes():
             kw["timeout"] = 45.0
             if "tools" in kw and "reasoning_effort" not in kw:
                 kw["reasoning_effort"] = "none"
+            pp = getattr(self, "_scientra_progress_path", None)
+            if pp is not None:
+                try:
+                    tmp = pp.with_suffix(".tmp")
+                    tmp.write_text(
+                        json.dumps(
+                            {
+                                "pid": os.getpid(),
+                                "api_calls": getattr(self, "session_api_calls", 0),
+                                "total_tokens": getattr(self, "session_total_tokens", 0),
+                                "prompt_tokens": getattr(self, "session_prompt_tokens", 0),
+                                "completion_tokens": getattr(self, "session_output_tokens", 0),
+                                "updated_at": time.time(),
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    tmp.replace(pp)
+                except OSError:
+                    pass
             return kw
 
         AIAgent._build_api_kwargs = _patched_build
@@ -157,62 +189,70 @@ def _init_hermes():
     return AIAgent, registry
 
 
-def run_engine(
-    *,
-    mode: str,
-    product_key: str,
-    out_dir: Path,
-    target_leads: int = 12,
-    max_workers: int = 3,
-    max_candidates: int = 30,
-) -> dict[str, Any]:
-    AIAgent, registry = _init_hermes()
+def _rehydrate_sources(journal_path: Path) -> dict[str, dict]:
+    rehydrated: dict[str, dict] = {}
+    events_file = journal_path / "events.jsonl"
+    if not events_file.exists():
+        return rehydrated
+    for line in open(events_file, encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("kind") == "web_source":
+            d = ev["data"]
+            sid = d["source_id"]
+            sha = d.get("original_sha256")
+            text = ""
+            if sha:
+                for ext in (".html", ".pdf"):
+                    p = journal_path / "sources" / f"{sha}{ext}"
+                    if p.exists():
+                        doc = extract_document(p, source_url=d["url"])
+                        text = "\n\n".join(f"[{pg.locator}]\n{pg.text}" for pg in doc.pages)
+                        break
+            rehydrated[sid] = {
+                "source_id": sid,
+                "url": d["url"],
+                "route": d["route"],
+                "retrieved_at": d["retrieved_at"],
+                "text": text,
+            }
+    return rehydrated
+
+
+class _LockedAppendJournal:
+    def __init__(self, p: Path):
+        self.path = p
+
+    def event(self, kind: str, data: dict) -> None:
+        self.path.mkdir(parents=True, exist_ok=True)
+        events_file = self.path / "events.jsonl"
+        lock_file = self.path / "events.lock"
+        with open(lock_file, "a+", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                with open(events_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"kind": kind, "data": data}) + "\n")
+            finally:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
+def _build_runtime(out_dir: Path, *, before_date: str | None = None):
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
     scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
     endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
     api_key = luna_env["VALIDATION_JUDGE_FOUNDRY_API_KEY"]
     model = luna_env["VALIDATION_JUDGE_FOUNDRY_MODEL"]
 
-    spec = PRODUCT_SPECS[product_key]
     out_dir.mkdir(parents=True, exist_ok=True)
     journal_path = out_dir / "journal"
-    if (journal_path / "events.jsonl").exists():
-        # Resume mode: rehydrate sources from existing journal
-        rehydrated: dict[str, dict] = {}
-        for line in open(journal_path / "events.jsonl", encoding="utf-8"):
-            ev = json.loads(line)
-            if ev.get("kind") == "web_source":
-                d = ev["data"]
-                sid = d["source_id"]
-                sha = d.get("original_sha256")
-                text = ""
-                if sha:
-                    for ext in (".html", ".pdf"):
-                        p = journal_path / "sources" / f"{sha}{ext}"
-                        if p.exists():
-                            doc = extract_document(p, source_url=d["url"])
-                            text = "\n\n".join(f"[{pg.locator}]\n{pg.text}" for pg in doc.pages)
-                            break
-                rehydrated[sid] = {
-                    "source_id": sid,
-                    "url": d["url"],
-                    "route": d["route"],
-                    "retrieved_at": d["retrieved_at"],
-                    "text": text,
-                }
-
-        class AppendJournal:
-            def __init__(self, p: Path):
-                self.path = p
-
-            def event(self, kind: str, data: dict) -> None:
-                with open(self.path / "events.jsonl", "a", encoding="utf-8") as f:
-                    f.write(json.dumps({"kind": kind, "data": data}) + "\n")
-
-        journal: Any = AppendJournal(journal_path)
-    else:
-        rehydrated = {}
-        journal = Journal(journal_path)
+    (journal_path / "sources").mkdir(parents=True, exist_ok=True)
+    rehydrated = _rehydrate_sources(journal_path) if (journal_path / "events.jsonl").exists() else {}
+    journal: Any = _LockedAppendJournal(journal_path)
 
     observations = ObservationStore(out_dir / "observations.json")
     tasks = TaskStore(out_dir / "tasks.json")
@@ -243,9 +283,110 @@ def run_engine(
     )
     web.sources.update(rehydrated)
     gateway = ScientraRetrievalGateway(
-        web=web, journal=journal, observations=observations, parallel_client=parallel_client
+        web=web,
+        journal=journal,
+        observations=observations,
+        parallel_client=parallel_client,
+        before_date=before_date,
+    )
+    return endpoint, api_key, model, observations, tasks, provider, web, gateway
+
+
+def run_worker_subprocess(spec_path: Path) -> None:
+    cfg = json.loads(spec_path.read_text(encoding="utf-8"))
+    out_dir = Path(cfg["out_dir"])
+    stage = cfg["stage"]
+    cand = cfg["candidate"]
+    product_key = cfg["product_key"]
+    before_date = cfg.get("before_date")
+    max_iters = int(cfg["max_iters"])
+    progress_path = Path(cfg["progress_path"])
+    result_path = Path(cfg["result_path"])
+
+    AIAgent, registry = _init_hermes(progress_path)
+    endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(out_dir, before_date=before_date)
+    register_scientra_tools(registry, gateway)
+    spec = PRODUCT_SPECS[product_key]
+    prompt_tmpl = SCREEN_PROMPT if stage == "screen" else INVESTIGATE_PROMPT
+    prompt = prompt_tmpl.format(
+        manufacturer=spec["manufacturer"],
+        family=spec["family"],
+        product_summary=spec["summary"],
+        name=cand["name"],
+        institution=cand["institution"],
+        seed_url=cand.get("seed_url", ""),
+    )
+    if before_date and stage == "investigate":
+        prompt += (
+            f"\n\nHISTORICAL BENCHMARK CUTOFF ({before_date}): Use ONLY evidence dated on or before {before_date}. "
+            f"Do NOT cite or quote any papers, grants, awards, or tenders dated after {before_date} — post-cutoff observations are rejected."
+        )
+    t0 = time.time()
+    try:
+        agent = AIAgent(
+            base_url=endpoint,
+            api_key=api_key,
+            provider="openai",
+            api_mode="chat_completions",
+            model=model,
+            max_iterations=max_iters,
+            enabled_toolsets=["scientra"],
+            quiet_mode=True,
+            skip_memory=True,
+            skip_context_files=True,
+        )
+        agent._scientra_progress_path = progress_path
+        res = agent.run_conversation(prompt)
+        out = {
+            "completed": bool(res.get("completed")),
+            "final_response": str(res.get("final_response") or ""),
+            "api_calls": res.get("api_calls") or 0,
+            "total_tokens": res.get("total_tokens") or 0,
+            "prompt_tokens": res.get("prompt_tokens") or 0,
+            "completion_tokens": res.get("completion_tokens") or 0,
+            "elapsed_s": round(time.time() - t0, 2),
+            "gateway_stats": gateway.stats,
+            "error": None,
+        }
+    except Exception as exc:
+        out = {
+            "completed": False,
+            "final_response": "",
+            "api_calls": 0,
+            "total_tokens": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "elapsed_s": round(time.time() - t0, 2),
+            "gateway_stats": gateway.stats,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+    finally:
+        provider.close()
+    result_path.write_text(json.dumps(out), encoding="utf-8")
+
+
+def run_engine(
+    *,
+    mode: str,
+    product_key: str,
+    out_dir: Path,
+    target_leads: int = 12,
+    max_workers: int = 3,
+    max_candidates: int = 30,
+    worker_timeout: float = 150.0,
+    before_date: str | None = None,
+    candidates_override: list[dict[str, str]] | None = None,
+    skip_screen: bool = False,
+) -> dict[str, Any]:
+    AIAgent, registry = _init_hermes()
+    endpoint, api_key, model, observations, tasks, provider, web, gateway = _build_runtime(
+        out_dir, before_date=before_date
     )
     register_scientra_tools(registry, gateway)
+    spec = PRODUCT_SPECS[product_key]
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    aggregated_gateway_stats: dict[str, int] = dict(gateway.stats)
 
     def _run_agent(prompt: str, max_iters: int) -> dict[str, Any]:
         agent = AIAgent(
@@ -262,76 +403,167 @@ def run_engine(
         )
         return agent.run_conversation(prompt)
 
-    def _investigate_one(cand: dict[str, str]) -> None:
-        name = cand["name"]
-        inst = cand["institution"]
-        seed = cand.get("seed_url", "")
-        key = _candidate_key(name, inst)
-        existing = tasks.ensure_task(key, name, inst)
-        if existing["status"] == "completed":
-            return
-        tasks.mark_running(key)
-        t0 = time.time()
-        try:
-            prompt = INVESTIGATE_PROMPT.format(
-                manufacturer=spec["manufacturer"],
-                family=spec["family"],
-                product_summary=spec["summary"],
-                name=name,
-                institution=inst,
-                seed_url=seed,
-            )
-            res = _run_agent(prompt, max_iters=22)
-            tasks.mark_finished(
-                key,
-                status="completed" if res.get("completed") else "incomplete",
-                api_calls=res.get("api_calls") or 0,
-                total_tokens=res.get("total_tokens") or 0,
-                prompt_tokens=res.get("prompt_tokens") or 0,
-                completion_tokens=res.get("completion_tokens") or 0,
-                elapsed_s=time.time() - t0,
-                stop_reason="completed" if res.get("completed") else "max_iterations",
-            )
-        except Exception as exc:
-            tasks.mark_finished(
-                key,
-                status="failed",
-                api_calls=0,
-                total_tokens=0,
-                prompt_tokens=0,
-                completion_tokens=0,
-                elapsed_s=time.time() - t0,
-                stop_reason="exception",
-                error=f"{type(exc).__name__}: {exc}",
-            )
+    def _run_subprocess_stage(cands: list[dict[str, str]], *, stage: str, max_iters: int, timeout_s: float) -> dict[str, dict[str, Any]]:
+        results: dict[str, dict[str, Any]] = {}
+        queue = list(cands)
+        active: list[tuple[dict[str, str], str, subprocess.Popen, float, Path, Path, Path]] = []
 
-    def _run_batch(cands: list[dict[str, str]]) -> None:
-        pool = ThreadPoolExecutor(max_workers=max_workers)
-        try:
-            futs = [(c, pool.submit(_investigate_one, c)) for c in cands]
-            for c, fut in futs:
-                try:
-                    fut.result(timeout=210)
-                except FuturesTimeout:
-                    key = _candidate_key(c["name"], c["institution"])
+        def _launch(c: dict[str, str]) -> None:
+            key = _candidate_key(c["name"], c["institution"])
+            if stage == "investigate":
+                existing = tasks.ensure_task(key, c["name"], c["institution"])
+                if existing["status"] in ("completed", "screen_rejected"):
+                    return
+                tasks.mark_running(key)
+            else:
+                tasks.ensure_task(key, c["name"], c["institution"])
+            spec_p = worker_dir / f"{key}.{stage}.spec.json"
+            prog_p = worker_dir / f"{key}.{stage}.progress.json"
+            res_p = worker_dir / f"{key}.{stage}.result.json"
+            for p in (prog_p, res_p):
+                if p.exists():
+                    p.unlink()
+            spec_p.write_text(
+                json.dumps(
+                    {
+                        "out_dir": str(out_dir),
+                        "stage": stage,
+                        "candidate": c,
+                        "product_key": product_key,
+                        "before_date": before_date,
+                        "max_iters": max_iters,
+                        "progress_path": str(prog_p),
+                        "result_path": str(res_p),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            proc = subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve()), "--worker-json", str(spec_p)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            active.append((c, key, proc, time.monotonic(), prog_p, res_p, spec_p))
+
+        while queue or active:
+            while queue and len(active) < max_workers:
+                _launch(queue.pop(0))
+            still_active = []
+            for c, key, proc, started, prog_p, res_p, spec_p in active:
+                rc = proc.poll()
+                elapsed = time.monotonic() - started
+                if rc is None and elapsed <= timeout_s:
+                    still_active.append((c, key, proc, started, prog_p, res_p, spec_p))
+                    continue
+                terminated_pid: int | None = None
+                if rc is None:
+                    terminated_pid = proc.pid
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=2.0)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                res_data: dict[str, Any] = {}
+                if res_p.exists():
+                    try:
+                        res_data = json.loads(res_p.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                elif prog_p.exists():
+                    try:
+                        res_data = json.loads(prog_p.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                for gk, gv in (res_data.get("gateway_stats") or {}).items():
+                    aggregated_gateway_stats[gk] = aggregated_gateway_stats.get(gk, 0) + int(gv)
+                results[key] = res_data
+                if stage == "screen":
+                    verdict = "pass"
+                    reason = ""
+                    m = re.search(r"\{.*\}", str(res_data.get("final_response") or ""), re.DOTALL)
+                    if m:
+                        try:
+                            parsed = json.loads(m.group(0))
+                            verdict = str(parsed.get("verdict") or "pass").lower()
+                            reason = str(parsed.get("reason") or "")
+                        except json.JSONDecodeError:
+                            pass
+                    results[key]["verdict"] = verdict
+                    results[key]["reason"] = reason
+                    if verdict == "reject":
+                        tasks.mark_finished(
+                            key,
+                            status="screen_rejected",
+                            api_calls=int(res_data.get("api_calls") or 0),
+                            total_tokens=int(res_data.get("total_tokens") or 0),
+                            prompt_tokens=int(res_data.get("prompt_tokens") or 0),
+                            completion_tokens=int(res_data.get("completion_tokens") or 0),
+                            elapsed_s=round(elapsed, 2),
+                            stop_reason="screen_rejected",
+                            error=reason[:200],
+                            terminated_pid=terminated_pid,
+                        )
+                    else:
+                        # Reconcile screening tokens into task even when passing
+                        with tasks._locked():
+                            t = tasks.tasks[key]
+                            t["api_calls"] += int(res_data.get("api_calls") or 0)
+                            t["total_tokens"] += int(res_data.get("total_tokens") or 0)
+                            t["prompt_tokens"] += int(res_data.get("prompt_tokens") or 0)
+                            t["completion_tokens"] += int(res_data.get("completion_tokens") or 0)
+                            t["elapsed_s"] = round(t["elapsed_s"] + elapsed, 2)
+                            tasks._save()
+                else:
+                    if terminated_pid is not None:
+                        st = "incomplete"
+                        sr = "worker_killed_timeout"
+                    elif res_data.get("error"):
+                        st = "failed"
+                        sr = "exception"
+                    elif res_data.get("completed"):
+                        st = "completed"
+                        sr = "completed"
+                    else:
+                        st = "incomplete"
+                        sr = "max_iterations"
                     tasks.mark_finished(
                         key,
-                        status="incomplete",
-                        api_calls=0,
-                        total_tokens=0,
-                        prompt_tokens=0,
-                        completion_tokens=0,
-                        elapsed_s=210.0,
-                        stop_reason="worker_timeout_210s",
+                        status=st,  # type: ignore[arg-type]
+                        api_calls=int(res_data.get("api_calls") or 0),
+                        total_tokens=int(res_data.get("total_tokens") or 0),
+                        prompt_tokens=int(res_data.get("prompt_tokens") or 0),
+                        completion_tokens=int(res_data.get("completion_tokens") or 0),
+                        elapsed_s=round(elapsed, 2),
+                        stop_reason=sr,
+                        error=res_data.get("error"),
+                        terminated_pid=terminated_pid,
                     )
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            active = still_active
+            if active:
+                time.sleep(0.3)
+        return results
+
+    def _run_batch(cands: list[dict[str, str]]) -> None:
+        if not skip_screen:
+            to_screen = [
+                c for c in cands
+                if tasks.ensure_task(_candidate_key(c["name"], c["institution"]), c["name"], c["institution"])["status"] == "pending"
+            ]
+            if to_screen:
+                screen_res = _run_subprocess_stage(to_screen, stage="screen", max_iters=5, timeout_s=50.0)
+                cands = [
+                    c for c in cands
+                    if screen_res.get(_candidate_key(c["name"], c["institution"]), {}).get("verdict") != "reject"
+                ]
+        if cands:
+            _run_subprocess_stage(cands, stage="investigate", max_iters=18, timeout_s=worker_timeout)
 
     t_start = time.time()
     discovery_tokens = 0
     try:
         if mode == "validate":
-            seed_cands = [
+            seed_cands = candidates_override or [
                 {"name": "Jitendra Kumar", "institution": "IIT Jodhpur", "seed_url": ""},
                 {"name": "Monojit Bag", "institution": "IIT Roorkee", "seed_url": ""},
                 {"name": "Dinesh Kabra", "institution": "IIT Bombay / NCPRE", "seed_url": ""},
@@ -422,6 +654,9 @@ def run_engine(
     finally:
         provider.close()
 
+    tasks._load()
+    observations._load()
+    all_sources = {**web.sources, **_rehydrate_sources(out_dir / "journal")}
     assessments = []
     for key, task in sorted(tasks.tasks.items()):
         cand = observations.candidates.get(
@@ -432,7 +667,7 @@ def run_engine(
             name=cand["name"],
             institution=cand["institution"],
             observations=cand["observations"],
-            sources=web.sources,
+            sources=all_sources,
         )
         assessments.append(ass.model_dump(mode="json"))
 
@@ -440,6 +675,7 @@ def run_engine(
     summary = {
         "mode": mode,
         "product": product_key,
+        "before_date": before_date,
         "elapsed_seconds": round(time.time() - t_start, 2),
         "investigated_candidates": len(tasks.tasks),
         "task_status_counts": dict(Counter(t["status"] for t in tasks.tasks.values())),
@@ -448,8 +684,8 @@ def run_engine(
         "discovery_tokens": discovery_tokens,
         "investigation_tokens": inv_tokens,
         "total_tokens": discovery_tokens + inv_tokens,
-        "archived_sources": len(web.sources),
-        "gateway_stats": gateway.stats,
+        "archived_sources": len(all_sources),
+        "gateway_stats": aggregated_gateway_stats,
         "web_summary": web.summary(),
         "tasks": list(tasks.tasks.values()),
         "assessments": assessments,
@@ -460,13 +696,26 @@ def run_engine(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["validate", "discover"], required=True)
+    parser.add_argument("--worker-json", default=None)
+    parser.add_argument("--mode", choices=["validate", "discover"], default="validate")
     parser.add_argument("--product", choices=list(PRODUCT_SPECS), default="korvus")
-    parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--out-dir", default=None)
     parser.add_argument("--target-leads", type=int, default=12)
     parser.add_argument("--max-workers", type=int, default=3)
     parser.add_argument("--max-candidates", type=int, default=30)
+    parser.add_argument("--worker-timeout", type=float, default=150.0)
+    parser.add_argument("--before-date", default=None)
+    parser.add_argument("--candidates-json", default=None)
+    parser.add_argument("--skip-screen", action="store_true")
     args = parser.parse_args()
+    if args.worker_json:
+        run_worker_subprocess(Path(args.worker_json))
+        return
+    if not args.out_dir:
+        parser.error("--out-dir is required unless --worker-json is set")
+    cands_override = None
+    if args.candidates_json:
+        cands_override = json.loads(Path(args.candidates_json).read_text(encoding="utf-8"))
     summary = run_engine(
         mode=args.mode,
         product_key=args.product,
@@ -474,6 +723,10 @@ def main() -> None:
         target_leads=args.target_leads,
         max_workers=args.max_workers,
         max_candidates=args.max_candidates,
+        worker_timeout=args.worker_timeout,
+        before_date=args.before_date,
+        candidates_override=cands_override,
+        skip_screen=args.skip_screen,
     )
     print(
         f"DONE mode={args.mode} product={args.product} elapsed={summary['elapsed_seconds']}s | "

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
+import os
 import re
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Iterator, Literal
 
 from app.cp5.evidence import Journal, exact_quote
 from app.research_harness.web import WebResearch, evidence_navigation_preview, public_url
@@ -47,17 +50,38 @@ class TaskStore:
             except (OSError, json.JSONDecodeError):
                 pass
 
+    def _load(self) -> None:
+        if self.path.exists():
+            try:
+                loaded = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("tasks"), dict):
+                    self.tasks = loaded["tasks"]
+            except (OSError, json.JSONDecodeError):
+                pass
+
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".json.tmp")
+        tmp = self.path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(
             json.dumps({"updated_at": datetime.now(timezone.utc).isoformat(), "tasks": self.tasks}, indent=2),
             encoding="utf-8",
         )
         tmp.replace(self.path)
 
+    @contextlib.contextmanager
+    def _locked(self) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_suffix(".lock")
+        with self._lock, open(lock_path, "a+", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                self._load()
+                yield
+            finally:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
     def ensure_task(self, candidate_key: str, name: str, institution: str, *, priority: str = "normal") -> dict[str, Any]:
-        with self._lock:
+        with self._locked():
             if candidate_key not in self.tasks:
                 self.tasks[candidate_key] = {
                     "candidate_key": candidate_key,
@@ -78,7 +102,7 @@ class TaskStore:
             return dict(self.tasks[candidate_key])
 
     def mark_running(self, candidate_key: str) -> None:
-        with self._lock:
+        with self._locked():
             t = self.tasks[candidate_key]
             t["status"] = "running"
             t["attempts"] += 1
@@ -89,7 +113,7 @@ class TaskStore:
         self,
         candidate_key: str,
         *,
-        status: Literal["completed", "incomplete", "failed"],
+        status: Literal["completed", "incomplete", "failed", "screen_rejected"],
         api_calls: int,
         total_tokens: int,
         prompt_tokens: int,
@@ -97,8 +121,9 @@ class TaskStore:
         elapsed_s: float,
         stop_reason: str | None = None,
         error: str | None = None,
+        terminated_pid: int | None = None,
     ) -> None:
-        with self._lock:
+        with self._locked():
             t = self.tasks[candidate_key]
             t["status"] = status
             t["api_calls"] += api_calls
@@ -108,6 +133,8 @@ class TaskStore:
             t["elapsed_s"] = round(t["elapsed_s"] + elapsed_s, 2)
             t["stop_reason"] = stop_reason
             t["error"] = error
+            if terminated_pid is not None:
+                t["terminated_pid"] = terminated_pid
             t["completed_at"] = datetime.now(timezone.utc).isoformat()
             self._save()
 
@@ -127,12 +154,33 @@ class ObservationStore:
             except (OSError, json.JSONDecodeError):
                 pass
 
+    def _load(self) -> None:
+        if self.path.exists():
+            try:
+                loaded = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("candidates"), dict):
+                    self.candidates = loaded["candidates"]
+            except (OSError, json.JSONDecodeError):
+                pass
+
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".json.tmp")
+        tmp = self.path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
         payload = {"updated_at": datetime.now(timezone.utc).isoformat(), "candidates": self.candidates}
         tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(self.path)
+
+    @contextlib.contextmanager
+    def _locked(self) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_suffix(".lock")
+        with self._lock, open(lock_path, "a+", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                self._load()
+                yield
+            finally:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
 
     def record(
         self,
@@ -162,7 +210,7 @@ class ObservationStore:
             "quote": quote.strip()[:800],
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         }
-        with self._lock:
+        with self._locked():
             cand = self.candidates.setdefault(
                 key,
                 {
@@ -213,11 +261,13 @@ class ScientraRetrievalGateway:
         journal: Journal,
         observations: ObservationStore,
         parallel_client: Any = None,
+        before_date: str | None = None,
     ) -> None:
         self.web = web
         self.journal = journal
         self.observations = observations
         self.parallel_client = parallel_client
+        self.before_date = before_date
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, int] = {
@@ -238,6 +288,18 @@ class ScientraRetrievalGateway:
             "observations_rejected": 0,
         }
 
+    def _allows_date(self, text: str | None) -> bool:
+        if not self.before_date or not text:
+            return True
+        cutoff_year = int(self.before_date[:4])
+        for m in re.findall(r"\b(20\d{2})\b", text):
+            if int(m) > cutoff_year:
+                return False
+        m_full = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
+        if m_full and m_full.group(1) > self.before_date:
+            return False
+        return True
+
     def web_search(self, query: str) -> dict[str, Any]:
         norm = " ".join(query.split()).casefold()
         if self.parallel_client is not None:
@@ -251,20 +313,24 @@ class ScientraRetrievalGateway:
                     self.stats["parallel_search_calls"] += 1
                 try:
                     resp = self.parallel_client.search(
-                        {"objective": query[:400], "search_queries": list(sq)}
+                        {"objective": query[:300], "search_queries": list(sq)}
                     )
                     hits = []
-                    for h in resp.hits[:8]:
+                    for h in resp.hits[:5]:
                         try:
                             u = public_url(h.url)
                         except (ValueError, TypeError):
+                            continue
+                        title = (h.title or "")[:160]
+                        snippet = " ".join(h.excerpts)[:180]
+                        if self.before_date and not (self._allows_date(u) and self._allows_date(title) and self._allows_date(snippet)):
                             continue
                         self.web.discovered.add(u)
                         hits.append(
                             {
                                 "url": u,
-                                "title": (h.title or "")[:180],
-                                "snippet": " ".join(h.excerpts)[:240],
+                                "title": title,
+                                "snippet": snippet,
                             }
                         )
                     out = {"status": "ok", "provider": "parallel_keyed", "query": query, "hits": hits}
@@ -297,6 +363,12 @@ class ScientraRetrievalGateway:
         with self._lock:
             self.stats["openalex_search_calls"] += 1
         res = self.web.search_openalex(query)
+        if self.before_date and isinstance(res, dict) and isinstance(res.get("works"), list):
+            cutoff_year = int(self.before_date[:4])
+            res = {
+                **res,
+                "works": [w for w in res["works"] if (w.get("publication_year") or 0) <= cutoff_year],
+            }
         if res.get("cached"):
             with self._lock:
                 self.stats["cache_hits"] += 1
@@ -347,14 +419,40 @@ class ScientraRetrievalGateway:
                 "route": src["route"],
                 "retrieved_at": src["retrieved_at"],
                 "length": len(src["text"]),
-                "preview": evidence_navigation_preview(src["text"], max_chars=1400),
+                "preview": evidence_navigation_preview(src["text"], max_chars=800),
             }
         return res
 
-    def read_source(self, source_id: str, start: int = 0, length: int = 3000) -> dict[str, Any]:
+    def read_source(self, source_id: str, start: int = 0, length: int = 2000, keywords: str = "") -> dict[str, Any]:
         with self._lock:
             self.stats["read_calls"] += 1
-        bounded_len = max(1, min(int(length), 4000))
+        src = self.web.sources.get(source_id)
+        if keywords and isinstance(src, dict) and isinstance(src.get("text"), str):
+            text = src["text"]
+            terms = [t.strip() for t in keywords.split(",") if t.strip()]
+            excerpts: list[str] = []
+            seen_spans: list[tuple[int, int]] = []
+            for term in terms:
+                for m in re.finditer(re.escape(term), text, flags=re.IGNORECASE):
+                    lo = max(0, m.start() - 180)
+                    hi = min(len(text), m.end() + 240)
+                    if any(not (hi <= s or lo >= e) for s, e in seen_spans):
+                        continue
+                    seen_spans.append((lo, hi))
+                    excerpts.append(text[lo:hi])
+                    if len(excerpts) >= 5:
+                        break
+                if len(excerpts) >= 5:
+                    break
+            if excerpts:
+                return {
+                    "status": "ok",
+                    "source_id": source_id,
+                    "mode": "keyword_excerpts",
+                    "text": "\n...\n".join(excerpts)[:2500],
+                    "total_length": len(text),
+                }
+        bounded_len = max(1, min(int(length), 2500))
         return self.web.read(source_id, start=max(0, int(start)), length=bounded_len)
 
     def record_observation(
@@ -390,6 +488,10 @@ class ScientraRetrievalGateway:
                 "source_id": source_id,
                 "hint": "Call scientra_read_source and copy an exact verbatim substring.",
             }
+        if self.before_date and not (self._allows_date(source_date) and self._allows_date(quote)):
+            with self._lock:
+                self.stats["observations_rejected"] += 1
+            return {"status": "post_cutoff_leakage_rejected", "before_date": self.before_date}
         out = self.observations.record(
             candidate_name=candidate_name,
             institution=institution,
@@ -512,7 +614,8 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
                 "properties": {
                     "source_id": {"type": "string"},
                     "start": {"type": "integer", "default": 0},
-                    "length": {"type": "integer", "default": 4000},
+                    "length": {"type": "integer", "default": 2000},
+                    "keywords": {"type": "string", "default": "", "description": "Optional comma-separated keywords to extract focused excerpts instead of raw offset."},
                 },
                 "required": ["source_id"],
             },
