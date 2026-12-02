@@ -72,66 +72,66 @@ PRODUCT_SPECS: dict[str, dict[str, str]] = {
 
 DISCOVERY_LANES: list[tuple[str, str]] = [
     (
-        "lane_new_faculty_non_tier1",
-        "Find 8-10 recently appointed (2023-2026) EXPERIMENTAL Assistant Professors in India at NITs, "
-        "IISERs, newer IITs (Tirupati, Palakkad, Jammu, Bhilai, Goa, Dharwad, Mandi, Ropar, Patna), "
-        "central/state universities, or CSIR labs working on thin-film solar cells, perovskites, "
-        "optical coatings, solid-state batteries, or thin-film devices requiring: {product_summary}.\n"
-        "Avoid purely computational researchers. Use scientra_web_search and scientra_openalex_search. "
+        "lane_new_faculty_and_labs",
+        "Find 8-10 specific named Indian EXPERIMENTAL PIs (Assistant/Associate Professors appointed 2022-2026) "
+        "or newly established laboratories at IITs, IISERs, NITs, IISc, central/state universities, or CSIR labs "
+        "whose research programmes require: {product_summary}.\n"
+        "Return ONLY individual named PIs (never group labels or students). Avoid purely computational researchers. "
+        "Use scientra_web_search and scientra_openalex_search. "
         'Return ONLY a JSON array: [{{"name": "...", "institution": "...", "seed_url": "..."}}].',
     ),
     (
-        "lane_funded_programs",
-        "Find 8-10 Indian experimental PIs with active 2024-2028 ANRF / SERB / DST-INSPIRE / DST-FIST / "
-        "BRNS / CSIR / MNRE grants involving experimental thin-film deposition, sputtering, evaporation, "
-        "OLED/organic electronics, or air-sensitive battery fabrication compatible with: {product_summary}.\n"
-        "Use scientra_web_search. "
+        "lane_funded_programmes",
+        "Find 8-10 specific named Indian experimental PIs with active 2024-2028 ANRF / SERB CRG / PM-ECRG / "
+        "National Quantum Mission (NQM) / MoE-STARS / DST-FIST / DRDO / BRNS / CSIR grants aligned with: {product_summary}.\n"
+        "Return ONLY individual named PIs (never group labels). Use scientra_web_search. "
         'Return ONLY a JSON array: [{{"name": "...", "institution": "...", "seed_url": "..."}}].',
     ),
     (
-        "lane_external_facility_and_papers",
-        "Find 8-10 Indian experimental research groups publishing 2024-2026 papers using sputtered, "
-        "thermally/e-beam evaporated, or epitaxial thin films (at universities, colleges, NITs, CSIR labs) "
-        "who rely on external/shared deposition facilities or are expanding lab capability for: {product_summary}.\n"
-        "Use scientra_openalex_search and scientra_web_search. "
+        "lane_capability_and_facility_gaps",
+        "Find 8-10 specific named Indian experimental PIs expanding capabilities or relying on external/shared "
+        "institutional facilities (e.g., CIF/CRF/nano-centres) for work aligned with: {product_summary}.\n"
+        "Return ONLY individual named PIs (never generic user-group labels). "
+        "Use scientra_web_search and scientra_openalex_search. "
         'Return ONLY a JSON array: [{{"name": "...", "institution": "...", "seed_url": "..."}}].',
     ),
 ]
 
 EXPAND_LANE_PROMPT = (
-    "Find 10 MORE distinct Indian experimental PIs (NOT in {exclude_names}) at regional universities, "
-    "NITs, IISERs, CSIR institutes, or newer IITs with 2024-2026 experimental work or active grants "
-    "aligned with: {product_summary}.\n"
-    "Use scientra_web_search and scientra_openalex_search. "
+    "Find 10 MORE distinct named Indian experimental PIs (NOT in {exclude_names}) with demand signals "
+    "(new faculty lab, active 2024-2028 grant, or shared-facility/capability expansion) aligned with: {product_summary}.\n"
+    "Return ONLY individual named PIs. Use scientra_web_search and scientra_openalex_search. "
     'Return ONLY a JSON array: [{{"name": "...", "institution": "...", "seed_url": "..."}}].'
 )
 
 SCREEN_PROMPT = """Lightweight Stage-1 screening for **{manufacturer} {family}** ({product_summary}):
 Candidate: **{name}** — **{institution}** (seed: {seed_url})
 
-Run AT MOST 2 searches (`scientra_web_search` and/or `scientra_openalex_search`) to check:
-1. Is {name} an active experimental PI/faculty/lab lead at {institution} (not a generic shared-facility user group or student)?
-2. Does their research involve experimental thin-film deposition / materials compatible with {manufacturer} {family} (REJECT if purely computational/DFT/simulation-only or unrelated biology/clinical/theoretical)?
+Run AT MOST 2 searches (`scientra_web_search` and/or `scientra_openalex_search`).
+Distinguish AFFIRMATIVE mismatch from incomplete search:
+- Return `"verdict": "reject"` ONLY if affirmative evidence shows {name} is purely computational/DFT/theory-only, a student/postdoc/non-PI, or in an unrelated clinical/biological field.
+- Return `"verdict": "pass"` if experimental PI fit is confirmed.
+- Return `"verdict": "uncertain"` if 2 searches do not surface enough evidence (do NOT reject a relevant PI due to sparse search results).
 
 Return ONLY a JSON object:
-{{"verdict": "pass" | "reject", "reason": "<concise 1-sentence reason>"}}"""
+{{"verdict": "pass" | "uncertain" | "reject", "reason": "<concise 1-sentence reason>"}}"""
 
 INVESTIGATE_PROMPT = """Independently investigate ONE candidate for **{manufacturer} {family}** ({product_summary}):
 
 Candidate: **{name}** — **{institution}** (seed: {seed_url})
 
 Instructions:
-1. Search & fetch official `.ac.in`/`.res.in` faculty/lab pages, active 2024-2028 grants, and 2023-2026 experimental publications (`scientra_web_search`, `scientra_openalex_search`, `scientra_fetch_source`). Use `scientra_read_source` with `keywords="grant,funding,equipment,evaporat,sputter,deposition,procurement,tender"` to minimize token usage. Never bypass access restrictions.
-2. Establish:
-   - `role_activity`: current official appointment & active experimental lab
-   - `scientific_fit`: actual experimental deposition methods (`status="contradicted"` if computational/simulation-only)
-   - `equipment_compatibility`: specific compatible {manufacturer} {family} configuration (or mismatch)
-   - `funding`: active 2024-2028 grants / equipment allocation / purchasing pathway
-   - `unmet_need`: specific capability gap, shared/external institutional facility reliance, or lab expansion. Existing institutional/shared equipment is relevant context, NOT an automatic disqualification. Allow defensible commercial inferences clearly separated from verified facts; do NOT require explicit purchasing announcements or tenders.
-   - `commercial_timing`: early-stage pre-procurement timing (tenders are NOT positive discovery signals)
-   - `disqualifying_evidence`: search `"<Name>" "<Institute>" ("installed" OR "commissioned" OR "tender" OR "awarded" OR "Moorfield" OR "HHV" OR "Korvus" OR "PREVAC" OR "AJA")`. Set `status="disqualified"` ONLY if this specific lab recently acquired/awarded an equivalent system with no expansion gap; set `status="supported"` if clean search succeeded with no disqualifying acquisition; set `status="unresolved"` if search failed.
-3. Finish searching/reading within 10–12 tool calls, then IMMEDIATELY call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s (do NOT wait until the last turn).
-4. Summarize briefly and stop."""
+1. Choose the strongest starting point (official `.ac.in`/`.res.in` faculty/lab pages, active 2024-2028 grants, new lab setup, shared-facility context, or experimental publications) using `scientra_web_search`, `scientra_openalex_search`, `scientra_fetch_source`, and `scientra_read_source` (use `keywords` to keep reads compact). Never bypass access restrictions.
+2. Investigate commercially (existing institutional/shared equipment is relevant context, NOT an automatic disqualification; allow defensible commercial inferences clearly separated from verified facts; do NOT require explicit tenders or treat tenders as positive signals):
+   - `role_activity`: official appointment & active experimental lab
+   - `scientific_fit`: experimental methods (`status="contradicted"` if computational/theory-only)
+   - `equipment_compatibility`: why {manufacturer} {family} is scientifically relevant
+   - `funding`: credible financial & institutional capacity / purchasing pathway
+   - `unmet_need`: specific reason the account could need additional equipment (new lab, shared-facility bottleneck, capability transition/expansion)
+   - `commercial_timing`: why now (early-stage pre-procurement timing)
+   - `disqualifying_evidence`: verify whether the opportunity has already been satisfied (recent lab-specific installation/award of an equivalent system). Set `status="disqualified"` ONLY if already satisfied; `status="supported"` if clean check completed; `status="unresolved"` if search failed.
+3. Finish searching/reading within 10–12 tool calls, then IMMEDIATELY call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s.
+4. End with a concise 7-point sales brief (Relevance, Need, Why Now, Financial/Institutional Capacity, Existing Equipment, Not Already Satisfied, Practical Next Sales Action), distinguishing verified facts from commercial inferences."""
 
 
 def _load_env(path: str) -> dict[str, str]:
@@ -575,7 +575,7 @@ def run_engine(
             def _run_lane(lane_tuple: tuple[str, str]) -> list[dict[str, str]]:
                 nonlocal discovery_tokens
                 _, tmpl = lane_tuple
-                res = _run_agent(tmpl.format(product_summary=spec["summary"]), max_iters=10)
+                res = _run_agent(tmpl.format(product_summary=spec["summary"]), max_iters=8)
                 discovery_tokens += res.get("total_tokens") or 0
                 txt = str(res.get("final_response") or "")
                 m = re.search(r"\[.*\]", txt, re.DOTALL)
@@ -587,8 +587,17 @@ def run_engine(
                 except json.JSONDecodeError:
                     return []
 
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                lane_lists = list(pool.map(_run_lane, DISCOVERY_LANES))
+            lane_pool = ThreadPoolExecutor(max_workers=3)
+            lane_lists: list[list[dict[str, str]]] = []
+            try:
+                lane_futs = [lane_pool.submit(_run_lane, lane) for lane in DISCOVERY_LANES]
+                for lf in lane_futs:
+                    try:
+                        lane_lists.append(lf.result(timeout=130))
+                    except Exception:
+                        lane_lists.append([])
+            finally:
+                lane_pool.shutdown(wait=False, cancel_futures=True)
 
             dedup: dict[str, dict[str, str]] = {}
             for rows in lane_lists:
