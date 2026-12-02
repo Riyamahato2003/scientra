@@ -28,23 +28,28 @@ _INST_ALIASES: tuple[tuple[str, str], ...] = (
     ("national centre for photovoltaic research and education", "ncpre"),
     ("tata institute of fundamental research", "tifr"),
     ("jawaharlal nehru centre for advanced scientific research", "jncasr"),
+    ("visvesvaraya national institute of technology", "vnit"),
 )
 
 
 def normalize_institution(name: str) -> str:
     """Normalize common academic institution names for cross-source aggregation."""
-    s = re.sub(r"[^a-z0-9\s]", " ", (name or "").lower())
+    s = re.sub(r"\([^)]*\)", " ", (name or "").lower())
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     for full, short in _INST_ALIASES:
         if s.startswith(full):
             s = short + s[len(full) :]
             break
+    if s == "vnit":
+        s = "vnit nagpur"
     return s
 
 
 def normalize_researcher(name: str) -> str:
-    """Normalize researcher names for per-opportunity attribution (strips titles/punctuation)."""
-    s = re.sub(r"\b(?:dr|prof|professor|mr|ms|mrs)\.?\b", " ", (name or "").lower())
+    """Normalize researcher names for per-opportunity attribution (strips titles/roles/punctuation)."""
+    s = re.sub(r"\([^)]*\)", " ", (name or "").lower())
+    s = re.sub(r"\b(?:dr|prof|professor|mr|ms|mrs|coordinator|principal investigator|co-principal investigator)\.?\b", " ", s)
     s = re.sub(r"[^a-z0-9\s]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
@@ -101,6 +106,8 @@ class RankedAccount(BaseModel):
     institution: str
     lead_researcher: str
     laboratory: str = ""
+    openalex_author_id: str = ""
+    openalex_institution_id: str = ""
     researchers: list[str] = Field(default_factory=list)
     paper_count: int = 0
     full_text_papers: int = 0
@@ -191,21 +198,27 @@ def build_technical_hypothesis(
     sigs: list[CommercialSignal],
     materials: list[str],
     methods: list[str],
+    product_spec: dict[str, str] | None = None,
 ) -> TechnicalHypothesis:
-    """Build an 8-part scientific product-matching hypothesis preserving explicit vs inferred distinction."""
+    """Build an 8-part scientific product-matching hypothesis from coherent paper/signal evidence."""
     ev_refs: list[str] = []
-    best_pm = None
-    best_pp = None
+    # Pick (record, pain_point, product_match) coherently from the SAME paper
+    chosen_pm = None
+    chosen_pp = None
+    best_pair_score = -1
     for r in recs:
         if r.doi:
             ev_refs.append(f"DOI:{r.doi} ({r.title[:70]})")
         elif r.title:
             ev_refs.append(r.title[:80])
-        if r.product_match and (r.product_match.addresses_pain_point or best_pm is None):
-            best_pm = r.product_match
-        for pp in r.pain_points:
-            if pp.attribution_is_authors_own_system and (pp.claim_type == "explicit_limitation" or best_pp is None):
-                best_pp = pp
+        own_pps = [pp for pp in r.pain_points if pp.attribution_is_authors_own_system]
+        pm = r.product_match
+        cand_pp = next((pp for pp in own_pps if pp.claim_type == "explicit_limitation"), own_pps[0] if own_pps else None)
+        pair_score = (2 if (pm and pm.addresses_pain_point) else 0) + (2 if (pm and pm.creates_future_opportunity) else 0) + (2 if cand_pp else 0) + (1 if pm else 0)
+        if pair_score > best_pair_score:
+            best_pair_score = pair_score
+            chosen_pm = pm
+            chosen_pp = cand_pp
     for s in sigs[:3]:
         ev_refs.append(f"[{s.signal_type}] {s.url}")
 
@@ -214,28 +227,41 @@ def build_technical_hypothesis(
     modality = _classify_process_modality(proc_blob)
 
     mat_str = ", ".join(materials[:6]) if materials else "Thin-film / device materials (from programme scope)"
-    if best_pm and best_pm.product_configuration:
-        rec_cfg = best_pm.product_configuration
-        exp_imp = best_pm.expected_scientific_improvement or best_pm.rationale
-        alt = best_pm.alternative_solutions or "Continue existing process or use shared facility"
-        lim = best_pp.description if best_pp else best_pm.rationale
-        basis: Literal["explicit", "inferred", "none"] = (
-            "explicit" if (best_pp and best_pp.claim_type == "explicit_limitation" and best_pm.addresses_pain_point) else "inferred"
+    if chosen_pm and chosen_pm.product_configuration:
+        rec_cfg = chosen_pm.product_configuration
+        exp_imp = chosen_pm.expected_scientific_improvement or chosen_pm.rationale
+        alt = chosen_pm.alternative_solutions or "Continue existing process or use shared facility"
+        lim = chosen_pp.description if chosen_pp else chosen_pm.rationale
+        # Do NOT label an inferred product solution as explicit just because the scientific limitation is explicit
+        explicit_equip = (
+            chosen_pp is not None
+            and chosen_pp.claim_type == "explicit_limitation"
+            and chosen_pm.addresses_pain_point
+            and chosen_pm.creates_future_opportunity
         )
+        basis: Literal["explicit", "inferred", "none"] = "explicit" if explicit_equip else "inferred"
     elif sigs:
         sb = sig_blob.lower()
-        if any(k in sb for k in ("glovebox", "glove box", "perovskite", "oled", "organic")):
-            rec_cfg = "Korvus HEX with ORCA organic/thermal evaporation and glovebox interface (conditional on unverified deposition gap)"
-        elif any(k in sb for k in ("cleanroom", "metalliz", "sputter", "nanofab", "vlsi", "photonic")):
-            rec_cfg = "Korvus HEX with Fission magnetron sputtering / mini e-beam (conditional on unverified deposition gap)"
+        mfg = (product_spec or {}).get("manufacturer", "Manufacturer")
+        fam = (product_spec or {}).get("family", "Instrumentation")
+        psummary = (product_spec or {}).get("summary", "").lower()
+        # Match dynamically against manufacturer capability profile rather than hardcoding Korvus
+        cap_hits = [
+            kw for kw in ("sputter", "thermal evaporat", "e-beam", "glovebox", "organic", "mbe", "rheed", "epitax", "uhv", "cleanroom", "pvd")
+            if kw in sb and (not psummary or kw in psummary or kw in ("cleanroom", "pvd"))
+        ]
+        if cap_hits:
+            rec_cfg = f"{mfg} {fam} ({', '.join(cap_hits[:3])} capability — conditional on unverified lab deposition gap)"
+            basis = "inferred"
         elif any(k in sb for k in ("solid-state battery", "solid state battery", "electrolyte", "interlayer")):
-            rec_cfg = "None verified yet — battery programmes often use electrochemical/slurry routes; qualify whether vacuum thin-film PVD is required"
+            rec_cfg = f"None verified yet for {mfg} {fam} — battery programmes often use electrochemical/slurry routes; qualify whether vacuum thin-film deposition is required"
+            basis = "none"
         else:
-            rec_cfg = "None verified yet — requires experimental workflow confirmation"
+            rec_cfg = f"None verified yet for {mfg} {fam} — requires experimental workflow confirmation"
+            basis = "none"
         lim = sigs[0].summary[:220]
-        exp_imp = "Potential controlled-atmosphere or multi-source thin-film deposition if programme requires vacuum PVD"
-        alt = "Solution processing, ALD/CVD, or existing shared/campus deposition facilities"
-        basis = "inferred" if any(k in sb for k in ("cleanroom", "glovebox", "sputter", "evaporat", "metalliz")) else "none"
+        exp_imp = f"Potential controlled deposition capability via {mfg} {fam} if programme requires vacuum thin-film growth"
+        alt = "Solution processing, ALD/CVD, electrochemical routes, or existing shared/campus facilities"
     else:
         return TechnicalHypothesis(claim_basis="none")
 
@@ -304,15 +330,31 @@ def projects_to_commercial_signals(projects: list[dict[str, Any]]) -> list[Comme
     return out
 
 
+def _is_stale_or_completed_signal(sig: CommercialSignal) -> bool:
+    blob = f"{sig.published_at or ''} {sig.title} {sig.summary}".lower()
+    if any(k in blob for k in ("completed", "commissioned", "already installed", "concluded")):
+        return True
+    has_recent = any(y in blob for y in ("2024", "2025", "2026"))
+    has_old = any(y in blob for y in ("2018", "2019", "2020", "2021", "2022"))
+    return has_old and not has_recent
+
+
 def aggregate_and_rank_accounts(
     records: list[PaperEvidenceRecord],
     signals: list[CommercialSignal],
+    product_spec: dict[str, str] | None = None,
 ) -> list[RankedAccount]:
     """Attribute publications and commercial signals to specific researcher/lab opportunities and rank (20/30/35/15)."""
     buckets: dict[str, dict[str, Any]] = {}
     inst_context: dict[str, list[CommercialSignal]] = {}
 
-    def _get_bucket(inst_name: str, researcher_name: str, lab_name: str = "") -> dict[str, Any]:
+    def _get_bucket(
+        inst_name: str,
+        researcher_name: str,
+        lab_name: str = "",
+        author_id: str = "",
+        inst_id: str = "",
+    ) -> dict[str, Any]:
         inst_key = normalize_institution(inst_name) or "unknown"
         res_key = normalize_researcher(researcher_name) or normalize_researcher(lab_name) or "__lab__"
         key = f"{inst_key}::{res_key}"
@@ -323,12 +365,19 @@ def aggregate_and_rank_accounts(
                 "institution": inst_name.strip() or "Unknown Institution",
                 "lead_researcher": researcher_name.strip(),
                 "laboratory": lab_name.strip(),
+                "openalex_author_id": author_id.strip(),
+                "openalex_institution_id": inst_id.strip(),
                 "researchers": [researcher_name.strip()] if researcher_name.strip() else [],
                 "records": [],
                 "signals": [],
             }
-        elif lab_name.strip() and not buckets[key]["laboratory"]:
-            buckets[key]["laboratory"] = lab_name.strip()
+        else:
+            if lab_name.strip() and not buckets[key]["laboratory"]:
+                buckets[key]["laboratory"] = lab_name.strip()
+            if author_id.strip() and not buckets[key]["openalex_author_id"]:
+                buckets[key]["openalex_author_id"] = author_id.strip()
+            if inst_id.strip() and not buckets[key]["openalex_institution_id"]:
+                buckets[key]["openalex_institution_id"] = inst_id.strip()
         return buckets[key]
 
     # 1. Index commercial signals first so matching publication records converge onto the same researcher opportunity
@@ -348,22 +397,42 @@ def aggregate_and_rank_accounts(
                 if r not in b["researchers"]:
                     b["researchers"].append(r)
 
-    # 2. Attribute each paper to a matching signal researcher at the same institution, or its senior/last author (preliminary clue only)
+    # 2. Attribute each paper using author_institution_pairs (with OpenAlex IDs) when available
     for rec in records:
-        inst = rec.institutions[0] if rec.institutions else "Unknown Institution"
-        inst_key = normalize_institution(inst) or "unknown"
-        if inst_key == "unknown":
+        pairs = rec.author_institution_pairs or []
+        chosen_inst = rec.institutions[0] if rec.institutions else "Unknown Institution"
+        chosen_res = rec.lead_researchers[-1] if rec.lead_researchers else ""
+        chosen_aid = ""
+        chosen_iid = ""
+        if pairs:
+            # First check if any (author, institution) pair matches an existing signal bucket
+            matched_pair = None
+            for p in pairs:
+                ik = normalize_institution(p.get("institution_name", ""))
+                rk = normalize_researcher(p.get("author_name", ""))
+                if ik and rk and f"{ik}::{rk}" in buckets:
+                    matched_pair = p
+                    break
+            if matched_pair is None:
+                # Prefer senior author affiliated with the primary/target institution
+                matched_pair = next(
+                    (p for p in reversed(pairs) if normalize_institution(p.get("institution_name", "")) == normalize_institution(chosen_inst)),
+                    pairs[-1],
+                )
+            chosen_inst = matched_pair.get("institution_name") or chosen_inst
+            chosen_res = matched_pair.get("author_name") or chosen_res
+            chosen_aid = matched_pair.get("author_id") or ""
+            chosen_iid = matched_pair.get("institution_id") or ""
+        else:
+            ik0 = normalize_institution(chosen_inst) or "unknown"
+            for r in rec.lead_researchers:
+                rk = normalize_researcher(r)
+                if rk and f"{ik0}::{rk}" in buckets:
+                    chosen_res = r
+                    break
+        if (normalize_institution(chosen_inst) or "unknown") == "unknown":
             continue
-        matched_res = ""
-        for r in rec.lead_researchers:
-            rk = normalize_researcher(r)
-            if rk and f"{inst_key}::{rk}" in buckets:
-                matched_res = r
-                break
-        if not matched_res and rec.lead_researchers:
-            # Preliminary clue: last author often corresponds to lab PI, but not proof of purchasing authority
-            matched_res = rec.lead_researchers[-1]
-        b = _get_bucket(inst, matched_res)
+        b = _get_bucket(chosen_inst, chosen_res, author_id=chosen_aid, inst_id=chosen_iid)
         b["records"].append(rec)
         for r in rec.lead_researchers:
             rc = r.strip()
@@ -414,13 +483,14 @@ def aggregate_and_rank_accounts(
                 if r.product_match.creates_future_opportunity:
                     opp_count += 1
 
-        # Signal inspection (only signals attributed to THIS opportunity)
-        sig_types = {s.signal_type for s in sigs}
+        # Signal inspection (only active/non-stale signals attributed to THIS opportunity)
+        active_sigs = [s for s in sigs if not _is_stale_or_completed_signal(s)]
+        sig_types = {s.signal_type for s in active_sigs}
         has_negative_opp = any(
             s.is_already_purchased_or_awarded or s.signal_type == "procurement_or_award"
             for s in sigs
         )
-        sig_blob = " ".join(f"{s.title} {s.summary} {s.verbatim_snippet}" for s in sigs).lower()
+        sig_blob = " ".join(f"{s.title} {s.summary} {s.verbatim_snippet}" for s in active_sigs).lower()
         if any(kw in sig_blob for kw in ("inup", "external facility", "shared facility")):
             has_ext_dep = True
 
@@ -545,7 +615,7 @@ def aggregate_and_rank_accounts(
             }
             for r in recs[:6]
         ]
-        tech_hyp = build_technical_hypothesis(recs, sigs, materials, methods)
+        tech_hyp = build_technical_hypothesis(recs, sigs, materials, methods, product_spec=product_spec)
 
         ranked.append(
             RankedAccount(
@@ -553,6 +623,8 @@ def aggregate_and_rank_accounts(
                 institution=b["institution"],
                 lead_researcher=b["lead_researcher"],
                 laboratory=b["laboratory"],
+                openalex_author_id=b.get("openalex_author_id", ""),
+                openalex_institution_id=b.get("openalex_institution_id", ""),
                 researchers=b["researchers"][:10],
                 paper_count=len(recs),
                 full_text_papers=ft_count,
@@ -606,13 +678,20 @@ def build_compact_evidence_packet(acct: RankedAccount, inv_summary: str) -> str:
         lines.append(
             f"Technical Hypothesis ({th.claim_basis}): Material={th.material_or_sample} | "
             f"Process={th.existing_experimental_process} | Need={th.limitation_or_requirement[:180]} | "
-            f"Config={th.recommended_configuration[:180]}"
+            f"Config={th.recommended_configuration[:180]} | Improvement={th.expected_improvement[:160]} | "
+            f"Alternatives={th.alternative_methods[:140]}"
         )
     if acct.linked_papers:
-        lines.append("Linked Scientific Papers:")
+        lines.append("Linked Scientific Papers & Passages:")
         for lp in acct.linked_papers[:3]:
             doi_s = f"DOI:{lp['doi']} " if lp.get("doi") else ""
             lines.append(f"  - {doi_s}{lp.get('title', '')[:100]} [{lp.get('content_scope', '')}]")
+            for pp in (lp.get("pain_points") or [])[:2]:
+                if pp.get("verbatim_passage"):
+                    lines.append(f"    * [{pp.get('claim_type', '')}] \"{str(pp['verbatim_passage'])[:200]}\"")
+            pm = lp.get("product_match") or {}
+            if pm.get("rationale"):
+                lines.append(f"    * Match rationale: {str(pm['rationale'])[:200]}")
     elif acct.paper_titles:
         lines.append(f"Publications ({acct.paper_count}): " + "; ".join(acct.paper_titles[:3]))
     if acct.pain_point_summaries:

@@ -66,6 +66,7 @@ class PaperEvidenceRecord(BaseModel):
     full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
     lead_researchers: list[str] = Field(default_factory=list)
     institutions: list[str] = Field(default_factory=list)
+    author_institution_pairs: list[dict[str, str]] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
     experimental_objective: str = ""
     existing_methods_instruments: list[str] = Field(default_factory=list)
@@ -388,13 +389,16 @@ def run_paper_intelligence(
         all_researchers: list[str] = []
         matched_insts: list[str] = []
         other_insts: list[str] = []
-        for a in auths:
+        ai_pairs: list[dict[str, str]] = []
+        for idx_a, a in enumerate(auths):
             aname = str(a.get("author_name") or "").strip()
+            aid = str(a.get("author_id") or "").strip()
             if aname and aname not in all_researchers:
                 all_researchers.append(aname)
             author_in_target = False
             for ins in a.get("institutions") or []:
                 nm = str(ins.get("display_name") or "").strip()
+                iid = str(ins.get("id") or ins.get("institution_id") or "").strip()
                 cc = str(ins.get("country_code") or "").strip().upper()
                 if not nm:
                     continue
@@ -404,6 +408,17 @@ def run_paper_intelligence(
                         matched_insts.append(nm)
                 elif nm not in other_insts:
                     other_insts.append(nm)
+                if aname:
+                    ai_pairs.append(
+                        {
+                            "author_name": aname,
+                            "author_id": aid,
+                            "institution_name": nm,
+                            "institution_id": iid,
+                            "country_code": cc,
+                            "is_senior_author": "true" if idx_a == len(auths) - 1 else "false",
+                        }
+                    )
             if author_in_target and aname and aname not in matched_researchers:
                 matched_researchers.append(aname)
         researchers = matched_researchers or all_researchers
@@ -419,6 +434,7 @@ def run_paper_intelligence(
                 "full_text_source": full_text_source,
                 "lead_researchers": researchers[:8],
                 "institutions": insts[:6],
+                "author_institution_pairs": ai_pairs[:16],
                 "text": body_text,
             }
         )
@@ -534,6 +550,7 @@ def run_paper_intelligence(
                     full_text_source=pitem["full_text_source"],
                     lead_researchers=pitem["lead_researchers"],
                     institutions=pitem["institutions"],
+                    author_institution_pairs=pitem.get("author_institution_pairs", []),
                     materials=[str(x) for x in (ext_d.get("materials") or [])],
                     experimental_objective=str(ext_d.get("experimental_objective") or ""),
                     existing_methods_instruments=[str(x) for x in (ext_d.get("existing_methods_instruments") or [])],

@@ -260,3 +260,66 @@ def test_technical_hypothesis_distinguishes_modalities_and_propagates_doi() -> N
     pkt = build_compact_evidence_packet(acct, "Verified external contact metallization.")
     assert "DOI:10.1000/ald-only" in pkt
     assert "Technical Hypothesis (explicit):" in pkt
+    assert "Top contacts were deposited at an external cleanroom." in pkt
+
+
+def test_author_institution_pairs_stale_signal_and_prevac_agnostic_hypothesis() -> None:
+    from app.research_harness.bidirectional_enrichment import select_convergence_targets
+
+    rec_pair = PaperEvidenceRecord(
+        work_id="https://openalex.org/W200",
+        doi="10.1000/ox-iisc",
+        title="Oxide MBE study",
+        publication_year=2025,
+        source_url="https://openalex.org/W200",
+        content_scope="full_text",
+        lead_researchers=["Foreign Coauthor", "Indian PI"],
+        institutions=["IISc Bangalore", "University of Oxford"],
+        author_institution_pairs=[
+            {
+                "author_name": "Indian PI",
+                "author_id": "https://openalex.org/A111",
+                "institution_name": "IISc Bangalore",
+                "institution_id": "https://openalex.org/I222",
+                "country_code": "IN",
+                "is_senior_author": "false",
+            },
+            {
+                "author_name": "Foreign Coauthor",
+                "author_id": "https://openalex.org/A999",
+                "institution_name": "University of Oxford",
+                "institution_id": "https://openalex.org/I888",
+                "country_code": "GB",
+                "is_senior_author": "true",
+            },
+        ],
+    )
+    stale_sig = CommercialSignal(
+        signal_type="grant_or_funding",
+        institution="NIT Trichy",
+        researcher="Dr. Stale",
+        title="Completed 2020-2021 sputtering project",
+        url="https://example.org/stale",
+        published_at="2020-05-01",
+        summary="Project completed in 2021 for UHV MBE growth.",
+    )
+    prevac_spec = {
+        "manufacturer": "PREVAC",
+        "family": "MBE Systems",
+        "summary": "PREVAC UHV MBE systems with RHEED.",
+    }
+    ranked = aggregate_and_rank_accounts([rec_pair], [stale_sig], product_spec=prevac_spec)
+    iisc = next(a for a in ranked if a.account_key == "iisc bangalore::indian pi")
+    assert iisc.openalex_author_id == "https://openalex.org/A111"
+    assert iisc.openalex_institution_id == "https://openalex.org/I222"
+
+    nit = next(a for a in ranked if a.account_key == "nit trichy::stale")
+    assert nit.preliminary_breakdown is not None
+    assert nit.preliminary_breakdown.future_buying_potential_and_timing <= 8
+    assert nit.technical_hypothesis is not None
+    assert "Korvus" not in nit.technical_hypothesis.recommended_configuration
+    assert "PREVAC" in nit.technical_hypothesis.recommended_configuration
+
+    p_only, c_only = select_convergence_targets(ranked, n_paper_first=5, n_commercial_first=5)
+    assert len(p_only) == 1 and p_only[0].account_key == "iisc bangalore::indian pi"
+    assert len(c_only) == 1 and c_only[0].account_key == "nit trichy::stale"
