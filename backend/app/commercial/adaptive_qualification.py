@@ -5,10 +5,10 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import unquote, urlsplit
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.commercial.qualification import Qualification, ReviewedSignal, qualify
 from app.cp5.evidence import exact_quote
@@ -607,4 +607,118 @@ def qualify_commercial_observations(
         unresolved_questions=tuple(unresolved_q),
         evidence_source_ids=source_ids,
         rationale=f"Verified {len(verified)} quote-backed facts; level={level}, disposition={disposition}.",
+    )
+
+
+class BuyingPotentialBreakdown(BaseModel):
+    """Evidence-backed 0-100 commercial priority breakdown (NOT a statistical purchase probability)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scientific_product_compatibility: int = Field(ge=0, le=25)
+    emerging_equipment_need: int = Field(ge=0, le=30)
+    commercial_timing: int = Field(ge=0, le=25)
+    financial_institutional_capacity: int = Field(ge=0, le=20)
+    dimension_justifications: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def total(self) -> int:
+        return (
+            self.scientific_product_compatibility
+            + self.emerging_equipment_need
+            + self.commercial_timing
+            + self.financial_institutional_capacity
+        )
+
+
+class CommercialValidationReport(BaseModel):
+    """Independent Commercial Intelligence Validator output."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_key: str
+    name: str
+    institution: str
+    product_key: str
+    buying_potential_score: int = Field(ge=0, le=100)
+    breakdown: BuyingPotentialBreakdown
+    score_is_probability: bool = False
+    score_disclaimer: str = (
+        "Heuristic evidence-backed commercial priority score (0-100); not a statistical purchase probability."
+    )
+    evidence_confidence: Literal["high", "medium", "low"]
+    disqualifying_evidence_status: Literal["clean", "partial_concern", "disqualified", "unresolved"]
+    commercial_disposition: Literal["pursue_now", "qualify_further", "reinvestigate", "hold", "disqualify"]
+    supporting_evidence: tuple[str, ...] = ()
+    weaknesses: tuple[str, ...] = ()
+    contradictory_evidence: tuple[str, ...] = ()
+    outstanding_questions: tuple[str, ...] = ()
+    disqualifying_evidence: tuple[str, ...] = ()
+    why_pursue_or_not: str
+    recommended_sales_action: str
+    reinvestigation_instructions: str | None = None
+    reinvestigated: bool = False
+
+
+def parse_validation_report(
+    *,
+    candidate_key: str,
+    name: str,
+    institution: str,
+    product_key: str,
+    raw: dict[str, Any],
+    reinvestigated: bool = False,
+) -> CommercialValidationReport:
+    """Validate and enforce deterministic safety invariants on validator JSON output."""
+    bd_raw = raw.get("breakdown") or {}
+    breakdown = BuyingPotentialBreakdown(
+        scientific_product_compatibility=max(0, min(25, int(bd_raw.get("scientific_product_compatibility", 0)))),
+        emerging_equipment_need=max(0, min(30, int(bd_raw.get("emerging_equipment_need", 0)))),
+        commercial_timing=max(0, min(25, int(bd_raw.get("commercial_timing", 0)))),
+        financial_institutional_capacity=max(0, min(20, int(bd_raw.get("financial_institutional_capacity", 0)))),
+        dimension_justifications={
+            str(k): str(v) for k, v in (bd_raw.get("dimension_justifications") or {}).items()
+        },
+    )
+    score = breakdown.total
+    conf = str(raw.get("evidence_confidence") or "low").lower()
+    if conf not in ("high", "medium", "low"):
+        conf = "low"
+    disq_st = str(raw.get("disqualifying_evidence_status") or "unresolved").lower()
+    if disq_st not in ("clean", "partial_concern", "disqualified", "unresolved"):
+        disq_st = "unresolved"
+    disp = str(raw.get("commercial_disposition") or "hold").lower()
+    if disp not in ("pursue_now", "qualify_further", "reinvestigate", "hold", "disqualify"):
+        disp = "hold"
+
+    # Fail-closed commercial invariants
+    if disq_st == "disqualified":
+        disp = "disqualify"
+    elif disp == "pursue_now" and (conf == "low" or disq_st == "unresolved"):
+        disp = "reinvestigate" if not reinvestigated else "qualify_further"
+    if disp == "reinvestigate" and reinvestigated:
+        # Bounded to 1 reinvestigation; after reassessment, resolve to qualify_further or hold
+        disp = "qualify_further" if score >= 50 and conf != "low" else "hold"
+
+    reinv = str(raw.get("reinvestigation_instructions") or "").strip() or None
+    return CommercialValidationReport(
+        candidate_key=candidate_key,
+        name=name,
+        institution=institution,
+        product_key=product_key,
+        buying_potential_score=score,
+        breakdown=breakdown,
+        score_is_probability=False,
+        evidence_confidence=conf,  # type: ignore[arg-type]
+        disqualifying_evidence_status=disq_st,  # type: ignore[arg-type]
+        commercial_disposition=disp,  # type: ignore[arg-type]
+        supporting_evidence=tuple(str(x) for x in (raw.get("supporting_evidence") or []) if str(x).strip()),
+        weaknesses=tuple(str(x) for x in (raw.get("weaknesses") or []) if str(x).strip()),
+        contradictory_evidence=tuple(str(x) for x in (raw.get("contradictory_evidence") or []) if str(x).strip()),
+        outstanding_questions=tuple(str(x) for x in (raw.get("outstanding_questions") or []) if str(x).strip()),
+        disqualifying_evidence=tuple(str(x) for x in (raw.get("disqualifying_evidence") or []) if str(x).strip()),
+        why_pursue_or_not=str(raw.get("why_pursue_or_not") or "").strip() or "Insufficient rationale provided.",
+        recommended_sales_action=str(raw.get("recommended_sales_action") or "").strip() or "Verify missing signals before outreach.",
+        reinvestigation_instructions=reinv,
+        reinvestigated=reinvestigated,
     )

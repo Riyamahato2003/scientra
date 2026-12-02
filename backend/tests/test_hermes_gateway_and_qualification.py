@@ -284,3 +284,75 @@ def test_subprocess_worker_termination_and_progress_reconciliation(tmp_path):
     reconciled = json.loads(prog.read_text(encoding="utf-8"))
     assert reconciled["api_calls"] == 3
     assert reconciled["total_tokens"] == 12345
+
+
+def test_commercial_validation_report_scoring_and_invariants():
+    from app.commercial.adaptive_qualification import parse_validation_report
+
+    # Disqualified overrides optimistic pursue_now
+    disq = parse_validation_report(
+        candidate_key="cand_disq",
+        name="Dr. Disq",
+        institution="Inst X",
+        product_key="korvus",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 22,
+                "emerging_equipment_need": 24,
+                "commercial_timing": 20,
+                "financial_institutional_capacity": 16,
+            },
+            "evidence_confidence": "high",
+            "disqualifying_evidence_status": "disqualified",
+            "commercial_disposition": "pursue_now",
+            "why_pursue_or_not": "Already purchased equivalent system in 2026.",
+            "recommended_sales_action": "Do not pursue.",
+        },
+    )
+    assert disq.buying_potential_score == 82
+    assert disq.score_is_probability is False
+    assert "not a statistical purchase probability" in disq.score_disclaimer
+    assert disq.commercial_disposition == "disqualify"
+
+    # Low confidence / unresolved disqualifier downgrades pursue_now -> reinvestigate, and bounded after reinvestigation
+    uncertain = parse_validation_report(
+        candidate_key="cand_unc",
+        name="Dr. Unc",
+        institution="Inst Y",
+        product_key="korvus",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 20,
+                "emerging_equipment_need": 18,
+                "commercial_timing": 15,
+                "financial_institutional_capacity": 15,
+            },
+            "evidence_confidence": "low",
+            "disqualifying_evidence_status": "unresolved",
+            "commercial_disposition": "pursue_now",
+            "reinvestigation_instructions": "Check 2025-2026 GeM tenders.",
+        },
+        reinvestigated=False,
+    )
+    assert uncertain.buying_potential_score == 68
+    assert uncertain.commercial_disposition == "reinvestigate"
+
+    reassessed = parse_validation_report(
+        candidate_key="cand_unc",
+        name="Dr. Unc",
+        institution="Inst Y",
+        product_key="korvus",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 20,
+                "emerging_equipment_need": 18,
+                "commercial_timing": 15,
+                "financial_institutional_capacity": 15,
+            },
+            "evidence_confidence": "medium",
+            "disqualifying_evidence_status": "clean",
+            "commercial_disposition": "reinvestigate",
+        },
+        reinvestigated=True,
+    )
+    assert reassessed.commercial_disposition == "qualify_further"

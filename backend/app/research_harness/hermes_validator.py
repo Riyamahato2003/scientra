@@ -1,0 +1,227 @@
+"""Independent Commercial Intelligence Validator for Hermes + Scientra."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+from app.research_harness.hermes_runner import PRODUCT_SPECS, _build_runtime, _init_hermes
+from app.research_harness.hermes_gateway import register_scientra_tools
+from app.commercial.adaptive_qualification import (
+    CommercialValidationReport,
+    parse_validation_report,
+)
+
+VALIDATOR_PROMPT = """You are an experienced, skeptical **Scientific Instrumentation Sales Intelligence Analyst**.
+Your job is to **independently challenge** the research agent's findings on one shortlisted candidate for **{manufacturer} {family}** ({product_summary}).
+
+Candidate: **{name}** — **{institution}**
+
+### Prior Research Claims to Challenge (Treat as Unverified Until Checked)
+{prior_summary}
+
+### Your Mandate
+1. **Challenge, do not rubber-stamp:** Examine original archived sources (`scientra_read_source` with `keywords`) and run **independent adversarial searches** (`scientra_web_search`, `scientra_fetch_source`) specifically looking for:
+   - **Contradictory / disqualifying evidence:** Recent tenders, GeM awards, installed equivalent systems in this lab or department, computational-only focus, or retired/moved PI.
+   - **Specific buying reason vs. generic fit:** Does this account have a concrete reason to buy *additional* equipment (e.g., new lab setup, broken/partially-working tool, shared-facility bottleneck, new grant requiring new deposition capability), or is it merely a relevant researcher who already has tools?
+   - **Missing commercial signals:** Grant end-dates, equipment budget availability, or institutional facility overlap.
+2. **Score out of 100** (heuristic commercial priority score — NOT a statistical purchase probability):
+   - `scientific_product_compatibility` (0–25)
+   - `emerging_equipment_need` (0–30)
+   - `commercial_timing` (0–25)
+   - `financial_institutional_capacity` (0–20)
+3. Assess `evidence_confidence` (`high | medium | low`), `disqualifying_evidence_status` (`clean | partial_concern | disqualified | unresolved`), and `outstanding_questions` **separately**.
+4. Choose `commercial_disposition`:
+   - `pursue_now`: Strong, verified commercial case with clean/manageable disqualifier check (`score >= 70`, `evidence_confidence != "low"`).
+   - `qualify_further`: Credible account worth targeted sales qualification call/email.
+   - `reinvestigate`: Potentially valuable lead where specific, answerable evidence gaps remain; provide actionable `reinvestigation_instructions` for the research agent.
+   - `hold`: Weak commercial timing/need or unresolved blockers.
+   - `disqualify`: Confirmed computational/field mismatch or already satisfied (recent equivalent acquisition/award with no expansion need).
+
+Budget: finish searches within 6–7 tool calls so you ALWAYS output the JSON object before turn 10. Return ONLY a valid JSON object matching:
+{{
+  "breakdown": {{
+    "scientific_product_compatibility": 0,
+    "emerging_equipment_need": 0,
+    "commercial_timing": 0,
+    "financial_institutional_capacity": 0,
+    "dimension_justifications": {{
+      "scientific_product_compatibility": "...",
+      "emerging_equipment_need": "...",
+      "commercial_timing": "...",
+      "financial_institutional_capacity": "..."
+    }}
+  }},
+  "evidence_confidence": "high" | "medium" | "low",
+  "disqualifying_evidence_status": "clean" | "partial_concern" | "disqualified" | "unresolved",
+  "commercial_disposition": "pursue_now" | "qualify_further" | "reinvestigate" | "hold" | "disqualify",
+  "supporting_evidence": ["..."],
+  "weaknesses": ["..."],
+  "contradictory_evidence": ["..."],
+  "outstanding_questions": ["..."],
+  "disqualifying_evidence": ["..."],
+  "why_pursue_or_not": "...",
+  "recommended_sales_action": "...",
+  "reinvestigation_instructions": "..."
+}}"""
+
+REINVESTIGATE_PROMPT = """Targeted follow-up investigation for **{manufacturer} {family}** ({product_summary}).
+Candidate: **{name}** — **{institution}**
+
+The independent Commercial Intelligence Validator flagged specific evidence gaps. Investigate ONLY these instructions:
+{instructions}
+
+Use `scientra_web_search`, `scientra_fetch_source`, and `scientra_read_source` (with `keywords`), record any new verbatim-quote-backed facts via `scientra_record_observations_batch`, and return a concise factual summary with exact URLs and quotes (max 8 iterations)."""
+
+
+def _extract_json_obj(text: str) -> dict[str, Any]:
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    if not m:
+        return {}
+    try:
+        parsed = json.loads(m.group(0))
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def validate_candidate(
+    *,
+    candidate_key: str,
+    name: str,
+    institution: str,
+    product_key: str,
+    prior_summary: str,
+    out_dir: Path,
+    before_date: str | None = None,
+    allow_reinvestigate: bool = True,
+) -> dict[str, Any]:
+    """Run independent Hermes Commercial Intelligence Validator (+ at most 1 bounded reinvestigation)."""
+    AIAgent, registry = _init_hermes()
+    endpoint, api_key, model, observations, _, provider, _, gateway = _build_runtime(
+        out_dir, before_date=before_date
+    )
+    register_scientra_tools(registry, gateway)
+    spec = PRODUCT_SPECS[product_key]
+
+    def _run_validator(summary_text: str, *, reinvestigated: bool) -> tuple[CommercialValidationReport, dict[str, Any]]:
+        prompt = VALIDATOR_PROMPT.format(
+            manufacturer=spec["manufacturer"],
+            family=spec["family"],
+            product_summary=spec["summary"],
+            name=name,
+            institution=institution,
+            prior_summary=summary_text[:3500],
+        )
+        if before_date:
+            prompt += f"\n\nHISTORICAL CUTOFF ({before_date}): Challenge and exclude any evidence dated after {before_date}."
+        agent = AIAgent(
+            base_url=endpoint,
+            api_key=api_key,
+            provider="openai",
+            api_mode="chat_completions",
+            model=model,
+            max_iterations=12,
+            enabled_toolsets=["scientra"],
+            quiet_mode=True,
+            skip_memory=True,
+            skip_context_files=True,
+        )
+        res = agent.run_conversation(prompt)
+        raw = _extract_json_obj(str(res.get("final_response") or ""))
+        extra_calls = 0
+        extra_tokens = 0
+        if not raw:
+            # 1-turn tool-free synthesis fallback if max_iterations cut off JSON emission
+            synth = AIAgent(
+                base_url=endpoint,
+                api_key=api_key,
+                provider="openai",
+                api_mode="chat_completions",
+                model=model,
+                max_iterations=1,
+                enabled_toolsets=[],
+                quiet_mode=True,
+                skip_memory=True,
+                skip_context_files=True,
+            )
+            s_res = synth.run_conversation(
+                f"Convert your findings for {name} ({institution}) into ONLY the required JSON object:\n"
+                f"{str(res.get('final_response') or prior_summary)[:3000]}"
+            )
+            raw = _extract_json_obj(str(s_res.get("final_response") or ""))
+            extra_calls = s_res.get("api_calls") or 0
+            extra_tokens = s_res.get("total_tokens") or 0
+        report = parse_validation_report(
+            candidate_key=candidate_key,
+            name=name,
+            institution=institution,
+            product_key=product_key,
+            raw=raw,
+            reinvestigated=reinvestigated,
+        )
+        return report, {
+            "api_calls": (res.get("api_calls") or 0) + extra_calls,
+            "total_tokens": (res.get("total_tokens") or 0) + extra_tokens,
+        }
+
+    t0 = time.time()
+    total_tokens = 0
+    total_calls = 0
+    reinv_summary = None
+    try:
+        report, usage1 = _run_validator(prior_summary, reinvestigated=False)
+        total_tokens += usage1["total_tokens"]
+        total_calls += usage1["api_calls"]
+
+        if (
+            allow_reinvestigate
+            and report.commercial_disposition == "reinvestigate"
+            and report.reinvestigation_instructions
+        ):
+            reinv_prompt = REINVESTIGATE_PROMPT.format(
+                manufacturer=spec["manufacturer"],
+                family=spec["family"],
+                product_summary=spec["summary"],
+                name=name,
+                institution=institution,
+                instructions=report.reinvestigation_instructions,
+            )
+            if before_date:
+                reinv_prompt += f"\n\nHISTORICAL CUTOFF ({before_date}): Use ONLY evidence dated on or before {before_date}."
+            reinv_agent = AIAgent(
+                base_url=endpoint,
+                api_key=api_key,
+                provider="openai",
+                api_mode="chat_completions",
+                model=model,
+                max_iterations=8,
+                enabled_toolsets=["scientra"],
+                quiet_mode=True,
+                skip_memory=True,
+                skip_context_files=True,
+            )
+            r_res = reinv_agent.run_conversation(reinv_prompt)
+            total_tokens += r_res.get("total_tokens") or 0
+            total_calls += r_res.get("api_calls") or 0
+            reinv_summary = str(r_res.get("final_response") or "")
+            merged_summary = (
+                f"{prior_summary[:1800]}\n\n### Targeted Reinvestigation Findings\n{reinv_summary[:1800]}"
+            )
+            report, usage2 = _run_validator(merged_summary, reinvestigated=True)
+            total_tokens += usage2["total_tokens"]
+            total_calls += usage2["api_calls"]
+    finally:
+        provider.close()
+
+    return {
+        "report": report.model_dump(mode="json"),
+        "elapsed_s": round(time.time() - t0, 2),
+        "api_calls": total_calls,
+        "total_tokens": total_tokens,
+        "gateway_stats": gateway.stats,
+        "reinvestigation_summary": reinv_summary,
+    }
