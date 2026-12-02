@@ -1,0 +1,481 @@
+"""Lightweight scientific paper pain-point intelligence & product matching (Milestone 2)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.discovery.budget import SharedCallBudget, SharedSearchBudget
+from app.discovery.fetch import DirectFetcher, urllib_fetch_transport
+from app.discovery.providers import OpenAlexClient
+from app.foundation_activation.documents import extract_document
+
+_THEORY_ONLY_RE = re.compile(
+    r"\b(?:first[- ]principles|density functional theory|dft calculations?|molecular dynamics simulation|"
+    r"monte carlo simulation|review article|systematic review|meta-analysis|machine learning potential)\b",
+    re.IGNORECASE,
+)
+_EXPERIMENTAL_RE = re.compile(
+    r"\b(?:deposit(?:ed|ion)|sputter(?:ed|ing)|evaporat(?:ed|ion)|epitax(?:y|ial)|mbe|"
+    r"molecular beam|thin film|solar cell|device|fabricat(?:ed|ion)|anneal(?:ed|ing)|"
+    r"rheed|xrd|sem|tem|afm|glovebox|substrate|chamber|vacuum)\b",
+    re.IGNORECASE,
+)
+
+
+class ScientificPainPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: str
+    description: str
+    claim_type: Literal["explicit_limitation", "supported_inference", "speculative_hypothesis"]
+    section: str
+    verbatim_passage: str
+    attribution_is_authors_own_system: bool = True
+
+
+class ProductCapabilityMatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_configuration: str
+    addresses_pain_point: bool
+    expected_scientific_improvement: str
+    adequate_solution_already_exists: bool | None = None
+    alternative_solutions: str = ""
+    creates_future_opportunity: bool = False
+    rationale: str = ""
+
+
+class PaperEvidenceRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    work_id: str
+    doi: str | None = None
+    title: str
+    publication_year: int | None = None
+    source_url: str
+    content_scope: Literal["full_text", "abstract_only"]
+    lead_researchers: list[str] = Field(default_factory=list)
+    institutions: list[str] = Field(default_factory=list)
+    materials: list[str] = Field(default_factory=list)
+    experimental_objective: str = ""
+    existing_methods_instruments: list[str] = Field(default_factory=list)
+    processing_conditions: str = ""
+    key_results: str = ""
+    pain_points: list[ScientificPainPoint] = Field(default_factory=list)
+    external_facility_dependence: str = ""
+    planned_future_work: str = ""
+    funding_acknowledgments: list[str] = Field(default_factory=list)
+    product_match: ProductCapabilityMatch | None = None
+
+
+def normalize_doi(doi: str | None) -> str | None:
+    if not doi:
+        return None
+    d = doi.strip().lower()
+    d = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", d)
+    d = re.sub(r"^doi:\s*", "", d)
+    return d.strip("/") or None
+
+
+def deduplicate_works(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deduplicate OpenAlex SearchHit dicts by normalized DOI, work_id, or title."""
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for h in hits:
+        meta = h.get("provider_metadata") or {}
+        doi = normalize_doi(meta.get("doi"))
+        wid = str(meta.get("work_id") or "").strip().lower()
+        tkey = re.sub(r"[^a-z0-9]+", "", (h.get("title") or "").lower())
+        keys = [k for k in (doi and f"doi:{doi}", wid and f"wid:{wid}", tkey and f"t:{tkey}") if k]
+        if any(k in seen for k in keys):
+            continue
+        seen.update(keys)
+        out.append(h)
+    return out
+
+
+def screen_abstract(hit: dict[str, Any]) -> tuple[bool, str]:
+    """Screen title + abstract for experimental relevance; avoid discarding sparse OA records unless theory/review."""
+    title = str(hit.get("title") or "")
+    excerpts = " ".join(hit.get("excerpts") or ())
+    blob = f"{title}\n{excerpts}".strip()
+    if not blob:
+        return False, "empty_title_and_abstract"
+    if _THEORY_ONLY_RE.search(blob) and not _EXPERIMENTAL_RE.search(blob):
+        return False, "theory_simulation_or_review_only"
+    if _EXPERIMENTAL_RE.search(blob):
+        return True, "experimental_fit"
+    return False, "no_experimental_deposition_signal"
+
+
+def extract_targeted_sections(full_text: str, *, max_chars: int = 8500) -> str:
+    """Extract Experimental/Methods, Results/Discussion, Limitations/Conclusions, and Acknowledgments."""
+    if len(full_text) <= max_chars:
+        return full_text
+    section_re = re.compile(
+        r"(?im)^(?:#+\s*)?(?:\d+\.?\s*)?(abstract|experimental|methods|materials and methods|"
+        r"results|discussion|conclusion|summary|acknowledg(?:e)?ments?|limitations?|future)\b.*$"
+    )
+    matches = list(section_re.finditer(full_text))
+    if not matches:
+        head = full_text[: max_chars // 2]
+        tail = full_text[-max_chars // 2 :]
+        return f"{head}\n\n[...middle omitted...]\n\n{tail}"
+    chunks: list[str] = [full_text[: min(900, len(full_text))]]
+    used = len(chunks[0])
+    per_sec = max(400, (max_chars - used) // max(1, len(matches)))
+    for idx, m in enumerate(matches):
+        if used >= max_chars:
+            break
+        start = m.start()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(full_text)
+        avail = max_chars - used
+        seg = full_text[start : min(end, start + min(per_sec, avail))]
+        if len(seg) < 40:
+            continue
+        chunks.append(seg)
+        used += len(seg)
+    return "\n\n".join(chunks)[:max_chars]
+
+
+_EXTRACT_PROMPT = """You are a senior scientific instrumentation analyst evaluating **{manufacturer} {family}** ({product_summary}).
+
+Analyze the following {count} research paper(s). For EACH paper:
+- Respect `content_scope` (`full_text` vs `abstract_only`). NEVER claim full-text details if `content_scope == "abstract_only"`.
+- Extract ONLY facts and limitations genuinely present in the provided text.
+- **Attribution rule:** Set `attribution_is_authors_own_system=true` ONLY if the limitation/bottleneck belongs to the authors' own experimental system/work (NOT cited literature or another lab).
+- Distinguish `explicit_limitation` vs `supported_inference` vs `speculative_hypothesis`.
+- Do NOT manufacture scientific problems to justify selling equipment.
+
+Return ONLY a JSON array (one object per paper, in the same order):
+[
+  {{
+    "work_id": "...",
+    "materials": ["..."],
+    "experimental_objective": "...",
+    "existing_methods_instruments": ["..."],
+    "processing_conditions": "...",
+    "key_results": "...",
+    "pain_points": [
+      {{
+        "category": "contamination|uniformity|thickness_control|vacuum|temperature|integration|multilayer|external_facility|material_compatibility|other",
+        "description": "...",
+        "claim_type": "explicit_limitation|supported_inference|speculative_hypothesis",
+        "section": "...",
+        "verbatim_passage": "...",
+        "attribution_is_authors_own_system": true
+      }}
+    ],
+    "external_facility_dependence": "...",
+    "planned_future_work": "...",
+    "funding_acknowledgments": ["..."],
+    "product_match": {{
+      "product_configuration": "...",
+      "addresses_pain_point": true,
+      "expected_scientific_improvement": "...",
+      "adequate_solution_already_exists": false,
+      "alternative_solutions": "...",
+      "creates_future_opportunity": false,
+      "rationale": "..."
+    }}
+  }}
+]
+
+### Papers
+{papers_block}"""
+
+
+def run_paper_intelligence(
+    *,
+    product_key: str,
+    queries: list[str],
+    out_dir: Path,
+    country_code: str = "IN",
+    from_date: str = "2023-01-01",
+    max_papers: int = 8,
+    batch_size: int = 2,
+) -> dict[str, Any]:
+    """Bounded Milestone 2 pipeline: OpenAlex batch -> dedup -> screen -> OA full-text -> batched extraction."""
+    from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
+
+    t0 = time.time()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    journal_path = out_dir / "journal"
+    (journal_path / "sources").mkdir(parents=True, exist_ok=True)
+
+    scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
+    luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
+
+    search_budget = SharedSearchBudget(30, openalex_limit=20, provider_limit=10)
+    direct_budget = SharedCallBudget(30)
+    alex = OpenAlexClient(
+        budget=search_budget,
+        api_key=scientra_env.get("OPENALEX_API_KEY"),
+        max_retries=1,
+        timeout=15,
+    )
+    direct = DirectFetcher(
+        budget=direct_budget,
+        max_bytes=8_000_000,
+        max_redirects=3,
+        transport=urllib_fetch_transport,
+    )
+
+    raw_hits: list[dict[str, Any]] = []
+    openalex_calls = 0
+    openalex_failures = 0
+    for q in queries:
+        openalex_calls += 1
+        try:
+            resp = alex.search_works(
+                {
+                    "search": q,
+                    "institution_country_code": country_code,
+                    "from_publication_date": from_date,
+                    "per_page": 10,
+                }
+            )
+            for h in resp.hits:
+                raw_hits.append(h.model_dump(mode="json"))
+        except Exception:
+            openalex_failures += 1
+
+    deduped = deduplicate_works(raw_hits)
+    screened_in: list[dict[str, Any]] = []
+    screened_out: list[dict[str, str]] = []
+    for h in deduped:
+        ok, reason = screen_abstract(h)
+        if ok:
+            screened_in.append(h)
+        else:
+            screened_out.append({"title": str(h.get("title") or ""), "reason": reason})
+
+    # Prioritize OA papers with pdf_url or landing_page_url
+    screened_in.sort(
+        key=lambda x: (
+            1 if ((x.get("provider_metadata") or {}).get("best_oa_location") or {}).get("pdf_url") else 0,
+            1 if ((x.get("provider_metadata") or {}).get("open_access") or {}).get("is_oa") else 0,
+            int((x.get("provider_metadata") or {}).get("publication_year") or 0),
+        ),
+        reverse=True,
+    )
+    selected = screened_in[:max_papers]
+
+    # Selective authorized full-text retrieval
+    prepared: list[dict[str, Any]] = []
+    full_text_count = 0
+    abstract_only_count = 0
+    direct_fetch_calls = 0
+    direct_fetch_failures = 0
+    archived_urls: set[str] = set()
+
+    for h in selected:
+        meta = h.get("provider_metadata") or {}
+        boa = meta.get("best_oa_location") or {}
+        candidate_url = boa.get("pdf_url") or boa.get("landing_page_url") or h.get("url")
+        abstract_text = " ".join(h.get("excerpts") or ())
+        content_scope: Literal["full_text", "abstract_only"] = "abstract_only"
+        body_text = abstract_text
+        if candidate_url and candidate_url not in archived_urls:
+            direct_fetch_calls += 1
+            try:
+                cap = direct.fetch(candidate_url)
+                archived_urls.add(candidate_url)
+                ext = ".pdf" if "pdf" in (cap.content_type or "").lower() else ".html"
+                sha = hashlib.sha256(cap.body).hexdigest()
+                src_file = journal_path / "sources" / f"{sha}{ext}"
+                if not src_file.exists():
+                    src_file.write_bytes(cap.body)
+                doc = extract_document(src_file, source_url=cap.final_url)
+                full = "\n\n".join(f"[{pg.locator}]\n{pg.text}" for pg in doc.pages).strip()
+                if len(full) > 1200:
+                    content_scope = "full_text"
+                    body_text = extract_targeted_sections(full)
+                    full_text_count += 1
+                else:
+                    abstract_only_count += 1
+            except Exception:
+                direct_fetch_failures += 1
+                abstract_only_count += 1
+        else:
+            abstract_only_count += 1
+
+        auths = meta.get("authorships") or []
+        researchers = [str(a.get("author_name") or "").strip() for a in auths if a.get("author_name")]
+        insts: list[str] = []
+        for a in auths:
+            for ins in a.get("institutions") or []:
+                nm = str(ins.get("display_name") or "").strip()
+                if nm and nm not in insts:
+                    insts.append(nm)
+        prepared.append(
+            {
+                "work_id": str(meta.get("work_id") or h.get("url") or ""),
+                "doi": normalize_doi(meta.get("doi")),
+                "title": str(h.get("title") or ""),
+                "publication_year": meta.get("publication_year"),
+                "source_url": str(candidate_url or h.get("url") or ""),
+                "content_scope": content_scope,
+                "lead_researchers": researchers[:8],
+                "institutions": insts[:6],
+                "text": body_text,
+            }
+        )
+
+    # Batched LLM extraction (no per-paper autonomous agent!)
+    AIAgent, _ = _init_hermes()
+    endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
+    api_key = luna_env["VALIDATION_JUDGE_FOUNDRY_API_KEY"]
+    model = luna_env["VALIDATION_JUDGE_FOUNDRY_MODEL"]
+    spec = PRODUCT_SPECS[product_key]
+
+    records: list[PaperEvidenceRecord] = []
+    total_tokens = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    llm_calls = 0
+
+    for i in range(0, len(prepared), batch_size):
+        chunk = prepared[i : i + batch_size]
+        blocks = []
+        for idx, pitem in enumerate(chunk, 1):
+            blocks.append(
+                f"--- Paper {idx} ---\n"
+                f"work_id: {pitem['work_id']}\n"
+                f"doi: {pitem['doi']}\n"
+                f"title: {pitem['title']}\n"
+                f"year: {pitem['publication_year']}\n"
+                f"content_scope: {pitem['content_scope']}\n"
+                f"researchers: {', '.join(pitem['lead_researchers'])}\n"
+                f"institutions: {', '.join(pitem['institutions'])}\n"
+                f"text:\n{pitem['text']}\n"
+            )
+        prompt = _EXTRACT_PROMPT.format(
+            manufacturer=spec["manufacturer"],
+            family=spec["family"],
+            product_summary=spec["summary"],
+            count=len(chunk),
+            papers_block="\n".join(blocks),
+        )
+        agent = AIAgent(
+            base_url=endpoint,
+            api_key=api_key,
+            provider="openai",
+            api_mode="chat_completions",
+            model=model,
+            max_iterations=1,
+            enabled_toolsets=[],
+            quiet_mode=True,
+            skip_memory=True,
+            skip_context_files=True,
+        )
+        res = agent.run_conversation(prompt)
+        llm_calls += res.get("api_calls") or 0
+        total_tokens += res.get("total_tokens") or 0
+        prompt_tokens += res.get("prompt_tokens") or 0
+        completion_tokens += res.get("completion_tokens") or 0
+        txt = str(res.get("final_response") or "")
+        m = re.search(r"\[.*\]", txt, re.DOTALL)
+        parsed_arr: list[dict[str, Any]] = []
+        if m:
+            try:
+                parsed_arr = json.loads(m.group(0))
+            except json.JSONDecodeError:
+                parsed_arr = []
+        for idx, pitem in enumerate(chunk):
+            ext_d = parsed_arr[idx] if idx < len(parsed_arr) and isinstance(parsed_arr[idx], dict) else {}
+            pain_points = []
+            for pp in ext_d.get("pain_points") or []:
+                if isinstance(pp, dict) and pp.get("description"):
+                    try:
+                        pain_points.append(
+                            ScientificPainPoint(
+                                category=str(pp.get("category") or "other"),
+                                description=str(pp.get("description") or ""),
+                                claim_type=pp.get("claim_type") if pp.get("claim_type") in ("explicit_limitation", "supported_inference", "speculative_hypothesis") else "supported_inference",
+                                section=str(pp.get("section") or pitem["content_scope"]),
+                                verbatim_passage=str(pp.get("verbatim_passage") or "")[:400],
+                                attribution_is_authors_own_system=bool(pp.get("attribution_is_authors_own_system", True)),
+                            )
+                        )
+                    except Exception:
+                        pass
+            pm_raw = ext_d.get("product_match")
+            pm = None
+            if isinstance(pm_raw, dict) and pm_raw.get("product_configuration"):
+                pm = ProductCapabilityMatch(
+                    product_configuration=str(pm_raw.get("product_configuration") or ""),
+                    addresses_pain_point=bool(pm_raw.get("addresses_pain_point")),
+                    expected_scientific_improvement=str(pm_raw.get("expected_scientific_improvement") or ""),
+                    adequate_solution_already_exists=pm_raw.get("adequate_solution_already_exists"),
+                    alternative_solutions=str(pm_raw.get("alternative_solutions") or ""),
+                    creates_future_opportunity=bool(pm_raw.get("creates_future_opportunity")),
+                    rationale=str(pm_raw.get("rationale") or ""),
+                )
+            records.append(
+                PaperEvidenceRecord(
+                    work_id=pitem["work_id"],
+                    doi=pitem["doi"],
+                    title=pitem["title"],
+                    publication_year=pitem["publication_year"],
+                    source_url=pitem["source_url"],
+                    content_scope=pitem["content_scope"],
+                    lead_researchers=pitem["lead_researchers"],
+                    institutions=pitem["institutions"],
+                    materials=[str(x) for x in (ext_d.get("materials") or [])],
+                    experimental_objective=str(ext_d.get("experimental_objective") or ""),
+                    existing_methods_instruments=[str(x) for x in (ext_d.get("existing_methods_instruments") or [])],
+                    processing_conditions=str(ext_d.get("processing_conditions") or ""),
+                    key_results=str(ext_d.get("key_results") or ""),
+                    pain_points=pain_points,
+                    external_facility_dependence=str(ext_d.get("external_facility_dependence") or ""),
+                    planned_future_work=str(ext_d.get("planned_future_work") or ""),
+                    funding_acknowledgments=[str(x) for x in (ext_d.get("funding_acknowledgments") or [])],
+                    product_match=pm,
+                )
+            )
+
+    # Group evidence by account (institution)
+    accounts: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        inst = rec.institutions[0] if rec.institutions else "Unknown Institution"
+        slot = accounts.setdefault(inst, {"institution": inst, "researchers": [], "papers": [], "pain_points_count": 0})
+        for r in rec.lead_researchers:
+            if r not in slot["researchers"]:
+                slot["researchers"].append(r)
+        slot["papers"].append(rec.doi or rec.work_id)
+        slot["pain_points_count"] += len(rec.pain_points)
+
+    summary = {
+        "product": product_key,
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "raw_hits": len(raw_hits),
+        "deduplicated_papers": len(deduped),
+        "screened_in": len(screened_in),
+        "screened_out": len(screened_out),
+        "selected_for_extraction": len(prepared),
+        "full_text_retrieved": full_text_count,
+        "abstract_only": abstract_only_count,
+        "pain_points_extracted": sum(len(r.pain_points) for r in records),
+        "verified_product_matches": sum(1 for r in records if r.product_match and r.product_match.addresses_pain_point),
+        "unique_accounts": len(accounts),
+        "openalex_calls": openalex_calls,
+        "openalex_failures": openalex_failures,
+        "direct_fetch_calls": direct_fetch_calls,
+        "direct_fetch_failures": direct_fetch_failures,
+        "llm_calls": llm_calls,
+        "total_tokens": total_tokens,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "records": [r.model_dump(mode="json") for r in records],
+        "accounts": list(accounts.values()),
+    }
+    (out_dir / "paper_evidence.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
