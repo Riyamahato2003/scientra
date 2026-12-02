@@ -247,11 +247,66 @@ def test_technical_qualification_controls_and_8_metrics() -> None:
         summary="New lab establishing glovebox-integrated device line.",
     )
 
-    ranked = aggregate_and_rank_accounts([rec_das, rec_lodha, rec_pos], [sig_pos])
+    # Insufficient evidence control: abstract_only record with no established bottleneck
+    rec_abstract = PaperEvidenceRecord(
+        work_id="https://openalex.org/W4",
+        doi="10.1000/abs-only",
+        title="Thin film optical study",
+        source_url="https://openalex.org/W4",
+        content_scope="abstract_only",
+        lead_researchers=["Dr. Abstract Only"],
+        institutions=["NIT Trichy"],
+        materials=["ZnO"],
+        existing_methods_instruments=[],
+        pain_points=[],
+        product_match=ProductCapabilityMatch(
+            product_configuration="No clear match from abstract",
+            addresses_pain_point=False,
+            expected_scientific_improvement="Unknown",
+            creates_future_opportunity=False,
+            rationale="Abstract-only record lacks fabrication details.",
+            adequate_solution_already_exists=None,
+        ),
+    )
+    # Plausible hypothesis control: commercial signal with thin-film growth programme, no papers yet
+    sig_plausible = CommercialSignal(
+        signal_type="new_lab_or_faculty",
+        institution="IIT Kanpur",
+        researcher="Dr. Plausible Lead",
+        title="PVD sputtering cleanroom facility grant",
+        url="https://iitk.ac.in/plausible",
+        summary="New lab establishing PVD sputtering capability.",
+    )
+    # Affirmative adequate solution control: full_text record where existing solution is adequate
+    rec_adequate = PaperEvidenceRecord(
+        work_id="https://openalex.org/W5",
+        doi="10.1000/adeq",
+        title="Routine film growth on existing cluster",
+        source_url="https://openalex.org/W5",
+        content_scope="full_text",
+        lead_researchers=["Dr. Adequate Solution"],
+        institutions=["IIT Delhi"],
+        materials=["GaN"],
+        existing_methods_instruments=["In-house UHV cluster"],
+        pain_points=[],
+        product_match=ProductCapabilityMatch(
+            product_configuration="No clear match needed",
+            addresses_pain_point=False,
+            expected_scientific_improvement="None",
+            creates_future_opportunity=False,
+            rationale="Authors report existing in-house UHV system meets all growth targets.",
+            adequate_solution_already_exists=True,
+        ),
+    )
+
+    ranked = aggregate_and_rank_accounts([rec_das, rec_lodha, rec_pos, rec_abstract, rec_adequate], [sig_pos, sig_plausible])
     by_k = {a.account_key: a for a in ranked}
-    assert by_k["iit madras::bijoy krishna das"].technical_qualification == "unsupported_or_incompatible"
-    assert by_k["iit bombay::saurabh lodha"].technical_qualification == "unsupported_or_incompatible"
+    assert by_k["iit madras::bijoy krishna das"].technical_qualification == "incompatible"
+    assert by_k["iit bombay::saurabh lodha"].technical_qualification == "incompatible"
     assert by_k["iiser pune::positive control"].technical_qualification == "supported_match"
+    assert by_k["nit trichy::abstract only"].technical_qualification == "insufficient_evidence"
+    assert by_k["iit kanpur::plausible lead"].technical_qualification == "plausible_hypothesis"
+    assert by_k["iit delhi::adequate solution"].technical_qualification == "incompatible"
 
     metrics = compute_convergence_metrics(
         commercial_first_resolutions=[{"status": "resolved"}],
@@ -262,6 +317,6 @@ def test_technical_qualification_controls_and_8_metrics() -> None:
         validated_leads=[{"validation": {"report": {"buying_potential_score": 82}}}],
     )
     assert metrics["target_researchers_resolved"] == 1
-    assert metrics["valid_product_specific_hypotheses"] == 1
+    assert metrics["valid_product_specific_hypotheses"] == 2
     assert metrics["convergent_same_equipment_requirement"] == 1
     assert metrics["independently_validated_prospects"] == 1

@@ -118,7 +118,7 @@ class RankedAccount(BaseModel):
     institution_context_signals: list[CommercialSignal] = Field(default_factory=list)
     linked_papers: list[dict[str, Any]] = Field(default_factory=list)
     technical_hypothesis: TechnicalHypothesis | None = None
-    technical_qualification: Literal["supported_match", "plausible_hypothesis", "unsupported_or_incompatible"] = "plausible_hypothesis"
+    technical_qualification: Literal["supported_match", "plausible_hypothesis", "insufficient_evidence", "incompatible"] = "insufficient_evidence"
     technical_qualification_reason: str = ""
     paper_titles: list[str] = Field(default_factory=list)
     pain_point_summaries: list[str] = Field(default_factory=list)
@@ -287,24 +287,50 @@ def qualify_technical_fit(
     technical_hypothesis: TechnicalHypothesis | None,
     commercial_signals: list[CommercialSignal],
     product_spec: dict[str, str] | None = None,
-) -> tuple[Literal["supported_match", "plausible_hypothesis", "unsupported_or_incompatible"], str]:
-    """Lightweight pre-validation technical qualification gate."""
+    records: list[PaperEvidenceRecord] | None = None,
+) -> tuple[Literal["supported_match", "plausible_hypothesis", "insufficient_evidence", "incompatible"], str]:
+    """Lightweight pre-validation technical qualification gate distinguishing 4 states."""
     th = technical_hypothesis
     cfg = (th.recommended_configuration if th else "").lower()
     proc = (th.existing_experimental_process if th else "").lower()
+    lim = (th.limitation_or_requirement if th else "").lower()
     neg_cfg = any(
         cfg.startswith(pfx)
         for pfx in ("no hex", "no direct hex", "no korvus", "no prevac", "no clear match", "none verified")
     )
+    all_incomplete_scope = bool(records) and all(r.content_scope in ("abstract_only", "title_only") for r in records)
+    affirmative_adequate = bool(records) and any(
+        r.product_match and r.product_match.adequate_solution_already_exists is True
+        for r in records
+    )
 
-    # 1. Explicit / paper-backed negated configuration (e.g., Bijoy Krishna Das DBR, Saurabh Lodha ALD)
+    # 1. Established technical incompatibility (affirmative incompatible modality or established adequate solution)
+    if paper_count > 0 and ("ald" in proc or "electrochemical" in proc or "solution processing" in proc) and "pvd" not in proc and "mbe" not in proc:
+        if not any(k in (cfg + " " + lim) for k in ("pvd", "sputter", "evaporat", "glovebox", "metalliz", "mbe")):
+            return (
+                "incompatible",
+                "Experimental process is established as non-vacuum/non-target modality without a compatible deposition requirement.",
+            )
     if paper_count > 0 and neg_cfg and future_opportunity_papers == 0:
+        if any(k in (cfg + " " + lim + " " + proc) for k in ("silicon photonics", "dbr", "ald", "numerical", "simulation", "sol-gel")) and not all_incomplete_scope:
+            return (
+                "incompatible",
+                "Linked paper established an incompatible process modality for this manufacturer.",
+            )
+        if affirmative_adequate and product_match_count == 0:
+            return (
+                "incompatible",
+                "Affirmative evidence shows an adequate solution already exists.",
+            )
+        if all_incomplete_scope:
+            return (
+                "insufficient_evidence",
+                "Incomplete abstract/title-only evidence: no fabrication bottleneck or equipment requirement established (retain for enrichment/watchlist).",
+            )
         return (
-            "unsupported_or_incompatible",
+            "incompatible",
             "Linked paper product match explicitly found no supported manufacturer configuration for the stated limitation.",
         )
-    if paper_count > 0 and th and th.claim_basis == "none":
-        return ("unsupported_or_incompatible", "No compatible experimental requirement identified in linked papers.")
 
     # 2. Specific, supported product capability match
     if (th and th.claim_basis == "explicit") or (
@@ -315,29 +341,34 @@ def qualify_technical_fit(
             "Specific experimental limitation or future opportunity matched to manufacturer capability.",
         )
 
-    # 3. Pure incompatible non-vacuum modality with no PVD/MBE/evaporation/glovebox need
+    # 3. Incomplete paper evidence without a supported match -> insufficient_evidence (not incompatible!)
+    if paper_count > 0 and th and th.claim_basis == "none":
+        return (
+            "insufficient_evidence",
+            "Incomplete paper evidence: no compatible experimental requirement established yet (retain for enrichment/watchlist).",
+        )
+
     if paper_count > 0 and not neg_cfg:
-        if ("ald" in proc or "electrochemical" in proc or "solution processing" in proc) and "pvd" not in proc and "mbe" not in proc:
-            if not any(k in (cfg + " " + (th.limitation_or_requirement if th else "").lower()) for k in ("pvd", "sputter", "evaporat", "glovebox", "metalliz", "mbe")):
-                return (
-                    "unsupported_or_incompatible",
-                    "Experimental process is non-PVD (ALD/solution/electrochemical) without an established vacuum deposition requirement.",
-                )
+        if all_incomplete_scope and not commercial_signals:
+            return (
+                "insufficient_evidence",
+                "Abstract-only/title-only evidence requires full-text or commercial enrichment before validation.",
+            )
         return ("plausible_hypothesis", "Paper-backed technical hypothesis warrants targeted commercial/technical clarification.")
 
     # 4. Signal-only facility/lab opportunities (do NOT reject solely because publications are unavailable)
     if commercial_signals:
         if neg_cfg:
             return (
-                "unsupported_or_incompatible",
-                "Commercial signal lacks a plausible vacuum/deposition capability alignment for this manufacturer.",
+                "insufficient_evidence",
+                "Commercial signal lacks verified experimental workflow details (retain for targeted enrichment/watchlist).",
             )
         return (
             "plausible_hypothesis",
             "Facility/lab signal indicates plausible equipment alignment; publications unavailable or pending enrichment.",
         )
 
-    return ("unsupported_or_incompatible", "No technical or commercial basis for equipment fit.")
+    return ("insufficient_evidence", "No technical or commercial basis established yet.")
 
 
 def _split_researchers(raw: str) -> list[str]:
@@ -686,6 +717,7 @@ def aggregate_and_rank_accounts(
             technical_hypothesis=tech_hyp,
             commercial_signals=sigs,
             product_spec=product_spec,
+            records=recs,
         )
 
         ranked.append(

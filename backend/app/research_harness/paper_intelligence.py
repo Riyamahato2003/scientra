@@ -61,7 +61,7 @@ class PaperEvidenceRecord(BaseModel):
     title: str
     publication_year: int | None = None
     source_url: str
-    content_scope: Literal["full_text", "abstract_only"]
+    content_scope: Literal["full_text", "abstract_only", "title_only"]
     evidence_confidence: Literal["high", "medium", "low"] = "low"
     full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
     lead_researchers: list[str] = Field(default_factory=list)
@@ -193,7 +193,8 @@ def parse_grobid_tei_xml(xml_bytes: bytes) -> str:
 _EXTRACT_PROMPT = """You are a senior scientific instrumentation analyst evaluating **{manufacturer} {family}** ({product_summary}).
 
 Analyze the following {count} research paper(s). For EACH paper:
-- Respect `content_scope` (`full_text` vs `abstract_only`). NEVER claim full-text details if `content_scope == "abstract_only"`.
+- Respect `content_scope` (`full_text` vs `abstract_only` vs `title_only`). NEVER claim full-text details if `content_scope != "full_text"`.
+- Set `adequate_solution_already_exists=true` ONLY when affirmative evidence in the text shows an established adequate solution already exists (set `null` for numerical studies, possible alternatives, or missing equipment info).
 - Extract ONLY facts and limitations genuinely present in the provided text.
 - **Attribution rule:** Set `attribution_is_authors_own_system=true` ONLY if the limitation/bottleneck belongs to the authors' own experimental system/work (NOT cited literature or another lab).
 - Distinguish `explicit_limitation` vs `supported_inference` vs `speculative_hypothesis`.
@@ -320,8 +321,12 @@ def run_paper_intelligence(
     prepared: list[dict[str, Any]] = []
     full_text_count = 0
     abstract_only_count = 0
+    title_only_count = 0
     direct_fetch_calls = 0
     direct_fetch_failures = 0
+    http_ok_count = 0
+    content_unavailable_count = 0
+    parse_failed_count = 0
 
     for h in selected:
         meta = h.get("provider_metadata") or {}
@@ -330,9 +335,9 @@ def run_paper_intelligence(
         short_id = extract_openalex_short_id(wid_raw)
         public_source_url = str(boa.get("landing_page_url") or boa.get("pdf_url") or h.get("url") or wid_raw)
         abstract_text = " ".join(h.get("excerpts") or ())
-        content_scope: Literal["full_text", "abstract_only"] = "abstract_only"
+        content_scope: Literal["full_text", "abstract_only", "title_only"] = "abstract_only" if abstract_text.strip() else "title_only"
         full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
-        body_text = abstract_text
+        body_text = abstract_text if abstract_text.strip() else str(h.get("title") or "")
 
         if enable_full_text and short_id and openalex_api_key:
             grobid_public = f"https://content.openalex.org/works/{short_id}.grobid-xml"
@@ -341,6 +346,7 @@ def run_paper_intelligence(
             enriched = False
             try:
                 cap = direct.fetch(grobid_auth)
+                http_ok_count += 1
                 parsed_xml = parse_grobid_tei_xml(cap.body)
                 if len(parsed_xml) > 1200:
                     sha = hashlib.sha256(cap.body).hexdigest()
@@ -353,8 +359,11 @@ def run_paper_intelligence(
                     public_source_url = grobid_public
                     full_text_count += 1
                     enriched = True
+                else:
+                    parse_failed_count += 1
             except Exception:
                 direct_fetch_failures += 1
+                content_unavailable_count += 1
 
             if not enriched:
                 pdf_public = f"https://content.openalex.org/works/{short_id}.pdf"
@@ -362,6 +371,7 @@ def run_paper_intelligence(
                 direct_fetch_calls += 1
                 try:
                     cap = direct.fetch(pdf_auth)
+                    http_ok_count += 1
                     sha = hashlib.sha256(cap.body).hexdigest()
                     src_file = journal_path / "sources" / f"{sha}.pdf"
                     if not src_file.exists():
@@ -375,13 +385,25 @@ def run_paper_intelligence(
                         public_source_url = pdf_public
                         full_text_count += 1
                         enriched = True
-                except Exception:
-                    direct_fetch_failures += 1
+                    else:
+                        parse_failed_count += 1
+                except Exception as exc:
+                    if "DocumentExtractionError" in type(exc).__name__ or "empty_document" in str(exc) or "pdf_layout" in str(exc):
+                        parse_failed_count += 1
+                    else:
+                        direct_fetch_failures += 1
+                        content_unavailable_count += 1
 
             if not enriched:
-                abstract_only_count += 1
+                if content_scope == "title_only":
+                    title_only_count += 1
+                else:
+                    abstract_only_count += 1
         else:
-            abstract_only_count += 1
+            if content_scope == "title_only":
+                title_only_count += 1
+            else:
+                abstract_only_count += 1
 
         auths = meta.get("authorships") or []
         target_cc = (country_code or "").strip().upper()
@@ -584,7 +606,12 @@ def run_paper_intelligence(
         "screened_out": len(screened_out),
         "selected_for_extraction": len(prepared),
         "full_text_retrieved": full_text_count,
+        "usable_full_text_count": full_text_count,
         "abstract_only": abstract_only_count,
+        "title_only": title_only_count,
+        "http_ok_count": http_ok_count,
+        "content_unavailable_count": content_unavailable_count,
+        "parse_failed_count": parse_failed_count,
         "pain_points_extracted": sum(len(r.pain_points) for r in records),
         "verified_product_matches": sum(1 for r in records if r.product_match and r.product_match.addresses_pain_point),
         "unique_accounts": len(accounts),
