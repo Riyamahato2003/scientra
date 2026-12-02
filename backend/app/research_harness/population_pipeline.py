@@ -62,6 +62,7 @@ class CommercialSignal(BaseModel):
     ]
     institution: str
     researcher: str = ""
+    laboratory: str = ""
     title: str
     url: str
     published_at: str | None = None
@@ -86,6 +87,7 @@ class RankedAccount(BaseModel):
     account_key: str
     institution: str
     lead_researcher: str
+    laboratory: str = ""
     researchers: list[str] = Field(default_factory=list)
     paper_count: int = 0
     full_text_papers: int = 0
@@ -156,6 +158,54 @@ def _split_researchers(raw: str) -> list[str]:
     return parts
 
 
+def projects_to_commercial_signals(projects: list[dict[str, Any]]) -> list[CommercialSignal]:
+    """Convert extracted source-first ProjectRecord dicts into CommercialSignal items."""
+    out: list[CommercialSignal] = []
+    for p in projects:
+        inst = str(p.get("institution") or "").strip()
+        url = str(p.get("source_url") or "").strip()
+        if not inst or not url:
+            continue
+        agency = str(p.get("funding_agency") or "").strip()
+        amt = str(p.get("amount") or "").strip()
+        dt = str(p.get("sanction_date") or "").strip()
+        req = str(p.get("experimental_requirements") or "").strip()
+        rat = str(p.get("equipment_need_rationale") or "").strip()
+        obj = str(p.get("project_objective") or "").strip()
+        meta_bits = [x for x in (agency, amt, dt) if x]
+        prefix = f"[{', '.join(meta_bits)}] " if meta_bits else ""
+        summary = f"{prefix}{obj}"
+        if req:
+            summary += f" | Exp req: {req}"
+        if rat:
+            summary += f" | Equipment rationale: {rat}"
+        sig_type = str(p.get("signal_type") or "grant_or_funding")
+        if sig_type not in (
+            "new_lab_or_faculty",
+            "grant_or_funding",
+            "facility_expansion",
+            "research_programme",
+            "procurement_or_award",
+            "other",
+        ):
+            sig_type = "grant_or_funding"
+        out.append(
+            CommercialSignal(
+                signal_type=sig_type,  # type: ignore[arg-type]
+                institution=inst,
+                researcher=str(p.get("investigator") or "").strip(),
+                laboratory=str(p.get("laboratory") or "").strip(),
+                title=obj[:160] or inst,
+                url=url,
+                published_at=dt or None,
+                summary=summary[:700],
+                verbatim_snippet=req[:350],
+                is_already_purchased_or_awarded=bool(p.get("is_already_purchased_or_awarded")),
+            )
+        )
+    return out
+
+
 def aggregate_and_rank_accounts(
     records: list[PaperEvidenceRecord],
     signals: list[CommercialSignal],
@@ -164,9 +214,9 @@ def aggregate_and_rank_accounts(
     buckets: dict[str, dict[str, Any]] = {}
     inst_context: dict[str, list[CommercialSignal]] = {}
 
-    def _get_bucket(inst_name: str, researcher_name: str) -> dict[str, Any]:
+    def _get_bucket(inst_name: str, researcher_name: str, lab_name: str = "") -> dict[str, Any]:
         inst_key = normalize_institution(inst_name) or "unknown"
-        res_key = normalize_researcher(researcher_name) or "__lab__"
+        res_key = normalize_researcher(researcher_name) or normalize_researcher(lab_name) or "__lab__"
         key = f"{inst_key}::{res_key}"
         if key not in buckets:
             buckets[key] = {
@@ -174,10 +224,13 @@ def aggregate_and_rank_accounts(
                 "inst_key": inst_key,
                 "institution": inst_name.strip() or "Unknown Institution",
                 "lead_researcher": researcher_name.strip(),
+                "laboratory": lab_name.strip(),
                 "researchers": [researcher_name.strip()] if researcher_name.strip() else [],
                 "records": [],
                 "signals": [],
             }
+        elif lab_name.strip() and not buckets[key]["laboratory"]:
+            buckets[key]["laboratory"] = lab_name.strip()
         return buckets[key]
 
     # 1. Index commercial signals first so matching publication records converge onto the same researcher opportunity
@@ -186,13 +239,12 @@ def aggregate_and_rank_accounts(
         inst_key = normalize_institution(inst) or "unknown"
         r_list = _split_researchers(sig.researcher)
         if not r_list:
-            # Institution-level signal without named researcher: store as shared context AND create __lab__ opp if positive/negative lab signal
             inst_context.setdefault(inst_key, []).append(sig)
-            b = _get_bucket(inst, "")
+            b = _get_bucket(inst, "", sig.laboratory)
             b["signals"].append(sig)
         else:
             primary_res = r_list[0]
-            b = _get_bucket(inst, primary_res)
+            b = _get_bucket(inst, primary_res, sig.laboratory)
             b["signals"].append(sig)
             for r in r_list:
                 if r not in b["researchers"]:
@@ -385,6 +437,7 @@ def aggregate_and_rank_accounts(
                 account_key=key,
                 institution=b["institution"],
                 lead_researcher=b["lead_researcher"],
+                laboratory=b["laboratory"],
                 researchers=b["researchers"][:10],
                 paper_count=len(recs),
                 full_text_papers=ft_count,
@@ -418,8 +471,9 @@ def aggregate_and_rank_accounts(
 
 def build_compact_evidence_packet(acct: RankedAccount, inv_summary: str) -> str:
     """Build a compact structured evidence packet for the independent validator to minimize token waste."""
+    lab_str = f" | Lab: {acct.laboratory}" if acct.laboratory else ""
     lines = [
-        f"Opportunity Key: {acct.account_key} | Preliminary Rank: {acct.rank_score}/100",
+        f"Opportunity Key: {acct.account_key}{lab_str} | Preliminary Rank: {acct.rank_score}/100",
         f"Convergence Signals: {', '.join(acct.rank_reasons) or 'none'}",
     ]
     if acct.commercial_signals:
@@ -460,10 +514,12 @@ def run_population_pipeline(
     top_k: int = 4,
     target_qualified: int = 0,
     max_promoted_total: int | None = None,
+    register_queries: list[str] | None = None,
+    max_register_sources: int = 12,
 ) -> dict[str, Any]:
-    """Execute Milestone 3 end-to-end: paper intelligence + commercial signals -> rank -> selective investigate + validate."""
+    """Execute Milestone 3-5A end-to-end: paper intel + source-first registers + signals -> rank -> selective investigate + validate."""
     from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
-    from app.research_harness.hermes_validator import _build_runtime, validate_candidate
+    from app.research_harness.source_first_discovery import run_source_first_discovery
 
     t0 = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -575,6 +631,19 @@ def run_population_pipeline(
             except json.JSONDecodeError:
                 pass
 
+    # Stage 2b: Source-first primary register & programme discovery (if register_queries provided)
+    source_first_summary: dict[str, Any] = {"sources_fetched": 0, "projects_extracted": 0, "total_tokens": 0, "llm_calls": 0}
+    if register_queries:
+        sf_res = run_source_first_discovery(
+            product_key=product_key,
+            register_queries=register_queries,
+            out_dir=out_dir / "source_first",
+            max_sources=max_register_sources,
+            batch_size=2,
+        )
+        source_first_summary = {k: v for k, v in sf_res.items() if k != "projects"}
+        signals.extend(projects_to_commercial_signals(sf_res.get("projects", [])))
+
     # Stage 3: Account aggregation & ranking
     ranked = aggregate_and_rank_accounts(records, signals)
     (out_dir / "ranked_accounts.json").write_text(
@@ -634,21 +703,31 @@ def run_population_pipeline(
     total_tokens = (
         int(paper_res.get("total_tokens") or 0)
         + signal_tokens
+        + int(source_first_summary.get("total_tokens") or 0)
         + inv_tokens
         + val_tokens
+    )
+    incomplete_count = sum(
+        1
+        for vl in validated_leads
+        if ((vl.get("validation") or {}).get("report") or {}).get("assessment_status") == "incomplete"
+        or ((vl.get("validation") or {}).get("report") or {}).get("buying_potential_score") is None
     )
     report = {
         "product": product_key,
         "elapsed_seconds": round(time.time() - t0, 2),
         "paper_intel_summary": {k: v for k, v in paper_res.items() if k not in ("records", "accounts")},
+        "source_first_summary": source_first_summary,
         "parallel_calls": parallel_calls,
         "parallel_failures": parallel_failures,
         "signals_extracted": len(signals),
         "ranked_accounts_total": len(ranked),
         "selected_for_investigation": len(selected),
+        "incomplete_assessments": incomplete_count,
         "tokens": {
             "paper_intel_tokens": int(paper_res.get("total_tokens") or 0),
             "signal_tokens": signal_tokens,
+            "source_first_tokens": int(source_first_summary.get("total_tokens") or 0),
             "investigation_tokens": inv_tokens,
             "validation_tokens": val_tokens,
             "total_tokens": total_tokens,
@@ -656,6 +735,7 @@ def run_population_pipeline(
         "llm_calls": {
             "paper_intel_calls": int(paper_res.get("llm_calls") or 0),
             "signal_calls": signal_llm_calls,
+            "source_first_calls": int(source_first_summary.get("llm_calls") or 0),
             "investigation_calls": inv_calls,
             "validation_calls": val_calls,
         },

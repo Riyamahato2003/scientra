@@ -105,3 +105,43 @@ def test_per_opportunity_isolation_and_convergence_ranking() -> None:
     pkt = build_compact_evidence_packet(ranked[0], "Verified new faculty setup.")
     assert "Opportunity Key: iit jodhpur::new pi" in pkt
     assert "Unresolved Questions to Challenge:" in pkt
+
+
+def test_incomplete_validator_assessment_and_project_signal_attribution() -> None:
+    from app.commercial.adaptive_qualification import parse_validation_report
+    from app.research_harness.population_pipeline import projects_to_commercial_signals
+
+    inc = parse_validation_report(
+        candidate_key="k1",
+        name="Prof. X",
+        institution="VNIT Nagpur",
+        product_key="korvus",
+        raw={},
+    )
+    assert inc.assessment_status == "incomplete"
+    assert inc.buying_potential_score is None
+    assert inc.failure_reason is not None
+
+    sigs = projects_to_commercial_signals(
+        [
+            {
+                "investigator": "Dr. Nikhil Deep Gupta",
+                "laboratory": "Centre for VLSI and Nanotechnology",
+                "institution": "VNIT Nagpur",
+                "project_objective": "DST-FIST cleanroom and glovebox development",
+                "funding_agency": "DST-FIST",
+                "amount": "270 lakh",
+                "sanction_date": "2024-12-01",
+                "experimental_requirements": "Controlled-atmosphere thin-film deposition",
+                "equipment_need_rationale": "New cleanroom + glovebox commissioning",
+                "is_already_purchased_or_awarded": False,
+                "signal_type": "facility_expansion",
+                "source_url": "https://vnit.ac.in/r-d-projects/",
+            }
+        ]
+    )
+    assert len(sigs) == 1
+    assert sigs[0].laboratory == "Centre for VLSI and Nanotechnology"
+    ranked = aggregate_and_rank_accounts([], sigs)
+    assert ranked[0].laboratory == "Centre for VLSI and Nanotechnology"
+    assert ranked[0].lead_researcher == "Dr. Nikhil Deep Gupta"

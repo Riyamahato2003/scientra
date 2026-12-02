@@ -29,9 +29,9 @@ Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}
 2. **Targeted Adversarial & Disqualifier Checks (3–4 focused searches max):** Do NOT repeat broad discovery. Use `scientra_read_source` (with `keywords`) on cited URLs or run targeted `scientra_web_search` / `scientra_fetch_source` queries ONLY to check:
    - Recent purchases/installations of equivalent systems for THIS researcher/lab (if completed purchase for this opportunity -> `equipment_already_purchased=true`, max 20/100; if supplier selected -> `supplier_already_selected=true`, max 25/100).
    - Active/published formal tenders tied to THIS specific opportunity (if tender published or formal procurement underway -> `formal_tender_published_or_underway=true`, max 39/100). Do NOT conflate an unrelated department's tender with this researcher unless linked.
-   - Existing equivalent equipment in the researcher's own lab without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100).
+   - Existing equivalent equipment in the researcher's own lab without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100). NOTE: Existing *shared* equipment is NOT automatically a disqualifier if there is evidence of a distinct capability, access, configuration, or capacity requirement. Absence of equipment from a website is NOT evidence that it does not exist.
    - Scientific relevance without a credible future buying rationale (`scientific_relevance_without_buying_rationale=true`, max 49/100).
-   - Emerging need with uncertain financial capacity (`uncertain_financial_capacity=true`, max 69/100).
+   - Emerging need with uncertain financial capacity (`uncertain_financial_capacity=true`, max 69/100). NOTE: Distinguish confirmed line-item equipment allocation from credible financial capacity; a public line-item equipment budget is NOT mandatory for an early-stage prospect if strong verified evidence supports a realistic purchasing pathway and emerging need.
 3. **Score out of 100** (heuristic commercial priority score — NOT a statistical purchase probability; strong scientific fit or funding MUST NOT override unfavourable timing):
    - `scientific_product_compatibility` (0–20)
    - `emerging_equipment_requirement` (0–30)
@@ -149,7 +149,16 @@ def validate_candidate(
         extra_calls = 0
         extra_tokens = 0
         if not raw:
-            # 1-turn tool-free synthesis fallback if max_iterations cut off JSON emission
+            # 1-turn tool-free synthesis fallback using final_response + recent tool observations
+            msg_snippets = []
+            for msg in (res.get("messages") or [])[-6:]:
+                if isinstance(msg, dict) and msg.get("content"):
+                    msg_snippets.append(f"[{msg.get('role', 'msg')}] {str(msg['content'])[:700]}")
+            fallback_ctx = (
+                str(res.get("final_response") or "").strip()
+                or "\n".join(msg_snippets)
+                or prior_summary
+            )
             synth = AIAgent(
                 base_url=endpoint,
                 api_key=api_key,
@@ -164,7 +173,7 @@ def validate_candidate(
             )
             s_res = synth.run_conversation(
                 f"Convert your findings for {name} ({institution}) into ONLY the required JSON object:\n"
-                f"{str(res.get('final_response') or prior_summary)[:3000]}"
+                f"{fallback_ctx[:3500]}"
             )
             raw = _extract_json_obj(str(s_res.get("final_response") or ""))
             extra_calls = s_res.get("api_calls") or 0

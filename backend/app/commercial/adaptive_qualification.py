@@ -650,8 +650,10 @@ class CommercialValidationReport(BaseModel):
     name: str
     institution: str
     product_key: str
-    buying_potential_score: int = Field(ge=0, le=100)
-    raw_score: int = Field(ge=0, le=100)
+    buying_potential_score: int | None = Field(default=None, ge=0, le=100)
+    raw_score: int | None = Field(default=None, ge=0, le=100)
+    assessment_status: Literal["complete", "incomplete"] = "complete"
+    failure_reason: str | None = None
     applied_cap: int | None = None
     applied_cap_reasons: tuple[str, ...] = ()
     breakdown: BuyingPotentialBreakdown
@@ -685,6 +687,30 @@ def parse_validation_report(
     reinvestigated: bool = False,
 ) -> CommercialValidationReport:
     """Validate and enforce 20/30/35/15 scoring, mandatory opportunity caps, and safety invariants."""
+    if not raw or not isinstance(raw.get("breakdown"), dict):
+        return CommercialValidationReport(
+            candidate_key=candidate_key,
+            name=name,
+            institution=institution,
+            product_key=product_key,
+            buying_potential_score=None,
+            raw_score=None,
+            assessment_status="incomplete",
+            failure_reason="Validator failed to produce structured assessment JSON.",
+            breakdown=BuyingPotentialBreakdown(
+                scientific_product_compatibility=0,
+                emerging_equipment_need=0,
+                commercial_timing=0,
+                financial_institutional_capacity=0,
+            ),
+            evidence_confidence="low",
+            disqualifying_evidence_status="unresolved",
+            commercial_disposition="reinvestigate",
+            why_pursue_or_not="Incomplete assessment: validator did not emit a valid JSON report.",
+            recommended_sales_action="Retry bounded validation or targeted reinvestigation.",
+            reinvestigation_instructions=f"Re-run bounded validation for {name} at {institution}.",
+            reinvestigated=reinvestigated,
+        )
     bd_raw = raw.get("breakdown") or {}
     breakdown = BuyingPotentialBreakdown(
         scientific_product_compatibility=max(0, min(20, int(bd_raw.get("scientific_product_compatibility", 0)))),
