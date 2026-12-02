@@ -118,6 +118,8 @@ class RankedAccount(BaseModel):
     institution_context_signals: list[CommercialSignal] = Field(default_factory=list)
     linked_papers: list[dict[str, Any]] = Field(default_factory=list)
     technical_hypothesis: TechnicalHypothesis | None = None
+    technical_qualification: Literal["supported_match", "plausible_hypothesis", "unsupported_or_incompatible"] = "plausible_hypothesis"
+    technical_qualification_reason: str = ""
     paper_titles: list[str] = Field(default_factory=list)
     pain_point_summaries: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
@@ -275,6 +277,67 @@ def build_technical_hypothesis(
         supporting_evidence=ev_refs[:6],
         claim_basis=basis,
     )
+
+
+def qualify_technical_fit(
+    *,
+    paper_count: int,
+    product_match_count: int,
+    future_opportunity_papers: int,
+    technical_hypothesis: TechnicalHypothesis | None,
+    commercial_signals: list[CommercialSignal],
+    product_spec: dict[str, str] | None = None,
+) -> tuple[Literal["supported_match", "plausible_hypothesis", "unsupported_or_incompatible"], str]:
+    """Lightweight pre-validation technical qualification gate."""
+    th = technical_hypothesis
+    cfg = (th.recommended_configuration if th else "").lower()
+    proc = (th.existing_experimental_process if th else "").lower()
+    neg_cfg = any(
+        cfg.startswith(pfx)
+        for pfx in ("no hex", "no direct hex", "no korvus", "no prevac", "no clear match", "none verified")
+    )
+
+    # 1. Explicit / paper-backed negated configuration (e.g., Bijoy Krishna Das DBR, Saurabh Lodha ALD)
+    if paper_count > 0 and neg_cfg and future_opportunity_papers == 0:
+        return (
+            "unsupported_or_incompatible",
+            "Linked paper product match explicitly found no supported manufacturer configuration for the stated limitation.",
+        )
+    if paper_count > 0 and th and th.claim_basis == "none":
+        return ("unsupported_or_incompatible", "No compatible experimental requirement identified in linked papers.")
+
+    # 2. Specific, supported product capability match
+    if (th and th.claim_basis == "explicit") or (
+        (product_match_count > 0 or future_opportunity_papers > 0) and not neg_cfg
+    ):
+        return (
+            "supported_match",
+            "Specific experimental limitation or future opportunity matched to manufacturer capability.",
+        )
+
+    # 3. Pure incompatible non-vacuum modality with no PVD/MBE/evaporation/glovebox need
+    if paper_count > 0 and not neg_cfg:
+        if ("ald" in proc or "electrochemical" in proc or "solution processing" in proc) and "pvd" not in proc and "mbe" not in proc:
+            if not any(k in (cfg + " " + (th.limitation_or_requirement if th else "").lower()) for k in ("pvd", "sputter", "evaporat", "glovebox", "metalliz", "mbe")):
+                return (
+                    "unsupported_or_incompatible",
+                    "Experimental process is non-PVD (ALD/solution/electrochemical) without an established vacuum deposition requirement.",
+                )
+        return ("plausible_hypothesis", "Paper-backed technical hypothesis warrants targeted commercial/technical clarification.")
+
+    # 4. Signal-only facility/lab opportunities (do NOT reject solely because publications are unavailable)
+    if commercial_signals:
+        if neg_cfg:
+            return (
+                "unsupported_or_incompatible",
+                "Commercial signal lacks a plausible vacuum/deposition capability alignment for this manufacturer.",
+            )
+        return (
+            "plausible_hypothesis",
+            "Facility/lab signal indicates plausible equipment alignment; publications unavailable or pending enrichment.",
+        )
+
+    return ("unsupported_or_incompatible", "No technical or commercial basis for equipment fit.")
 
 
 def _split_researchers(raw: str) -> list[str]:
@@ -616,6 +679,14 @@ def aggregate_and_rank_accounts(
             for r in recs[:6]
         ]
         tech_hyp = build_technical_hypothesis(recs, sigs, materials, methods, product_spec=product_spec)
+        tech_qual, tech_qual_reason = qualify_technical_fit(
+            paper_count=len(recs),
+            product_match_count=pm_count,
+            future_opportunity_papers=opp_count,
+            technical_hypothesis=tech_hyp,
+            commercial_signals=sigs,
+            product_spec=product_spec,
+        )
 
         ranked.append(
             RankedAccount(
@@ -635,6 +706,8 @@ def aggregate_and_rank_accounts(
                 institution_context_signals=ctx_sigs,
                 linked_papers=linked_papers,
                 technical_hypothesis=tech_hyp,
+                technical_qualification=tech_qual,
+                technical_qualification_reason=tech_qual_reason,
                 paper_titles=[r.title for r in recs[:6]],
                 pain_point_summaries=own_pps[:6],
                 materials=materials[:12],
@@ -853,13 +926,13 @@ def run_population_pipeline(
         signals.extend(projects_to_commercial_signals(sf_res.get("projects", [])))
 
     # Stage 3: Account aggregation & ranking
-    ranked = aggregate_and_rank_accounts(records, signals)
+    ranked = aggregate_and_rank_accounts(records, signals, product_spec=spec)
     (out_dir / "ranked_accounts.json").write_text(
         json.dumps([a.model_dump(mode="json") for a in ranked], indent=2),
         encoding="utf-8",
     )
 
-    # Stage 4: Selective deep investigation + independent validation on top-K accounts (+ dynamic promotion)
+    # Stage 4: Selective deep investigation + independent validation on top-K technically qualified accounts
     norm_excludes = {normalize_researcher(x) for x in (exclude_candidates or set()) if normalize_researcher(x)}
 
     def _is_excluded(a: RankedAccount) -> bool:
@@ -872,6 +945,7 @@ def run_population_pipeline(
         a for a in ranked
         if (a.lead_researcher or a.laboratory or a.commercial_signals)
         and a.institution != "Unknown Institution"
+        and a.technical_qualification in ("supported_match", "plausible_hypothesis")
         and not _is_excluded(a)
     ]
     cap_total = max_promoted_total if max_promoted_total is not None else top_k

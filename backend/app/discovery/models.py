@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Any
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -96,13 +96,20 @@ class ExtractRequest(StrictModel):
 
 
 class OpenAlexWorksRequest(StrictModel):
-    search: str = Field(min_length=1, max_length=500)
+    search: str | None = Field(default=None, min_length=1, max_length=500)
     per_page: int = Field(default=25, ge=1, le=100)
     cursor: str = Field(default="*", max_length=300)
     from_publication_date: date | None = None
     to_publication_date: date | None = None
     institution_id: str | None = Field(default=None, max_length=40)
+    author_id: str | None = Field(default=None, max_length=60)
     institution_country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+
+    @model_validator(mode="after")
+    def require_search_or_author_id(self) -> OpenAlexWorksRequest:
+        if not self.search and not self.author_id:
+            raise ValueError("OpenAlexWorksRequest requires either search or author_id")
+        return self
 
 
 class SearchHit(StrictModel):

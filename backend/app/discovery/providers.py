@@ -400,6 +400,101 @@ class OpenAlexClient(_BaseClient):
         self._mailto = mailto
         self._api_key = api_key.strip() if api_key else None
 
+    def _get_json(self, endpoint: str, query: dict[str, str | int]) -> HTTPResult:
+        params = urlencode(query)
+        headers = {
+            "accept": "application/json",
+            "user-agent": "Scientra/0.1 (scientific discovery)",
+        }
+        response: HTTPResult | None = None
+        for attempt in range(self._max_retries + 1):
+            self._budget.reserve()
+            try:
+                response = self._transport(
+                    "GET",
+                    f"https://api.openalex.org{endpoint}?{params}",
+                    headers=headers,
+                    body=None,
+                    timeout=self._timeout,
+                )
+                _check_status(response)
+                break
+            except ProviderError as exc:
+                logger.warning("provider request failed provider=openalex code=%s", exc.code)
+                if not exc.retryable or attempt >= self._max_retries:
+                    raise
+                if exc.code == "rate_limited":
+                    delay = exc.retry_after_seconds
+                    if delay is None or delay > 5:
+                        raise
+                else:
+                    delay = min(0.25 * (2**attempt), 1.0)
+                self._sleep(max(delay, 0.01))
+        if response is None:
+            raise AssertionError("unreachable")
+        return response
+
+    def search_authors(self, search: str, *, per_page: int = 10) -> tuple[dict[str, Any], ...]:
+        """Query OpenAlex /authors for disambiguating researcher identities."""
+        cleaned = (search or "").strip()
+        if not cleaned:
+            raise ProviderError("invalid_request", "OpenAlex author search cannot be empty.")
+        query: dict[str, str | int] = {"search": cleaned, "per_page": max(1, min(25, per_page))}
+        if self._mailto:
+            query["mailto"] = self._mailto
+        if self._api_key:
+            query["api_key"] = self._api_key
+        response = self._get_json("/authors", query)
+        results = response.body.get("results", [])
+        if not isinstance(results, list):
+            raise ProviderError("invalid_response", "OpenAlex author results must be a list.")
+        authors: list[dict[str, Any]] = []
+        for row in results:
+            if not isinstance(row, dict):
+                continue
+            affs: list[dict[str, Any]] = []
+            for aff in row.get("affiliations") or []:
+                if not isinstance(aff, dict):
+                    continue
+                ins = aff.get("institution") or {}
+                if isinstance(ins, dict) and ins.get("display_name"):
+                    affs.append(
+                        {
+                            "institution_id": _bounded_text(ins.get("id"), limit=120),
+                            "display_name": _bounded_text(ins.get("display_name"), limit=200),
+                            "country_code": _bounded_text(ins.get("country_code"), limit=10),
+                            "years": list(aff.get("years") or [])[:10],
+                        }
+                    )
+            for ins in row.get("last_known_institutions") or []:
+                if isinstance(ins, dict) and ins.get("display_name"):
+                    iid = _bounded_text(ins.get("id"), limit=120)
+                    if not any(a.get("institution_id") == iid for a in affs):
+                        affs.append(
+                            {
+                                "institution_id": iid,
+                                "display_name": _bounded_text(ins.get("display_name"), limit=200),
+                                "country_code": _bounded_text(ins.get("country_code"), limit=10),
+                                "years": [],
+                            }
+                        )
+            topics = [
+                str(t.get("display_name") or "").strip()
+                for t in (row.get("topics") or [])[:8]
+                if isinstance(t, dict) and t.get("display_name")
+            ]
+            authors.append(
+                {
+                    "author_id": _bounded_text(row.get("id"), limit=120),
+                    "display_name": _bounded_text(row.get("display_name"), limit=200),
+                    "orcid": _bounded_text(row.get("orcid"), limit=120),
+                    "works_count": row.get("works_count") if isinstance(row.get("works_count"), int) else 0,
+                    "affiliations": affs,
+                    "topics": topics,
+                }
+            )
+        return tuple(authors)
+
     def search_works(self, request: OpenAlexWorksRequest | dict[str, Any]) -> ProviderResponse:
         try:
             parsed = (
@@ -419,15 +514,21 @@ class OpenAlexClient(_BaseClient):
             if not institution_id.startswith("I") or not institution_id[1:].isdigit():
                 raise ProviderError("invalid_request", "OpenAlex institution ID is malformed.")
             filters.append(f"institutions.id:{institution_id}")
+        if parsed.author_id:
+            author_id = parsed.author_id.removeprefix("https://openalex.org/")
+            if not author_id.startswith("A") or not author_id[1:].isdigit():
+                raise ProviderError("invalid_request", "OpenAlex author ID is malformed.")
+            filters.append(f"authorships.author.id:{author_id}")
         if parsed.institution_country_code:
             filters.append(
                 f"authorships.institutions.country_code:{parsed.institution_country_code.lower()}"
             )
         query: dict[str, str | int] = {
-            "search": parsed.search,
             "per_page": parsed.per_page,
             "cursor": parsed.cursor,
         }
+        if parsed.search:
+            query["search"] = parsed.search
         if filters:
             query["filter"] = ",".join(filters)
         if self._mailto:
@@ -440,41 +541,7 @@ class OpenAlexClient(_BaseClient):
             endpoint,
             {key: str(value) for key, value in query.items() if key != "api_key"},
         )
-        params = urlencode(query)
-        # GET requests are separately budgeted and still never spend more than one per retry.
-        body = None
-        headers = {
-            "accept": "application/json",
-            "user-agent": "Scientra/0.1 (scientific discovery)",
-        }
-        response: HTTPResult | None = None
-        for attempt in range(self._max_retries + 1):
-            self._budget.reserve()
-            try:
-                response = self._transport(
-                    "GET",
-                    f"https://api.openalex.org{endpoint}?{params}",
-                    headers=headers,
-                    body=body,
-                    timeout=self._timeout,
-                )
-                _check_status(response)
-                break
-            except ProviderError as exc:
-                logger.warning("provider request failed provider=openalex code=%s", exc.code)
-                if not exc.retryable or attempt >= self._max_retries:
-                    raise
-                if exc.code == "rate_limited":
-                    delay = exc.retry_after_seconds
-                    # Retry only when the server gives a bounded wait interval.
-                    # A daily-budget 429 or an unbounded wait stops this run.
-                    if delay is None or delay > 5:
-                        raise
-                else:
-                    delay = min(0.25 * (2**attempt), 1.0)
-                self._sleep(max(delay, 0.01))
-        if response is None:
-            raise AssertionError("unreachable")
+        response = self._get_json(endpoint, query)
         results = response.body.get("results", [])
         if not isinstance(results, list):
             raise ProviderError("invalid_response", "OpenAlex results must be a list.")
