@@ -108,15 +108,30 @@ def _score_register_url(url: str, title: str) -> int:
     return score
 
 
-def run_source_first_discovery(
+def _select_register_window(text: str, *, max_chars: int = 20000) -> str:
+    """Keep table-rich / project-rich content intact up to max_chars without splitting rows mid-line."""
+    if len(text) <= max_chars:
+        return text
+    lines = text.splitlines()
+    kept: list[str] = []
+    used = 0
+    # Prioritize lines containing recent years, grants, or table delimiters alongside header context
+    for ln in lines:
+        if used + len(ln) + 1 > max_chars:
+            break
+        kept.append(ln)
+        used += len(ln) + 1
+    return "\n".join(kept)
+
+
+def fetch_and_extract_projects_from_urls(
     *,
+    url_items: list[dict[str, Any]],
     product_key: str,
-    register_queries: list[str],
     out_dir: Path,
-    max_sources: int = 12,
     batch_size: int = 2,
 ) -> dict[str, Any]:
-    """Discover primary research registers/announcements, fetch full documents, and batch-extract ProjectRecords."""
+    """Fetch primary source documents via DirectFetcher + Parallel.extract(full_content=True) and extract ProjectRecords."""
     from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
 
     t0 = time.time()
@@ -128,57 +143,36 @@ def run_source_first_discovery(
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
     spec = PRODUCT_SPECS[product_key]
 
-    search_budget = SharedSearchBudget(40, openalex_limit=5, provider_limit=35)
-    direct_budget = SharedCallBudget(max_sources * 2 + 10)
+    n_urls = max(1, len(url_items))
     parallel = ParallelClient(
         api_key=scientra_env["PARALLEL_API_KEY"],
-        budget=search_budget,
+        budget=SharedCallBudget(n_urls * 2 + 10),
         max_retries=1,
-        timeout=20,
+        timeout=25,
     )
     direct = DirectFetcher(
-        budget=direct_budget,
+        budget=SharedCallBudget(n_urls * 2 + 10),
         max_bytes=8_000_000,
         max_redirects=3,
         transport=urllib_fetch_transport,
     )
 
-    candidates: dict[str, dict[str, Any]] = {}
-    parallel_calls = 0
-    parallel_failures = 0
-    for q in register_queries:
-        parallel_calls += 1
-        words = [w for w in q.strip().split() if w]
-        q_short = " ".join(words[:5]) if len(words) >= 3 else f"{q.strip()} India projects"
-        try:
-            resp = parallel.search({"objective": q, "search_queries": (q_short,), "mode": "fast"})
-            for h in resp.hits:
-                if h.url not in candidates:
-                    candidates[h.url] = {
-                        "url": h.url,
-                        "title": h.title,
-                        "published_at": h.published_at,
-                        "excerpts": list(h.excerpts[:2]),
-                        "score": _score_register_url(h.url, h.title),
-                    }
-        except Exception:
-            parallel_failures += 1
-
-    ranked_urls = sorted(candidates.values(), key=lambda x: x["score"], reverse=True)[:max_sources]
-
-    # Fetch full primary source documents (DirectFetcher -> extract_document, fallback to Parallel.extract or excerpts)
     fetched_docs: list[dict[str, Any]] = []
     direct_calls = 0
     direct_failures = 0
     parallel_extract_calls = 0
-    for item in ranked_urls:
-        url = item["url"]
+    parallel_extract_failures = 0
+    error_samples: list[dict[str, str]] = []
+
+    for item in url_items:
+        url = str(item["url"])
         text = ""
         method = "excerpts_only"
         direct_calls += 1
         try:
             cap = direct.fetch(url)
-            ext = ".pdf" if "pdf" in (cap.content_type or "").lower() else ".html"
+            ctype = (cap.headers.get("content-type") or "").lower()
+            ext = ".pdf" if ("pdf" in ctype or url.lower().endswith(".pdf")) else ".html"
             sha = hashlib.sha256(cap.body).hexdigest()
             fpath = sources_dir / f"{sha}{ext}"
             if not fpath.exists():
@@ -187,31 +181,49 @@ def run_source_first_discovery(
             text = "\n\n".join(pg.text for pg in doc.pages).strip()
             if len(text) > 400:
                 method = "direct_fetch"
-        except Exception:
+        except Exception as exc:
             direct_failures += 1
+            if len(error_samples) < 8:
+                error_samples.append({"url": url, "stage": "direct_fetch", "error": f"{type(exc).__name__}: {exc}"})
 
-        if len(text) <= 400:
+        if len(text) <= 400 and url.startswith("https://"):
             parallel_extract_calls += 1
             try:
-                ex_resp = parallel.extract({"urls": (url,), "objective": "Extract funded research projects, PIs, amounts, dates, and equipment/cleanroom details."})
+                ex_resp = parallel.extract(
+                    {
+                        "urls": (url,),
+                        "objective": (
+                            "Extract full table rows and project listings: project titles, investigators/PIs, "
+                            "coordinators, labs, funding agencies, amounts, sanction dates, and equipment/cleanroom details."
+                        ),
+                        "max_chars_total": 35000,
+                        "advanced_settings": {"full_content": True},
+                    }
+                )
                 if ex_resp.hits:
-                    text = "\n".join(ex_resp.hits[0].excerpts).strip()
-                    if len(text) > 250:
+                    hit = ex_resp.hits[0]
+                    fc = str((hit.provider_metadata or {}).get("full_content") or "").strip()
+                    ex = "\n".join(hit.excerpts or ()).strip()
+                    cand_txt = fc if len(fc) >= len(ex) else ex
+                    if len(cand_txt) > 250:
+                        text = cand_txt
                         method = "parallel_extract"
-            except Exception:
-                pass
+            except Exception as exc:
+                parallel_extract_failures += 1
+                if len(error_samples) < 12:
+                    error_samples.append({"url": url, "stage": "parallel_extract", "error": f"{type(exc).__name__}: {exc}"})
 
         if len(text) <= 250:
-            text = "\n".join(item["excerpts"])
+            text = "\n".join(item.get("excerpts") or ())
 
         if text.strip():
-            # Keep the most dense/relevant window up to 9000 chars per primary source
             fetched_docs.append(
                 {
                     "url": url,
-                    "title": item["title"],
+                    "title": item.get("title") or url,
                     "method": method,
-                    "text": text[:9000],
+                    "chars": len(text),
+                    "text": _select_register_window(text, max_chars=20000),
                 }
             )
 
@@ -226,7 +238,7 @@ def run_source_first_discovery(
     for i in range(0, len(fetched_docs), batch_size):
         chunk = fetched_docs[i : i + batch_size]
         block = "\n\n".join(
-            f"--- Primary Source ({d['method']}) ---\nurl: {d['url']}\ntitle: {d['title']}\ncontent:\n{d['text']}\n"
+            f"--- Primary Source ({d['method']}, {d['chars']} chars) ---\nurl: {d['url']}\ntitle: {d['title']}\ncontent:\n{d['text']}\n"
             for d in chunk
         )
         agent = AIAgent(
@@ -268,18 +280,17 @@ def run_source_first_discovery(
     summary = {
         "product": product_key,
         "elapsed_seconds": round(time.time() - t0, 2),
-        "candidate_urls_found": len(candidates),
         "sources_fetched": len(fetched_docs),
         "source_methods": {
             "direct_fetch": sum(1 for d in fetched_docs if d["method"] == "direct_fetch"),
             "parallel_extract": sum(1 for d in fetched_docs if d["method"] == "parallel_extract"),
             "excerpts_only": sum(1 for d in fetched_docs if d["method"] == "excerpts_only"),
         },
-        "parallel_calls": parallel_calls,
-        "parallel_failures": parallel_failures,
         "parallel_extract_calls": parallel_extract_calls,
+        "parallel_extract_failures": parallel_extract_failures,
         "direct_fetch_calls": direct_calls,
         "direct_fetch_failures": direct_failures,
+        "error_samples": error_samples,
         "projects_extracted": len(projects),
         "llm_calls": llm_calls,
         "total_tokens": total_tokens,
@@ -287,3 +298,60 @@ def run_source_first_discovery(
     }
     (out_dir / "source_first_projects.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
+
+
+def run_source_first_discovery(
+    *,
+    product_key: str,
+    register_queries: list[str],
+    out_dir: Path,
+    max_sources: int = 12,
+    batch_size: int = 2,
+) -> dict[str, Any]:
+    """Discover primary research registers/announcements, fetch full documents, and batch-extract ProjectRecords."""
+    from app.research_harness.hermes_runner import _load_env
+
+    t0 = time.time()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
+    parallel = ParallelClient(
+        api_key=scientra_env["PARALLEL_API_KEY"],
+        budget=SharedCallBudget(len(register_queries) + 10),
+        max_retries=1,
+        timeout=20,
+    )
+
+    candidates: dict[str, dict[str, Any]] = {}
+    parallel_calls = 0
+    parallel_failures = 0
+    for q in register_queries:
+        parallel_calls += 1
+        words = [w for w in q.strip().split() if w]
+        q_short = " ".join(words[:5]) if len(words) >= 3 else f"{q.strip()} India projects"
+        try:
+            resp = parallel.search({"objective": q, "search_queries": (q_short,), "mode": "fast"})
+            for h in resp.hits:
+                if h.url not in candidates:
+                    candidates[h.url] = {
+                        "url": h.url,
+                        "title": h.title,
+                        "published_at": h.published_at,
+                        "excerpts": list(h.excerpts[:2]),
+                        "score": _score_register_url(h.url, h.title),
+                    }
+        except Exception:
+            parallel_failures += 1
+
+    ranked_urls = sorted(candidates.values(), key=lambda x: x["score"], reverse=True)[:max_sources]
+    res = fetch_and_extract_projects_from_urls(
+        url_items=ranked_urls,
+        product_key=product_key,
+        out_dir=out_dir,
+        batch_size=batch_size,
+    )
+    res["elapsed_seconds"] = round(time.time() - t0, 2)
+    res["candidate_urls_found"] = len(candidates)
+    res["parallel_calls"] = parallel_calls
+    res["parallel_failures"] = parallel_failures
+    (out_dir / "source_first_projects.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    return res

@@ -145,3 +145,33 @@ def test_incomplete_validator_assessment_and_project_signal_attribution() -> Non
     ranked = aggregate_and_rank_accounts([], sigs)
     assert ranked[0].laboratory == "Centre for VLSI and Nanotechnology"
     assert ranked[0].lead_researcher == "Dr. Nikhil Deep Gupta"
+
+
+def test_lab_facility_accounts_without_pi_remain_distinct_and_eligible() -> None:
+    sigs = [
+        CommercialSignal(
+            signal_type="facility_expansion",
+            institution="CSIR-CECRI",
+            researcher="",
+            laboratory="Lithium-ion Battery Facility",
+            title="New battery fabrication facility",
+            url="https://cecri.res.in/facility",
+            summary="Cleanroom and dry-room battery electrode deposition setup.",
+        ),
+        CommercialSignal(
+            signal_type="facility_expansion",
+            institution="CSIR-CECRI",
+            researcher="",
+            laboratory="Solar Energy Materials Lab",
+            title="Perovskite solar lab expansion",
+            url="https://cecri.res.in/solar",
+            summary="Thermal evaporation for perovskite tandem cells.",
+        ),
+    ]
+    ranked = aggregate_and_rank_accounts([], sigs)
+    assert len(ranked) == 2
+    keys = {a.account_key for a in ranked}
+    assert "csir cecri::lithium ion battery facility" in keys
+    assert "csir cecri::solar energy materials lab" in keys
+    eligible = [a for a in ranked if (a.lead_researcher or a.laboratory or a.commercial_signals) and a.institution != "Unknown Institution"]
+    assert len(eligible) == 2

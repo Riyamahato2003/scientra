@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.discovery.budget import SharedSearchBudget
+from app.discovery.budget import SharedCallBudget, SharedSearchBudget
 from app.discovery.providers import ParallelClient
 from app.research_harness.hermes_gateway import (
     ObservationStore,
@@ -144,13 +144,13 @@ Target Account: **{researcher}** — **{institution}**
 Pre-gathered intelligence (DO NOT waste iterations re-discovering this):
 {seed_brief}
 
-Your focused mission (max 8 iterations):
-1. Verify whether **{researcher}**'s lab at **{institution}** ALREADY owns equivalent {family} equipment or recently purchased/awarded a tender for it.
-2. Verify active funding, new lab setup, cleanroom expansion, or upcoming experimental plans that would justify a FUTURE purchase.
-3. Use `scientra_web_search`, `scientra_fetch_source`, and `scientra_read_source` (with `keywords`) to inspect primary sources (faculty page, lab page, grants, announcements).
-4. Record every verified fact with `scientra_record_observations_batch` (exact URL + verbatim quote + date).
+Your focused mission (max 6 iterations):
+1. If Target Account is a laboratory/facility rather than a named person, identify the **responsible facility director, programme coordinator, technical manager, or PI** for this specific experimental capability.
+2. Verify whether this specific lab/team at **{institution}** ALREADY owns equivalent {family} equipment or recently purchased/awarded a tender for it (do NOT transfer equipment from unrelated labs).
+3. Verify active funding, new lab setup, cleanroom expansion, capacity limits, or upcoming experimental plans that would justify a FUTURE purchase.
+4. Use `scientra_web_search`, `scientra_fetch_source`, and `scientra_read_source` (with `keywords`) to inspect primary sources and record verified facts with `scientra_record_observations_batch`.
 
-Return a concise factual brief covering: (a) existing equipment check, (b) future buying rationale & timing, (c) financial capacity, and (d) key uncertainties."""
+Return a concise factual brief covering: (a) responsible director/PI/coordinator, (b) existing equipment check, (c) future buying rationale & timing, (d) financial pathway, and (e) key uncertainties."""
 
 
 def _split_researchers(raw: str) -> list[str]:
@@ -542,10 +542,9 @@ def run_population_pipeline(
     # Stage 2: Commercial signal discovery via authenticated ParallelClient
     scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
-    search_budget = SharedSearchBudget(30, openalex_limit=10, provider_limit=20)
     parallel = ParallelClient(
         api_key=scientra_env["PARALLEL_API_KEY"],
-        budget=search_budget,
+        budget=SharedCallBudget(max(30, len(signal_queries) + 10)),
         max_retries=1,
         timeout=20,
     )
@@ -652,7 +651,11 @@ def run_population_pipeline(
     )
 
     # Stage 4: Selective deep investigation + independent validation on top-K accounts (+ dynamic promotion)
-    eligible = [a for a in ranked if a.lead_researcher and a.institution != "Unknown Institution"]
+    eligible = [
+        a for a in ranked
+        if (a.lead_researcher or a.laboratory or a.commercial_signals)
+        and a.institution != "Unknown Institution"
+    ]
     cap_total = max_promoted_total if max_promoted_total is not None else top_k
     cursor = min(top_k, len(eligible))
     selected = eligible[:cursor]
@@ -799,12 +802,13 @@ def _investigate_and_validate_accounts(
             skip_memory=True,
             skip_context_files=True,
         )
+        target_name = acct.lead_researcher or acct.laboratory or f"{acct.institution} Research Facility"
         inv_res = inv_agent.run_conversation(
             _SELECTIVE_INVESTIGATE_PROMPT.format(
                 manufacturer=spec["manufacturer"],
                 family=spec["family"],
                 product_summary=spec["summary"],
-                researcher=acct.lead_researcher,
+                researcher=target_name,
                 institution=acct.institution,
                 seed_brief="\n".join(seed_lines),
             )
@@ -815,10 +819,10 @@ def _investigate_and_validate_accounts(
         inv_text = str(inv_res.get("final_response") or "\n".join(seed_lines))
         compact_packet = build_compact_evidence_packet(acct, inv_text)
 
-        ckey = _candidate_key(acct.lead_researcher, acct.institution)
+        ckey = _candidate_key(target_name, acct.institution)
         v_res = validate_candidate(
             candidate_key=ckey,
-            name=acct.lead_researcher,
+            name=target_name,
             institution=acct.institution,
             product_key=product_key,
             prior_summary=compact_packet,
@@ -833,7 +837,8 @@ def _investigate_and_validate_accounts(
                 "rank_score": acct.rank_score,
                 "preliminary_breakdown": acct.preliminary_breakdown.model_dump(mode="json") if acct.preliminary_breakdown else None,
                 "rank_reasons": acct.rank_reasons,
-                "researcher": acct.lead_researcher,
+                "researcher": target_name,
+                "laboratory": acct.laboratory,
                 "institution": acct.institution,
                 "investigation_tokens": inv_res.get("total_tokens") or 0,
                 "validation": v_res,
@@ -919,4 +924,112 @@ def re_rank_and_investigate_archived(
         "validated_leads": stage4["validated_leads"],
     }
     (out_dir / "re_ranked_evaluation_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
+def re_evaluate_archived_with_source_recovery(
+    *,
+    archived_dir: Path,
+    out_dir: Path,
+    product_key: str = "korvus",
+    top_k: int = 6,
+) -> dict[str, Any]:
+    """Reuse archived papers/signals, recover full content for archived register URLs, include lab accounts, and validate."""
+    from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
+    from app.research_harness.source_first_discovery import fetch_and_extract_projects_from_urls
+
+    t0 = time.time()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    spec = PRODUCT_SPECS[product_key]
+
+    pe = json.loads((archived_dir / "paper_intel" / "paper_evidence.json").read_text(encoding="utf-8"))
+    ra_old = json.loads((archived_dir / "ranked_accounts.json").read_text(encoding="utf-8"))
+    sf_old = json.loads((archived_dir / "source_first" / "source_first_projects.json").read_text(encoding="utf-8"))
+
+    records = [PaperEvidenceRecord.model_validate(r) for r in pe.get("records", [])]
+    # Collect unique register URLs from source_first_projects.json (falling back to commercial_signals URLs)
+    reg_urls: dict[str, dict[str, Any]] = {}
+    for p in sf_old.get("projects", []):
+        u = str(p.get("source_url") or "").strip()
+        if u and u not in reg_urls:
+            reg_urls[u] = {"url": u, "title": p.get("institution") or u, "excerpts": []}
+
+    sf_res = fetch_and_extract_projects_from_urls(
+        url_items=list(reg_urls.values()),
+        product_key=product_key,
+        out_dir=out_dir / "source_first",
+        batch_size=2,
+    )
+
+    # Keep non-source-first snippet signals from archived ranked_accounts + add newly recovered project signals
+    old_reg_urls = set(reg_urls.keys())
+    signals: list[CommercialSignal] = []
+    for acct in ra_old:
+        for s in acct.get("commercial_signals", []):
+            if str(s.get("url") or "").strip() not in old_reg_urls:
+                signals.append(CommercialSignal.model_validate(s))
+    signals.extend(projects_to_commercial_signals(sf_res.get("projects", [])))
+
+    ranked = aggregate_and_rank_accounts(records, signals)
+    (out_dir / "ranked_accounts.json").write_text(
+        json.dumps([a.model_dump(mode="json") for a in ranked], indent=2),
+        encoding="utf-8",
+    )
+
+    eligible = [
+        a for a in ranked
+        if (a.lead_researcher or a.laboratory or a.commercial_signals)
+        and a.institution != "Unknown Institution"
+    ]
+    selected = eligible[:top_k]
+
+    AIAgent, registry = _init_hermes()
+    luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
+    endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
+    api_key = luna_env["VALIDATION_JUDGE_FOUNDRY_API_KEY"]
+    model = luna_env["VALIDATION_JUDGE_FOUNDRY_MODEL"]
+
+    stage4 = _investigate_and_validate_accounts(
+        selected=selected,
+        product_key=product_key,
+        out_dir=out_dir,
+        spec=spec,
+        endpoint=endpoint,
+        api_key=api_key,
+        model=model,
+        AIAgent=AIAgent,
+        registry=registry,
+        max_inv_iterations=6,
+    )
+
+    incomplete_count = sum(
+        1
+        for vl in stage4["validated_leads"]
+        if ((vl.get("validation") or {}).get("report") or {}).get("assessment_status") == "incomplete"
+        or ((vl.get("validation") or {}).get("report") or {}).get("buying_potential_score") is None
+    )
+    report = {
+        "product": product_key,
+        "mode": "archived_source_recovery_and_lab_accounts",
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "source_first_summary": {k: v for k, v in sf_res.items() if k != "projects"},
+        "archived_records": len(records),
+        "total_signals_fused": len(signals),
+        "ranked_opportunities_total": len(ranked),
+        "selected_for_investigation": len(selected),
+        "incomplete_assessments": incomplete_count,
+        "tokens": {
+            "source_first_tokens": int(sf_res.get("total_tokens") or 0),
+            "investigation_tokens": stage4["inv_tokens"],
+            "validation_tokens": stage4["val_tokens"],
+            "total_tokens": int(sf_res.get("total_tokens") or 0) + stage4["inv_tokens"] + stage4["val_tokens"],
+        },
+        "llm_calls": {
+            "source_first_calls": int(sf_res.get("llm_calls") or 0),
+            "investigation_calls": stage4["inv_calls"],
+            "validation_calls": stage4["val_calls"],
+        },
+        "validated_leads": stage4["validated_leads"],
+    }
+    (out_dir / "source_recovery_evaluation_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
