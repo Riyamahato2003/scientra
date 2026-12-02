@@ -21,15 +21,15 @@ Stop rewarding researchers simply because they needed or purchased an instrument
 
 Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}** ({product_summary})
 
-### Prior Research Claims to Challenge (Treat as Unverified Until Checked)
+### Evidence Packet to Challenge (Treat as Unverified Until Checked)
 {prior_summary}
 
 ### Your Mandate
-1. **Answer the central question:** *Why is this researcher potentially going to purchase {manufacturer} {family} in the future?* Independently challenge that buying rationale and explain **why the score is not higher**.
-2. **Adversarial & Disqualifier Checks:** Examine archived sources (`scientra_read_source` with `keywords`) and run independent `scientra_web_search` / `scientra_fetch_source` queries for:
-   - Recent purchases/installations of equivalent systems (if completed purchase for this opportunity -> `equipment_already_purchased=true`, max 20/100; if supplier selected -> `supplier_already_selected=true`, max 25/100).
-   - Active/published formal tenders tied to this specific opportunity (if tender published or formal procurement underway -> `formal_tender_published_or_underway=true`, max 39/100). Establish whether any institute tender belongs to this opportunity!
-   - Existing equivalent equipment in the lab/department without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100).
+1. **Answer the central question:** *Why is this researcher potentially going to purchase {manufacturer} {family} in the future?* Independently challenge the **weakest material claims** and explain **why the score is not higher**.
+2. **Targeted Adversarial & Disqualifier Checks (3–4 focused searches max):** Do NOT repeat broad discovery. Use `scientra_read_source` (with `keywords`) on cited URLs or run targeted `scientra_web_search` / `scientra_fetch_source` queries ONLY to check:
+   - Recent purchases/installations of equivalent systems for THIS researcher/lab (if completed purchase for this opportunity -> `equipment_already_purchased=true`, max 20/100; if supplier selected -> `supplier_already_selected=true`, max 25/100).
+   - Active/published formal tenders tied to THIS specific opportunity (if tender published or formal procurement underway -> `formal_tender_published_or_underway=true`, max 39/100). Do NOT conflate an unrelated department's tender with this researcher unless linked.
+   - Existing equivalent equipment in the researcher's own lab without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100).
    - Scientific relevance without a credible future buying rationale (`scientific_relevance_without_buying_rationale=true`, max 49/100).
    - Emerging need with uncertain financial capacity (`uncertain_financial_capacity=true`, max 69/100).
 3. **Score out of 100** (heuristic commercial priority score — NOT a statistical purchase probability; strong scientific fit or funding MUST NOT override unfavourable timing):
@@ -45,7 +45,7 @@ Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}
    - `hold`: Capped <= 49, formal tender already underway, or weak future buying rationale.
    - `disqualify`: Equipment already purchased, supplier selected, or computational/field mismatch.
 
-Budget: finish searches within 6–7 tool calls so you ALWAYS output the JSON object before turn 10. Return ONLY a valid JSON object matching:
+Budget: finish searches within 3–4 tool calls so you ALWAYS output the JSON object before turn 7. Return ONLY a valid JSON object matching:
 {{
   "breakdown": {{
     "scientific_product_compatibility": 0,
@@ -138,7 +138,7 @@ def validate_candidate(
             provider="openai",
             api_mode="chat_completions",
             model=model,
-            max_iterations=12,
+            max_iterations=7,
             enabled_toolsets=["scientra"],
             quiet_mode=True,
             skip_memory=True,

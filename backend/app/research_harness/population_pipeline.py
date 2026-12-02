@@ -42,6 +42,13 @@ def normalize_institution(name: str) -> str:
     return s
 
 
+def normalize_researcher(name: str) -> str:
+    """Normalize researcher names for per-opportunity attribution (strips titles/punctuation)."""
+    s = re.sub(r"\b(?:dr|prof|professor|mr|ms|mrs)\.?\b", " ", (name or "").lower())
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 class CommercialSignal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -63,6 +70,16 @@ class CommercialSignal(BaseModel):
     is_already_purchased_or_awarded: bool = False
 
 
+class PreliminaryScoreBreakdown(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scientific_product_compatibility: int = Field(ge=0, le=20)
+    emerging_equipment_requirement: int = Field(ge=0, le=30)
+    future_buying_potential_and_timing: int = Field(ge=0, le=35)
+    financial_capacity: int = Field(ge=0, le=15)
+    convergence_signals: list[str] = Field(default_factory=list)
+
+
 class RankedAccount(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -76,11 +93,13 @@ class RankedAccount(BaseModel):
     product_match_count: int = 0
     future_opportunity_papers: int = 0
     commercial_signals: list[CommercialSignal] = Field(default_factory=list)
+    institution_context_signals: list[CommercialSignal] = Field(default_factory=list)
     paper_titles: list[str] = Field(default_factory=list)
     pain_point_summaries: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
     methods: list[str] = Field(default_factory=list)
     funding_mentions: list[str] = Field(default_factory=list)
+    preliminary_breakdown: PreliminaryScoreBreakdown | None = None
     rank_score: int = 0
     rank_reasons: list[str] = Field(default_factory=list)
 
@@ -132,56 +151,82 @@ Your focused mission (max 8 iterations):
 Return a concise factual brief covering: (a) existing equipment check, (b) future buying rationale & timing, (c) financial capacity, and (d) key uncertainties."""
 
 
+def _split_researchers(raw: str) -> list[str]:
+    parts = [p.strip() for p in re.split(r"[;|]", raw or "") if p.strip()]
+    return parts
+
+
 def aggregate_and_rank_accounts(
     records: list[PaperEvidenceRecord],
     signals: list[CommercialSignal],
 ) -> list[RankedAccount]:
-    """Fuse publication intelligence and commercial signals by institution and rank accounts."""
+    """Attribute publications and commercial signals to specific researcher/lab opportunities and rank (20/30/35/15)."""
     buckets: dict[str, dict[str, Any]] = {}
+    inst_context: dict[str, list[CommercialSignal]] = {}
 
-    def _get_bucket(inst_name: str) -> dict[str, Any]:
-        key = normalize_institution(inst_name) or "unknown"
+    def _get_bucket(inst_name: str, researcher_name: str) -> dict[str, Any]:
+        inst_key = normalize_institution(inst_name) or "unknown"
+        res_key = normalize_researcher(researcher_name) or "__lab__"
+        key = f"{inst_key}::{res_key}"
         if key not in buckets:
             buckets[key] = {
                 "account_key": key,
+                "inst_key": inst_key,
                 "institution": inst_name.strip() or "Unknown Institution",
-                "researchers": [],
-                "researcher_counts": {},
+                "lead_researcher": researcher_name.strip(),
+                "researchers": [researcher_name.strip()] if researcher_name.strip() else [],
                 "records": [],
                 "signals": [],
             }
         return buckets[key]
 
-    for rec in records:
-        inst = rec.institutions[0] if rec.institutions else "Unknown Institution"
-        b = _get_bucket(inst)
-        b["records"].append(rec)
-        for idx, r in enumerate(rec.lead_researchers):
-            r_clean = r.strip()
-            if not r_clean:
-                continue
-            if r_clean not in b["researchers"]:
-                b["researchers"].append(r_clean)
-            # Prefer senior/last author (typically PI) over first author (often student)
-            wt = 2 if idx == len(rec.lead_researchers) - 1 else 1
-            b["researcher_counts"][r_clean] = b["researcher_counts"].get(r_clean, 0) + wt
-
+    # 1. Index commercial signals first so matching publication records converge onto the same researcher opportunity
     for sig in signals:
         inst = sig.institution.strip() or "Unknown Institution"
-        b = _get_bucket(inst)
-        b["signals"].append(sig)
-        if sig.researcher.strip():
-            rc = sig.researcher.strip()
-            if rc not in b["researchers"]:
+        inst_key = normalize_institution(inst) or "unknown"
+        r_list = _split_researchers(sig.researcher)
+        if not r_list:
+            # Institution-level signal without named researcher: store as shared context AND create __lab__ opp if positive/negative lab signal
+            inst_context.setdefault(inst_key, []).append(sig)
+            b = _get_bucket(inst, "")
+            b["signals"].append(sig)
+        else:
+            primary_res = r_list[0]
+            b = _get_bucket(inst, primary_res)
+            b["signals"].append(sig)
+            for r in r_list:
+                if r not in b["researchers"]:
+                    b["researchers"].append(r)
+
+    # 2. Attribute each paper to a matching signal researcher at the same institution, or its senior/last author (preliminary clue only)
+    for rec in records:
+        inst = rec.institutions[0] if rec.institutions else "Unknown Institution"
+        inst_key = normalize_institution(inst) or "unknown"
+        if inst_key == "unknown":
+            continue
+        matched_res = ""
+        for r in rec.lead_researchers:
+            rk = normalize_researcher(r)
+            if rk and f"{inst_key}::{rk}" in buckets:
+                matched_res = r
+                break
+        if not matched_res and rec.lead_researchers:
+            # Preliminary clue: last author often corresponds to lab PI, but not proof of purchasing authority
+            matched_res = rec.lead_researchers[-1]
+        b = _get_bucket(inst, matched_res)
+        b["records"].append(rec)
+        for r in rec.lead_researchers:
+            rc = r.strip()
+            if rc and rc not in b["researchers"]:
                 b["researchers"].append(rc)
-            b["researcher_counts"][rc] = b["researcher_counts"].get(rc, 0) + 2
 
     ranked: list[RankedAccount] = []
     for key, b in buckets.items():
         recs: list[PaperEvidenceRecord] = b["records"]
         sigs: list[CommercialSignal] = b["signals"]
-        if key == "unknown" and not sigs:
-            continue
+        ctx_sigs: list[CommercialSignal] = [
+            s for s in inst_context.get(b["inst_key"], []) if s not in sigs
+        ]
 
         own_pps: list[str] = []
         materials: list[str] = []
@@ -204,7 +249,11 @@ def aggregate_and_rank_accounts(
             for f in r.funding_acknowledgments:
                 if f and f not in funding:
                     funding.append(f)
-            if r.external_facility_dependence and "not stated" not in r.external_facility_dependence.lower() and "not reported" not in r.external_facility_dependence.lower():
+            if (
+                r.external_facility_dependence
+                and "not stated" not in r.external_facility_dependence.lower()
+                and "not reported" not in r.external_facility_dependence.lower()
+            ):
                 has_ext_dep = True
             for pp in r.pain_points:
                 if pp.attribution_is_authors_own_system:
@@ -215,68 +264,127 @@ def aggregate_and_rank_accounts(
                 if r.product_match.creates_future_opportunity:
                     opp_count += 1
 
-        # Deterministic ranking score (0-100) for selective investigation priority
-        reasons: list[str] = []
-        fit_pts = 0
+        # Signal inspection (only signals attributed to THIS opportunity)
+        sig_types = {s.signal_type for s in sigs}
+        has_negative_opp = any(
+            s.is_already_purchased_or_awarded or s.signal_type == "procurement_or_award"
+            for s in sigs
+        )
+        sig_blob = " ".join(f"{s.title} {s.summary} {s.verbatim_snippet}" for s in sigs).lower()
+        if any(kw in sig_blob for kw in ("inup", "external facility", "shared facility")):
+            has_ext_dep = True
+
+        has_new_lab = "new_lab_or_faculty" in sig_types
+        has_expansion = "facility_expansion" in sig_types
+        has_grant = "grant_or_funding" in sig_types
+        has_paper_funding = bool(funding)
+        has_programme = "research_programme" in sig_types
+        has_commercial_timing = has_new_lab or has_expansion or has_grant or has_programme
+
+        convergence: list[str] = []
         if recs:
-            fit_pts += min(12, len(recs) * 6)
-        if pm_count:
-            fit_pts += min(10, pm_count * 5)
-            reasons.append(f"product_match_papers={pm_count}")
-        if opp_count:
-            fit_pts += 8
-            reasons.append(f"future_opp_papers={opp_count}")
-        fit_pts = min(30, fit_pts)
-
-        pain_pts = min(20, len(own_pps) * 8)
+            convergence.append("experimental_publication")
         if own_pps:
-            reasons.append(f"own_system_pain_points={len(own_pps)}")
+            convergence.append(f"own_system_pain_points({len(own_pps)})")
         if has_ext_dep:
-            pain_pts = min(25, pain_pts + 5)
-            reasons.append("external_facility_dependence")
+            convergence.append("external_facility_dependence")
+        if has_new_lab:
+            convergence.append("new_lab_or_faculty")
+        if has_expansion:
+            convergence.append("facility_expansion")
+        if has_grant:
+            convergence.append("funded_research_grant")
+        if has_programme:
+            convergence.append("emerging_research_programme")
 
+        # 1. Scientific & product compatibility (0-20)
+        compat = 0
+        if recs:
+            compat += min(10, len(recs) * 6)
+        if pm_count or opp_count:
+            compat += min(8, pm_count * 4 + opp_count * 4)
+        if sigs and any(
+            kw in sig_blob
+            for kw in ("perovskite", "thin-film", "thin film", "pvd", "sputter", "evaporat", "battery", "solar", "glovebox", "cleanroom", "htl")
+        ):
+            compat += 12 if not recs else 4
+        compat = min(20, compat)
+
+        # 2. Emerging equipment requirement (0-30)
+        req_pts = 0
+        if own_pps:
+            req_pts += min(12, len(own_pps) * 6)
+        if has_ext_dep:
+            req_pts += 8
+        if has_expansion:
+            req_pts += 14
+        if has_new_lab:
+            req_pts += 12
+        if has_grant and (has_new_lab or has_expansion or has_ext_dep or own_pps):
+            req_pts += 6
+        if not has_commercial_timing and not has_expansion:
+            req_pts = min(16, req_pts)
+        req_pts = min(30, req_pts)
+
+        # 3. Future buying potential & timing (0-35)
         timing_pts = 0
-        purchased_penalty = 0
-        for s in sigs:
-            if s.is_already_purchased_or_awarded or s.signal_type == "procurement_or_award":
-                purchased_penalty = max(purchased_penalty, 20)
-                reasons.append("signal_purchased_or_awarded_penalty")
-            elif s.signal_type == "new_lab_or_faculty":
-                timing_pts = max(timing_pts, 24)
-                reasons.append("new_lab_or_faculty_signal")
-            elif s.signal_type == "facility_expansion":
-                timing_pts = max(timing_pts, 22)
-                reasons.append("facility_expansion_signal")
-            elif s.signal_type == "grant_or_funding":
-                timing_pts = max(timing_pts, 18)
-                reasons.append("grant_or_funding_signal")
-            elif s.signal_type == "research_programme":
-                timing_pts = max(timing_pts, 14)
-                reasons.append("research_programme_signal")
-            else:
-                timing_pts = max(timing_pts, 6)
+        if has_new_lab:
+            timing_pts += 16
+        if has_expansion:
+            timing_pts += 18
+        if has_grant:
+            timing_pts += 12
+        if has_programme:
+            timing_pts += 9
+        # Convergence bonus when >= 2 independent positive signals align
+        pos_dims = sum([bool(recs), bool(own_pps), has_ext_dep, has_new_lab, has_expansion, has_grant, has_programme])
+        if pos_dims >= 2 and has_commercial_timing:
+            timing_pts += 6
+        if pos_dims >= 3 and has_commercial_timing:
+            timing_pts += 4
+        if not has_commercial_timing:
+            # Paper-only pain point without commercial timing cannot outrank credible emerging need
+            timing_pts = min(8, 4 if own_pps or has_ext_dep else 2)
+        if has_negative_opp:
+            timing_pts = min(5, timing_pts)
+        timing_pts = min(35, timing_pts)
 
-        corr_pts = 0
-        if recs and sigs:
-            corr_pts += 10
-            reasons.append("multi_source_corroboration")
-        if len(recs) >= 2:
-            corr_pts += 5
-            reasons.append(f"multi_paper_account={len(recs)}")
-        if ft_count:
-            corr_pts += 3
+        # 4. Financial capacity (0-15)
+        fin_pts = 4
+        if has_grant and ("dst-fist" in sig_blob or "serb" in sig_blob or "anrf" in sig_blob):
+            fin_pts = 13
+        elif has_grant:
+            fin_pts = 11
+        elif has_new_lab or has_expansion:
+            fin_pts = 8
+        elif has_paper_funding:
+            fin_pts = 7
+        elif recs:
+            fin_pts = 5
+        if has_negative_opp:
+            fin_pts = min(6, fin_pts)
+        fin_pts = min(15, fin_pts)
 
-        score = max(0, min(100, fit_pts + pain_pts + timing_pts + corr_pts - purchased_penalty))
+        breakdown = PreliminaryScoreBreakdown(
+            scientific_product_compatibility=compat,
+            emerging_equipment_requirement=req_pts,
+            future_buying_potential_and_timing=timing_pts,
+            financial_capacity=fin_pts,
+            convergence_signals=convergence,
+        )
+        score = compat + req_pts + timing_pts + fin_pts
+        if has_negative_opp:
+            score = min(25, score)
 
-        # Pick best lead researcher (prefer signal-matched or most frequent, fallback to first)
-        rcounts: dict[str, int] = b["researcher_counts"]
-        lead_res = max(rcounts, key=lambda k: rcounts[k]) if rcounts else ""
+        reasons = list(convergence)
+        if has_negative_opp:
+            reasons.append("negative_own_opportunity_signal")
 
         ranked.append(
             RankedAccount(
                 account_key=key,
                 institution=b["institution"],
-                lead_researcher=lead_res,
+                lead_researcher=b["lead_researcher"],
                 researchers=b["researchers"][:10],
                 paper_count=len(recs),
                 full_text_papers=ft_count,
@@ -284,18 +392,59 @@ def aggregate_and_rank_accounts(
                 product_match_count=pm_count,
                 future_opportunity_papers=opp_count,
                 commercial_signals=sigs,
+                institution_context_signals=ctx_sigs,
                 paper_titles=[r.title for r in recs[:6]],
                 pain_point_summaries=own_pps[:6],
                 materials=materials[:12],
                 methods=methods[:10],
                 funding_mentions=funding[:8],
+                preliminary_breakdown=breakdown,
                 rank_score=score,
                 rank_reasons=reasons,
             )
         )
 
-    ranked.sort(key=lambda a: (a.rank_score, a.own_system_pain_points, a.paper_count), reverse=True)
+    ranked.sort(
+        key=lambda a: (
+            a.rank_score,
+            len(a.preliminary_breakdown.convergence_signals) if a.preliminary_breakdown else 0,
+            len(a.commercial_signals),
+            a.own_system_pain_points,
+        ),
+        reverse=True,
+    )
     return ranked
+
+
+def build_compact_evidence_packet(acct: RankedAccount, inv_summary: str) -> str:
+    """Build a compact structured evidence packet for the independent validator to minimize token waste."""
+    lines = [
+        f"Opportunity Key: {acct.account_key} | Preliminary Rank: {acct.rank_score}/100",
+        f"Convergence Signals: {', '.join(acct.rank_reasons) or 'none'}",
+    ]
+    if acct.commercial_signals:
+        lines.append("Commercial Triggers & Sources:")
+        for s in acct.commercial_signals[:4]:
+            lines.append(f"  - [{s.signal_type}] {s.summary} (Source: {s.url})")
+    if acct.institution_context_signals:
+        lines.append("Institution Context (NOT automatically attributed to this researcher):")
+        for s in acct.institution_context_signals[:2]:
+            lines.append(f"  - [{s.signal_type}] {s.summary} (Source: {s.url})")
+    if acct.paper_titles:
+        lines.append(f"Publications ({acct.paper_count}): " + "; ".join(acct.paper_titles[:3]))
+    if acct.pain_point_summaries:
+        lines.append("Scientific Pain Points: " + "; ".join(acct.pain_point_summaries[:3]))
+    if acct.funding_mentions:
+        lines.append("Funding Mentions: " + "; ".join(acct.funding_mentions[:3]))
+    lines.append("Targeted Investigation Findings:")
+    lines.append(inv_summary[:1300])
+    lines.append(
+        "Unresolved Questions to Challenge: "
+        "(1) Does this specific researcher/lab already own equivalent PVD/thermal evaporation equipment? "
+        "(2) Is any active institutional tender tied to this researcher or an unrelated group? "
+        "(3) Does the researcher have PI purchasing authority and usable equipment budget?"
+    )
+    return "\n".join(lines)
 
 
 def run_population_pipeline(
@@ -309,6 +458,8 @@ def run_population_pipeline(
     per_page: int = 25,
     max_papers: int = 14,
     top_k: int = 4,
+    target_qualified: int = 0,
+    max_promoted_total: int | None = None,
 ) -> dict[str, Any]:
     """Execute Milestone 3 end-to-end: paper intelligence + commercial signals -> rank -> selective investigate + validate."""
     from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
@@ -382,10 +533,11 @@ def run_population_pipeline(
     signal_tokens = 0
     signal_llm_calls = 0
     signals: list[CommercialSignal] = []
-    if raw_sig_hits:
+    for i in range(0, min(len(raw_sig_hits), 45), 15):
+        chunk_hits = raw_sig_hits[i : i + 15]
         hits_block = "\n\n".join(
             f"- title: {h['title']}\n  url: {h['url']}\n  published_at: {h['published_at']}\n  excerpts: {' | '.join(h['excerpts'])}"
-            for h in raw_sig_hits[:18]
+            for h in chunk_hits
         )
         sig_agent = AIAgent(
             base_url=endpoint,
@@ -430,78 +582,54 @@ def run_population_pipeline(
         encoding="utf-8",
     )
 
-    # Stage 4: Selective deep investigation + independent validation on top-K accounts
-    selected = [a for a in ranked if a.lead_researcher and a.institution != "Unknown Institution"][:top_k]
+    # Stage 4: Selective deep investigation + independent validation on top-K accounts (+ dynamic promotion)
+    eligible = [a for a in ranked if a.lead_researcher and a.institution != "Unknown Institution"]
+    cap_total = max_promoted_total if max_promoted_total is not None else top_k
+    cursor = min(top_k, len(eligible))
+    selected = eligible[:cursor]
     inv_tokens = 0
     inv_calls = 0
     val_tokens = 0
     val_calls = 0
     validated_leads: list[dict[str, Any]] = []
 
-    _, _, _, _, _, _, _, gateway = _build_runtime(out_dir)
-    register_scientra_tools(registry, gateway)
-
-    for acct in selected:
-        seed_lines = [
-            f"- Rank Score: {acct.rank_score}/100 ({', '.join(acct.rank_reasons)})",
-            f"- Papers ({acct.paper_count}): {'; '.join(acct.paper_titles[:3])}",
-        ]
-        if acct.pain_point_summaries:
-            seed_lines.append(f"- Own-system pain points: {'; '.join(acct.pain_point_summaries[:3])}")
-        if acct.methods:
-            seed_lines.append(f"- Methods/instruments observed: {', '.join(acct.methods[:5])}")
-        if acct.commercial_signals:
-            sig_txt = "; ".join(f"[{s.signal_type}] {s.summary} ({s.url})" for s in acct.commercial_signals[:3])
-            seed_lines.append(f"- Commercial signals: {sig_txt}")
-
-        inv_agent = AIAgent(
-            base_url=endpoint,
-            api_key=api_key,
-            provider="openai",
-            api_mode="chat_completions",
-            model=model,
-            max_iterations=8,
-            enabled_toolsets=["scientra"],
-            quiet_mode=True,
-            skip_memory=True,
-            skip_context_files=True,
-        )
-        inv_res = inv_agent.run_conversation(
-            _SELECTIVE_INVESTIGATE_PROMPT.format(
-                manufacturer=spec["manufacturer"],
-                family=spec["family"],
-                product_summary=spec["summary"],
-                researcher=acct.lead_researcher,
-                institution=acct.institution,
-                seed_brief="\n".join(seed_lines),
-            )
-        )
-        inv_calls += inv_res.get("api_calls") or 0
-        inv_tokens += inv_res.get("total_tokens") or 0
-
-        ckey = _candidate_key(acct.lead_researcher, acct.institution)
-        v_res = validate_candidate(
-            candidate_key=ckey,
-            name=acct.lead_researcher,
-            institution=acct.institution,
+    def _run_batch(batch: list[RankedAccount]) -> None:
+        nonlocal inv_tokens, inv_calls, val_tokens, val_calls
+        if not batch:
+            return
+        st4 = _investigate_and_validate_accounts(
+            selected=batch,
             product_key=product_key,
-            prior_summary=str(inv_res.get("final_response") or "\n".join(seed_lines)),
             out_dir=out_dir,
-            allow_reinvestigate=False,
+            spec=spec,
+            endpoint=endpoint,
+            api_key=api_key,
+            model=model,
+            AIAgent=AIAgent,
+            registry=registry,
+            max_inv_iterations=6,
         )
-        val_calls += v_res.get("api_calls") or v_res.get("validator_api_calls") or 0
-        val_tokens += v_res.get("total_tokens") or v_res.get("validator_tokens") or 0
-        validated_leads.append(
-            {
-                "account_key": acct.account_key,
-                "rank_score": acct.rank_score,
-                "rank_reasons": acct.rank_reasons,
-                "researcher": acct.lead_researcher,
-                "institution": acct.institution,
-                "investigation_tokens": inv_res.get("total_tokens") or 0,
-                "validation": v_res,
-            }
+        inv_tokens += st4["inv_tokens"]
+        inv_calls += st4["inv_calls"]
+        val_tokens += st4["val_tokens"]
+        val_calls += st4["val_calls"]
+        validated_leads.extend(st4["validated_leads"])
+
+    _run_batch(selected)
+    while target_qualified > 0 and cursor < min(cap_total, len(eligible)):
+        qual_count = sum(
+            1
+            for vl in validated_leads
+            if int(((vl.get("validation") or {}).get("report") or {}).get("buying_potential_score") or 0) >= 50
         )
+        if qual_count >= target_qualified:
+            break
+        nxt = eligible[cursor : min(cursor + 3, cap_total, len(eligible))]
+        if not nxt:
+            break
+        cursor += len(nxt)
+        selected.extend(nxt)
+        _run_batch(nxt)
 
     total_tokens = (
         int(paper_res.get("total_tokens") or 0)
@@ -534,4 +662,181 @@ def run_population_pipeline(
         "validated_leads": validated_leads,
     }
     (out_dir / "population_pipeline_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
+def _investigate_and_validate_accounts(
+    *,
+    selected: list[RankedAccount],
+    product_key: str,
+    out_dir: Path,
+    spec: dict[str, str],
+    endpoint: str,
+    api_key: str,
+    model: str,
+    AIAgent: Any,
+    registry: Any,
+    max_inv_iterations: int = 7,
+) -> dict[str, Any]:
+    """Run bounded selective investigation + compact-packet independent validation on ranked opportunities."""
+    from app.research_harness.hermes_validator import _build_runtime, validate_candidate
+
+    _, _, _, _, _, _, _, gateway = _build_runtime(out_dir)
+    register_scientra_tools(registry, gateway)
+
+    inv_tokens = 0
+    inv_calls = 0
+    val_tokens = 0
+    val_calls = 0
+    validated_leads: list[dict[str, Any]] = []
+
+    for acct in selected:
+        seed_lines = [
+            f"- Opportunity: {acct.account_key} | Preliminary Rank: {acct.rank_score}/100 ({', '.join(acct.rank_reasons)})",
+        ]
+        if acct.paper_titles:
+            seed_lines.append(f"- Papers ({acct.paper_count}): {'; '.join(acct.paper_titles[:3])}")
+        if acct.pain_point_summaries:
+            seed_lines.append(f"- Own-system pain points: {'; '.join(acct.pain_point_summaries[:3])}")
+        if acct.methods:
+            seed_lines.append(f"- Methods/instruments observed: {', '.join(acct.methods[:5])}")
+        if acct.commercial_signals:
+            sig_txt = "; ".join(f"[{s.signal_type}] {s.summary} ({s.url})" for s in acct.commercial_signals[:3])
+            seed_lines.append(f"- Attributed commercial signals: {sig_txt}")
+        if acct.institution_context_signals:
+            ctx_txt = "; ".join(f"[{s.signal_type}] {s.summary} ({s.url})" for s in acct.institution_context_signals[:2])
+            seed_lines.append(f"- Institution context (not yet attributed to researcher): {ctx_txt}")
+
+        inv_agent = AIAgent(
+            base_url=endpoint,
+            api_key=api_key,
+            provider="openai",
+            api_mode="chat_completions",
+            model=model,
+            max_iterations=max_inv_iterations,
+            enabled_toolsets=["scientra"],
+            quiet_mode=True,
+            skip_memory=True,
+            skip_context_files=True,
+        )
+        inv_res = inv_agent.run_conversation(
+            _SELECTIVE_INVESTIGATE_PROMPT.format(
+                manufacturer=spec["manufacturer"],
+                family=spec["family"],
+                product_summary=spec["summary"],
+                researcher=acct.lead_researcher,
+                institution=acct.institution,
+                seed_brief="\n".join(seed_lines),
+            )
+        )
+        inv_calls += inv_res.get("api_calls") or 0
+        inv_tokens += inv_res.get("total_tokens") or 0
+
+        inv_text = str(inv_res.get("final_response") or "\n".join(seed_lines))
+        compact_packet = build_compact_evidence_packet(acct, inv_text)
+
+        ckey = _candidate_key(acct.lead_researcher, acct.institution)
+        v_res = validate_candidate(
+            candidate_key=ckey,
+            name=acct.lead_researcher,
+            institution=acct.institution,
+            product_key=product_key,
+            prior_summary=compact_packet,
+            out_dir=out_dir,
+            allow_reinvestigate=False,
+        )
+        val_calls += v_res.get("api_calls") or v_res.get("validator_api_calls") or 0
+        val_tokens += v_res.get("total_tokens") or v_res.get("validator_tokens") or 0
+        validated_leads.append(
+            {
+                "account_key": acct.account_key,
+                "rank_score": acct.rank_score,
+                "preliminary_breakdown": acct.preliminary_breakdown.model_dump(mode="json") if acct.preliminary_breakdown else None,
+                "rank_reasons": acct.rank_reasons,
+                "researcher": acct.lead_researcher,
+                "institution": acct.institution,
+                "investigation_tokens": inv_res.get("total_tokens") or 0,
+                "validation": v_res,
+            }
+        )
+
+    return {
+        "inv_tokens": inv_tokens,
+        "inv_calls": inv_calls,
+        "val_tokens": val_tokens,
+        "val_calls": val_calls,
+        "validated_leads": validated_leads,
+    }
+
+
+def re_rank_and_investigate_archived(
+    *,
+    archived_dir: Path,
+    out_dir: Path,
+    product_key: str = "korvus",
+    top_k: int = 4,
+) -> dict[str, Any]:
+    """Reuse archived papers, pain points, and commercial signals to re-rank and validate top-K opportunities."""
+    from app.research_harness.hermes_runner import PRODUCT_SPECS, _init_hermes, _load_env
+
+    t0 = time.time()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    spec = PRODUCT_SPECS[product_key]
+
+    pe = json.loads((archived_dir / "paper_intel" / "paper_evidence.json").read_text(encoding="utf-8"))
+    ra_old = json.loads((archived_dir / "ranked_accounts.json").read_text(encoding="utf-8"))
+
+    records = [PaperEvidenceRecord.model_validate(r) for r in pe.get("records", [])]
+    signals: list[CommercialSignal] = []
+    for acct in ra_old:
+        for s in acct.get("commercial_signals", []):
+            signals.append(CommercialSignal.model_validate(s))
+
+    ranked = aggregate_and_rank_accounts(records, signals)
+    (out_dir / "ranked_accounts.json").write_text(
+        json.dumps([a.model_dump(mode="json") for a in ranked], indent=2),
+        encoding="utf-8",
+    )
+
+    selected = [a for a in ranked if a.lead_researcher and a.institution != "Unknown Institution"][:top_k]
+
+    AIAgent, registry = _init_hermes()
+    luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
+    endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
+    api_key = luna_env["VALIDATION_JUDGE_FOUNDRY_API_KEY"]
+    model = luna_env["VALIDATION_JUDGE_FOUNDRY_MODEL"]
+
+    stage4 = _investigate_and_validate_accounts(
+        selected=selected,
+        product_key=product_key,
+        out_dir=out_dir,
+        spec=spec,
+        endpoint=endpoint,
+        api_key=api_key,
+        model=model,
+        AIAgent=AIAgent,
+        registry=registry,
+        max_inv_iterations=7,
+    )
+
+    report = {
+        "product": product_key,
+        "mode": "archived_rerank_and_validate",
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "archived_records": len(records),
+        "archived_signals": len(signals),
+        "ranked_opportunities_total": len(ranked),
+        "selected_for_investigation": len(selected),
+        "tokens": {
+            "investigation_tokens": stage4["inv_tokens"],
+            "validation_tokens": stage4["val_tokens"],
+            "total_tokens": stage4["inv_tokens"] + stage4["val_tokens"],
+        },
+        "llm_calls": {
+            "investigation_calls": stage4["inv_calls"],
+            "validation_calls": stage4["val_calls"],
+        },
+        "validated_leads": stage4["validated_leads"],
+    }
+    (out_dir / "re_ranked_evaluation_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report

@@ -1,4 +1,4 @@
-"""Unit tests for Milestone 3 population-first discovery & account ranking."""
+"""Unit tests for Milestone 3/4 per-opportunity attribution, 20/30/35/15 ranking, and compact validator packets."""
 
 from app.research_harness.paper_intelligence import (
     PaperEvidenceRecord,
@@ -8,18 +8,22 @@ from app.research_harness.paper_intelligence import (
 from app.research_harness.population_pipeline import (
     CommercialSignal,
     aggregate_and_rank_accounts,
+    build_compact_evidence_packet,
     normalize_institution,
+    normalize_researcher,
 )
 
 
-def test_normalize_institution_aliases() -> None:
+def test_normalize_institution_and_researcher() -> None:
     assert normalize_institution("Indian Institute of Technology Delhi") == "iit delhi"
     assert normalize_institution("IIT Delhi") == "iit delhi"
     assert normalize_institution("Indian Institute of Science Bangalore") == "iisc bangalore"
+    assert normalize_researcher("Dr. Ravi Prakash Srivastava") == "ravi prakash srivastava"
 
 
-def test_aggregate_and_rank_accounts_prioritizes_corroborated_future_need() -> None:
-    rec_high = PaperEvidenceRecord(
+def test_per_opportunity_isolation_and_convergence_ranking() -> None:
+    # Paper-only researcher at IIT Bombay with pain points but NO commercial timing
+    rec_paper_only = PaperEvidenceRecord(
         work_id="https://openalex.org/W1",
         doi="10.1/a",
         title="Perovskite film limitation",
@@ -28,8 +32,8 @@ def test_aggregate_and_rank_accounts_prioritizes_corroborated_future_need() -> N
         content_scope="full_text",
         evidence_confidence="high",
         full_text_source="openalex_grobid_xml",
-        lead_researchers=["Dr. A"],
-        institutions=["Indian Institute of Technology Madras"],
+        lead_researchers=["Student One", "Prof. Paper Only"],
+        institutions=["Indian Institute of Technology Bombay"],
         materials=["MAPbI3"],
         existing_methods_instruments=["Spin coating"],
         pain_points=[
@@ -51,41 +55,53 @@ def test_aggregate_and_rank_accounts_prioritizes_corroborated_future_need() -> N
             rationale="Direct fit.",
         ),
     )
-    rec_awarded = PaperEvidenceRecord(
-        work_id="https://openalex.org/W2",
-        doi="10.1/b",
-        title="Existing sputtering work",
-        publication_year=2025,
-        source_url="https://openalex.org/W2",
-        content_scope="abstract_only",
-        evidence_confidence="low",
-        lead_researchers=["Dr. B"],
-        institutions=["IIT Bombay"],
+    # Different researcher at IIT Bombay with a completed purchase (must NOT penalize Prof. Paper Only or other researchers)
+    sig_other_awarded = CommercialSignal(
+        signal_type="procurement_or_award",
+        institution="IIT Bombay",
+        researcher="Dr. Purchased",
+        title="PO awarded for sputtering system",
+        url="https://example.org/iitb-po",
+        summary="Contract already awarded.",
+        is_already_purchased_or_awarded=True,
     )
-    sigs = [
-        CommercialSignal(
-            signal_type="new_lab_or_faculty",
-            institution="IIT Madras",
-            researcher="Dr. A",
-            title="Dr. A joins IIT Madras to establish perovskite lab",
-            url="https://example.org/iitm",
-            summary="New lab setup with startup grant.",
-            is_already_purchased_or_awarded=False,
-        ),
-        CommercialSignal(
-            signal_type="procurement_or_award",
-            institution="IIT Bombay",
-            researcher="Dr. B",
-            title="PO awarded for sputtering system",
-            url="https://example.org/iitb",
-            summary="Contract already awarded.",
-            is_already_purchased_or_awarded=True,
-        ),
-    ]
-    ranked = aggregate_and_rank_accounts([rec_high, rec_awarded], sigs)
-    assert len(ranked) == 2
-    assert ranked[0].account_key == "iit madras"
-    assert ranked[0].lead_researcher == "Dr. A"
-    assert ranked[0].rank_score > ranked[1].rank_score
-    assert "multi_source_corroboration" in ranked[0].rank_reasons
-    assert "signal_purchased_or_awarded_penalty" in ranked[1].rank_reasons
+    # Convergent opportunity: new lab + active grant + perovskite/thin-film fit
+    sig_new_lab = CommercialSignal(
+        signal_type="new_lab_or_faculty",
+        institution="IIT Jodhpur",
+        researcher="Dr. New PI",
+        title="Dr. New PI joins IIT Jodhpur to establish perovskite lab",
+        url="https://example.org/iitj-fac",
+        summary="New lab setup for perovskite solar cells and thin-film batteries.",
+        is_already_purchased_or_awarded=False,
+    )
+    sig_grant = CommercialSignal(
+        signal_type="grant_or_funding",
+        institution="IIT Jodhpur",
+        researcher="Dr. New PI",
+        title="SERB grant for perovskite HTL thin-film deposition",
+        url="https://example.org/iitj-grant",
+        summary="Active 2025-2026 funded project on CuI thin films.",
+        is_already_purchased_or_awarded=False,
+    )
+
+    ranked = aggregate_and_rank_accounts([rec_paper_only], [sig_other_awarded, sig_new_lab, sig_grant])
+    assert len(ranked) == 3
+
+    # Convergent new-lab + grant opportunity must outrank paper-only without commercial timing
+    assert ranked[0].account_key == "iit jodhpur::new pi"
+    assert ranked[0].preliminary_breakdown is not None
+    assert ranked[0].preliminary_breakdown.future_buying_potential_and_timing > 8
+
+    # Paper-only researcher at IIT Bombay is NOT penalized by Dr. Purchased's PO at IIT Bombay
+    paper_only = next(a for a in ranked if a.account_key == "iit bombay::paper only")
+    purchased = next(a for a in ranked if a.account_key == "iit bombay::purchased")
+    assert "negative_own_opportunity_signal" not in paper_only.rank_reasons
+    assert "negative_own_opportunity_signal" in purchased.rank_reasons
+    assert paper_only.rank_score > purchased.rank_score
+    assert paper_only.preliminary_breakdown is not None
+    assert paper_only.preliminary_breakdown.future_buying_potential_and_timing <= 8
+
+    pkt = build_compact_evidence_packet(ranked[0], "Verified new faculty setup.")
+    assert "Opportunity Key: iit jodhpur::new pi" in pkt
+    assert "Unresolved Questions to Challenge:" in pkt
