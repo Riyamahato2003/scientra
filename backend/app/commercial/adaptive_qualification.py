@@ -610,15 +610,25 @@ def qualify_commercial_observations(
     )
 
 
+_OPPORTUNITY_CAPS: tuple[tuple[str, int], ...] = (
+    ("equipment_already_purchased", 20),
+    ("supplier_already_selected", 25),
+    ("formal_tender_published_or_underway", 39),
+    ("existing_equivalent_without_expansion", 39),
+    ("scientific_relevance_without_buying_rationale", 49),
+    ("uncertain_financial_capacity", 69),
+)
+
+
 class BuyingPotentialBreakdown(BaseModel):
-    """Evidence-backed 0-100 commercial priority breakdown (NOT a statistical purchase probability)."""
+    """Evidence-backed 0-100 future buying potential breakdown (NOT a statistical purchase probability)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    scientific_product_compatibility: int = Field(ge=0, le=25)
+    scientific_product_compatibility: int = Field(ge=0, le=20)
     emerging_equipment_need: int = Field(ge=0, le=30)
-    commercial_timing: int = Field(ge=0, le=25)
-    financial_institutional_capacity: int = Field(ge=0, le=20)
+    commercial_timing: int = Field(ge=0, le=35)
+    financial_institutional_capacity: int = Field(ge=0, le=15)
     dimension_justifications: dict[str, str] = Field(default_factory=dict)
 
     @property
@@ -641,10 +651,13 @@ class CommercialValidationReport(BaseModel):
     institution: str
     product_key: str
     buying_potential_score: int = Field(ge=0, le=100)
+    raw_score: int = Field(ge=0, le=100)
+    applied_cap: int | None = None
+    applied_cap_reasons: tuple[str, ...] = ()
     breakdown: BuyingPotentialBreakdown
     score_is_probability: bool = False
     score_disclaimer: str = (
-        "Heuristic evidence-backed commercial priority score (0-100); not a statistical purchase probability."
+        "Heuristic evidence-backed future buying priority score (0-100); not a statistical purchase probability."
     )
     evidence_confidence: Literal["high", "medium", "low"]
     disqualifying_evidence_status: Literal["clean", "partial_concern", "disqualified", "unresolved"]
@@ -654,6 +667,8 @@ class CommercialValidationReport(BaseModel):
     contradictory_evidence: tuple[str, ...] = ()
     outstanding_questions: tuple[str, ...] = ()
     disqualifying_evidence: tuple[str, ...] = ()
+    why_future_purchase: str = ""
+    why_not_higher: str = ""
     why_pursue_or_not: str
     recommended_sales_action: str
     reinvestigation_instructions: str | None = None
@@ -669,18 +684,23 @@ def parse_validation_report(
     raw: dict[str, Any],
     reinvestigated: bool = False,
 ) -> CommercialValidationReport:
-    """Validate and enforce deterministic safety invariants on validator JSON output."""
+    """Validate and enforce 20/30/35/15 scoring, mandatory opportunity caps, and safety invariants."""
     bd_raw = raw.get("breakdown") or {}
     breakdown = BuyingPotentialBreakdown(
-        scientific_product_compatibility=max(0, min(25, int(bd_raw.get("scientific_product_compatibility", 0)))),
-        emerging_equipment_need=max(0, min(30, int(bd_raw.get("emerging_equipment_need", 0)))),
-        commercial_timing=max(0, min(25, int(bd_raw.get("commercial_timing", 0)))),
-        financial_institutional_capacity=max(0, min(20, int(bd_raw.get("financial_institutional_capacity", 0)))),
+        scientific_product_compatibility=max(0, min(20, int(bd_raw.get("scientific_product_compatibility", 0)))),
+        emerging_equipment_need=max(
+            0, min(30, int(bd_raw.get("emerging_equipment_requirement", bd_raw.get("emerging_equipment_need", 0))))
+        ),
+        commercial_timing=max(
+            0, min(35, int(bd_raw.get("future_buying_potential_and_timing", bd_raw.get("commercial_timing", 0))))
+        ),
+        financial_institutional_capacity=max(0, min(15, int(bd_raw.get("financial_institutional_capacity", 0)))),
         dimension_justifications={
             str(k): str(v) for k, v in (bd_raw.get("dimension_justifications") or {}).items()
         },
     )
-    score = breakdown.total
+    raw_score = breakdown.total
+    flags = raw.get("opportunity_stage_flags") or {}
     conf = str(raw.get("evidence_confidence") or "low").lower()
     if conf not in ("high", "medium", "low"):
         conf = "low"
@@ -691,13 +711,28 @@ def parse_validation_report(
     if disp not in ("pursue_now", "qualify_further", "reinvestigate", "hold", "disqualify"):
         disp = "hold"
 
+    # Mandatory opportunity-level caps
+    cap_reasons: list[str] = []
+    cap_values: list[int] = []
+    for flag_key, cap_val in _OPPORTUNITY_CAPS:
+        if bool(flags.get(flag_key)):
+            cap_reasons.append(flag_key)
+            cap_values.append(cap_val)
+    if disq_st == "disqualified" and "equipment_already_purchased" not in cap_reasons:
+        cap_reasons.append("disqualified")
+        cap_values.append(25)
+
+    applied_cap = min(cap_values) if cap_values else None
+    score = min(raw_score, applied_cap) if applied_cap is not None else raw_score
+
     # Fail-closed commercial invariants
-    if disq_st == "disqualified":
+    if disq_st == "disqualified" or bool(flags.get("equipment_already_purchased")) or bool(flags.get("supplier_already_selected")):
         disp = "disqualify"
-    elif disp == "pursue_now" and (conf == "low" or disq_st == "unresolved"):
-        disp = "reinvestigate" if not reinvestigated else "qualify_further"
+    elif applied_cap is not None and applied_cap <= 39 and disp in ("pursue_now", "qualify_further"):
+        disp = "hold"
+    elif disp == "pursue_now" and (score < 80 or conf == "low" or disq_st == "unresolved"):
+        disp = "reinvestigate" if (not reinvestigated and score >= 50) else "qualify_further" if score >= 50 else "hold"
     if disp == "reinvestigate" and reinvestigated:
-        # Bounded to 1 reinvestigation; after reassessment, resolve to qualify_further or hold
         disp = "qualify_further" if score >= 50 and conf != "low" else "hold"
 
     reinv = str(raw.get("reinvestigation_instructions") or "").strip() or None
@@ -707,6 +742,9 @@ def parse_validation_report(
         institution=institution,
         product_key=product_key,
         buying_potential_score=score,
+        raw_score=raw_score,
+        applied_cap=applied_cap,
+        applied_cap_reasons=tuple(cap_reasons),
         breakdown=breakdown,
         score_is_probability=False,
         evidence_confidence=conf,  # type: ignore[arg-type]
@@ -717,6 +755,8 @@ def parse_validation_report(
         contradictory_evidence=tuple(str(x) for x in (raw.get("contradictory_evidence") or []) if str(x).strip()),
         outstanding_questions=tuple(str(x) for x in (raw.get("outstanding_questions") or []) if str(x).strip()),
         disqualifying_evidence=tuple(str(x) for x in (raw.get("disqualifying_evidence") or []) if str(x).strip()),
+        why_future_purchase=str(raw.get("why_future_purchase") or "").strip(),
+        why_not_higher=str(raw.get("why_not_higher") or "").strip(),
         why_pursue_or_not=str(raw.get("why_pursue_or_not") or "").strip() or "Insufficient rationale provided.",
         recommended_sales_action=str(raw.get("recommended_sales_action") or "").strip() or "Verify missing signals before outreach.",
         reinvestigation_instructions=reinv,

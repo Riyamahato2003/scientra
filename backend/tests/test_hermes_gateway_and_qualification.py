@@ -289,32 +289,65 @@ def test_subprocess_worker_termination_and_progress_reconciliation(tmp_path):
 def test_commercial_validation_report_scoring_and_invariants():
     from app.commercial.adaptive_qualification import parse_validation_report
 
-    # Disqualified overrides optimistic pursue_now
-    disq = parse_validation_report(
-        candidate_key="cand_disq",
-        name="Dr. Disq",
-        institution="Inst X",
+    base_bd = {
+        "scientific_product_compatibility": 18,
+        "emerging_equipment_requirement": 28,
+        "future_buying_potential_and_timing": 32,
+        "financial_institutional_capacity": 14,
+    }
+    # Raw sum = 92; uncapped high-confidence clean -> pursue_now >= 80
+    clean = parse_validation_report(
+        candidate_key="cand_clean",
+        name="Dr. Future",
+        institution="Inst A",
         product_key="korvus",
         raw={
-            "breakdown": {
-                "scientific_product_compatibility": 22,
-                "emerging_equipment_need": 24,
-                "commercial_timing": 20,
-                "financial_institutional_capacity": 16,
-            },
+            "breakdown": base_bd,
+            "opportunity_stage_flags": {},
             "evidence_confidence": "high",
-            "disqualifying_evidence_status": "disqualified",
+            "disqualifying_evidence_status": "clean",
             "commercial_disposition": "pursue_now",
-            "why_pursue_or_not": "Already purchased equivalent system in 2026.",
-            "recommended_sales_action": "Do not pursue.",
+            "why_future_purchase": "New 2025 lab + ANRF grant without in-house PVD.",
+            "why_not_higher": "Equipment budget line item not publicly itemized.",
+            "why_pursue_or_not": "Strong future pre-procurement fit.",
+            "recommended_sales_action": "Reach out now.",
         },
     )
-    assert disq.buying_potential_score == 82
-    assert disq.score_is_probability is False
-    assert "not a statistical purchase probability" in disq.score_disclaimer
-    assert disq.commercial_disposition == "disqualify"
+    assert clean.buying_potential_score == 92
+    assert clean.raw_score == 92
+    assert clean.applied_cap is None
+    assert clean.score_is_probability is False
+    assert clean.commercial_disposition == "pursue_now"
 
-    # Low confidence / unresolved disqualifier downgrades pursue_now -> reinvestigate, and bounded after reinvestigation
+    # Mandatory opportunity-level caps:
+    for flag, expected_cap, expected_disp in [
+        ("equipment_already_purchased", 20, "disqualify"),
+        ("supplier_already_selected", 25, "disqualify"),
+        ("formal_tender_published_or_underway", 39, "hold"),
+        ("existing_equivalent_without_expansion", 39, "hold"),
+        ("scientific_relevance_without_buying_rationale", 49, "hold"),
+        ("uncertain_financial_capacity", 69, "reinvestigate"),
+    ]:
+        rep = parse_validation_report(
+            candidate_key=f"cand_{flag}",
+            name="Dr. Test",
+            institution="Inst X",
+            product_key="korvus",
+            raw={
+                "breakdown": base_bd,
+                "opportunity_stage_flags": {flag: True},
+                "evidence_confidence": "high",
+                "disqualifying_evidence_status": "clean",
+                "commercial_disposition": "pursue_now",
+            },
+        )
+        assert rep.raw_score == 92
+        assert rep.buying_potential_score == expected_cap
+        assert rep.applied_cap == expected_cap
+        assert flag in rep.applied_cap_reasons
+        assert rep.commercial_disposition == expected_disp
+
+    # Low confidence / unresolved disqualifier downgrades pursue_now -> reinvestigate, bounded after reinvestigation
     uncertain = parse_validation_report(
         candidate_key="cand_unc",
         name="Dr. Unc",
@@ -322,10 +355,10 @@ def test_commercial_validation_report_scoring_and_invariants():
         product_key="korvus",
         raw={
             "breakdown": {
-                "scientific_product_compatibility": 20,
-                "emerging_equipment_need": 18,
-                "commercial_timing": 15,
-                "financial_institutional_capacity": 15,
+                "scientific_product_compatibility": 16,
+                "emerging_equipment_requirement": 22,
+                "future_buying_potential_and_timing": 20,
+                "financial_institutional_capacity": 12,
             },
             "evidence_confidence": "low",
             "disqualifying_evidence_status": "unresolved",
@@ -334,7 +367,7 @@ def test_commercial_validation_report_scoring_and_invariants():
         },
         reinvestigated=False,
     )
-    assert uncertain.buying_potential_score == 68
+    assert uncertain.buying_potential_score == 70
     assert uncertain.commercial_disposition == "reinvestigate"
 
     reassessed = parse_validation_report(
@@ -344,10 +377,10 @@ def test_commercial_validation_report_scoring_and_invariants():
         product_key="korvus",
         raw={
             "breakdown": {
-                "scientific_product_compatibility": 20,
-                "emerging_equipment_need": 18,
-                "commercial_timing": 15,
-                "financial_institutional_capacity": 15,
+                "scientific_product_compatibility": 16,
+                "emerging_equipment_requirement": 22,
+                "future_buying_potential_and_timing": 20,
+                "financial_institutional_capacity": 12,
             },
             "evidence_confidence": "medium",
             "disqualifying_evidence_status": "clean",
