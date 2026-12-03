@@ -158,6 +158,8 @@ class OpportunityDossier(BaseModel):
     account_key: str
     product_key: str
     discovery_strategy: DiscoveryStrategy
+    investigation_status: Literal["completed", "incomplete", "failed", "not_run"] = "not_run"
+    investigation_stop_reason: str = ""
 
     # Account identity
     researcher_name: str

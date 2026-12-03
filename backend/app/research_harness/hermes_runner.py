@@ -130,8 +130,10 @@ Instructions:
    - `commercial_timing`: why now (early-stage pre-procurement timing)
    - `relocation`: direct-source evidence that this researcher moved from a prior institution to the current one; quote the exact passage and do not infer equipment need from the move
    - `disqualifying_evidence`: verify whether the opportunity has already been satisfied (recent lab-specific installation/award of an equivalent system). Set `status="disqualified"` ONLY if already satisfied; `status="supported"` if clean check completed; `status="unresolved"` if search failed.
-3. Finish searching/reading within 10–12 tool calls, then IMMEDIATELY call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s.
-4. End with a concise 7-point sales brief (Relevance, Need, Why Now, Financial/Institutional Capacity, Existing Equipment, Not Already Satisfied, Practical Next Sales Action), distinguishing verified facts from commercial inferences."""
+3. As soon as any primary-source page establishes a material fact, immediately call `scientra_record_observations_batch` with that fact and an exact verbatim `quote` from its fetched `source_id`. Do not defer recording until the end. Record supported, contradicted, and unresolved checks as they are established; a failed or blocked fetch is not evidence about the underlying claim.
+4. Do not repeat a search objective or refetch/read a source already captured unless a specific unresolved question requires it. Stop when the principal equipment-gap and buying-timing questions are answered or when two targeted checks fail to resolve them. Do not keep searching to fill every sales-brief field.
+5. After each materially new decision, call `scientra_record_decision` with the evidence obtained, remaining uncertainty, and next question. If the central question is resolved or no useful next check remains, choose `terminate` and finish.
+6. End with a concise 7-point sales brief (Relevance, Need, Why Now, Financial/Institutional Capacity, Existing Equipment, Not Already Satisfied, Practical Next Sales Action), distinguishing verified facts from commercial inferences."""
 
 
 def _load_env(path: str) -> dict[str, str]:

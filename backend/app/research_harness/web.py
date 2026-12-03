@@ -31,6 +31,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from app.cp5.evidence import Journal, key
 from app.discovery.budget import BudgetExceeded, SharedCallBudget, SharedSearchBudget
+from app.discovery.evidence import is_challenge_page
 from app.discovery.fetch import DirectFetcher
 from app.discovery.models import ProviderResponse
 from app.discovery.urls import canonicalize_url, resolve_public_destination
@@ -1284,14 +1285,24 @@ class WebResearch:
                         row = rows[0]
                         if public_url(row["url"]) != url:
                             raise ValueError("provider returned unexpected source URL")
+                        provider_final_url = row.get("final_url")
+                        if provider_final_url and public_url(provider_final_url) != url:
+                            raise ValueError("provider content provenance does not match requested source URL")
+                        content = str(row.get("content") or "")
+                        if is_challenge_page(status_code=200, headers={}, body=content):
+                            self.denied.add(url)
+                            receipt = {"status": "restricted_or_challenge", "url": url}
+                            self.journal.event("source_challenge_rejected", receipt)
+                            self.seen_urls[cache_key] = receipt
+                            return receipt
                         self._provider_failures = 0
                         receipt = self._capture(
                             url,
-                            str(row.get("content") or ""),
+                            content,
                             f"{self.provider.name}_{row.get('provider', 'managed')}_provider_text",
                             locator="provider extract; original completeness unverified",
                         )
-                        receipt["final_url"] = row.get("final_url") or url
+                        receipt["final_url"] = provider_final_url or url
                         receipt["title"] = row.get("title")
                         receipt["provider"] = row.get("provider")
                         if receipt.get("source_id") in self.sources:

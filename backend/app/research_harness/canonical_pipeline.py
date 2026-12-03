@@ -83,13 +83,18 @@ Structured paper intelligence: {scientific_context}
    - Scientific hypothesis (materials, device/sample workflow, limitations)
    - Product capability hypothesis (specific model/configuration from the profile above, NOT a generic catalog)
    - Commercial acquisition hypothesis (why new/incremental equipment may be needed now)
-2. **Iterate with targeted follow-up questions (up to 10-12 tool calls):**
+2. **Iterate with targeted follow-up questions (at most 6 research/retrieval tool calls, including author-publication retrieval):**
+   - **Mandatory first tool call:** invoke `scientra_search_author_publications` for `{name}` at `{institution}`, with a product-specific MBE query, before any web search or fetch. Use the verified OpenAlex ID returned by that tool; do not spend iterations trying to rediscover the person's identity from scratch.
+   - Reuse any `source:...` identifiers in the supplied initial evidence with `scientra_read_source`; fetch again only if the retained capture does not address the required question.
+   - **First resolve the named researcher and retrieve publications by verified author ID.** Call `scientra_search_author_publications` with the exact name and current or publication-relevant institution established by primary-source evidence. If current affiliation differs from the seed, verify the move and keep previous/current institutions distinct. Inspect the returned verification status, author ID, per-work author attribution and publication-time affiliations; stop attribution if identity is unresolved or ambiguous.
+   - Select only publications whose materials, methods and research objectives match the actual product capability profile. Extract scientific methods, requirements, explicit limitations and exact passages only from selected works. Preserve DOI, year, verified author ID/name and publication-time affiliation. Do not use broad topic results as a substitute for a named researcher's publication list.
    - Use `scientra_search_author_publications` (to disambiguate the researcher in OpenAlex and inspect their real papers without name collisions).
    - Use `scientra_web_search` + `scientra_fetch_source` + `scientra_read_source` (with `keywords`) to inspect lab pages, recruitment ads, grants, consortium roles (funding hub vs spoke vs equipment destination), and relocation history (equipment at a previous institution does NOT satisfy new-lab demand).
    - **Actively search for contradictory evidence:** existing equivalent lab equipment, indigenous in-house equipment building, already-awarded tenders, or adequate shared facilities.
-   - **Record your reasoning steps** using `scientra_record_decision` (`opportunity_id="{opportunity_id}"`) whenever a search reveals an uncertainty, changes your hypothesis, or resolves a question!
-3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `relocation`, `disqualifying_evidence`). Use `relocation` only when the primary-source passage explicitly establishes the move; relocation alone never establishes equipment demand. Every observation MUST include `opportunity_id="{opportunity_id}"`; this evidence belongs to this project only.
-4. **Stop** when new evidence no longer materially changes the opportunity or your budget is nearly reached, and return ONLY a JSON object:
+   - **Record source-backed facts incrementally:** immediately after reading each relevant primary source or author-publication result, call `scientra_record_observations_batch` with its exact quote and source ID where available, before another search. For OpenAlex metadata without a quote-backed source capture, preserve the DOI and exact author/affiliation metadata in the structured publication assessment; do not misrepresent it as a quote-backed observation. Record contradictions and completed negative checks too. Never defer observations until the final turn.
+   - **Record your reasoning steps** using `scientra_record_decision` (`opportunity_id="{opportunity_id}"`) whenever a search reveals an uncertainty, changes your hypothesis, or resolves a question. Do not repeat a resolved search objective.
+3. Use `relocation` only when a primary-source passage explicitly establishes the move; relocation alone never establishes equipment demand. Every observation MUST include `opportunity_id="{opportunity_id}"`; this evidence belongs to this project only. Stop once the principal equipment-gap and buying-timing questions are answered, or after two targeted checks fail to resolve them. A blocked or failed source is not a negative finding.
+4. Return ONLY a JSON object:
 {{
   "researcher_name": "...",
   "researcher_role": "...",
@@ -147,6 +152,20 @@ def _parse_screen_response(
     if verdict not in {"pass", "uncertain", "reject"} or not isinstance(reason, str) or not reason.strip():
         return None
     return {"verdict": verdict, "reason": reason.strip()}
+
+
+def _investigation_completion(result: dict[str, Any], task: dict[str, Any]) -> tuple[str, str]:
+    """Reconcile worker output with the durable task state, including missing timeout results."""
+    if result.get("completed"):
+        return "completed", "completed"
+    if result.get("error"):
+        return "failed", "worker_error"
+    stop_reason = str(task.get("stop_reason") or "")
+    if task.get("status") in {"incomplete", "running"} or task.get("terminated_pid") or stop_reason:
+        return "incomplete", stop_reason or "worker_interrupted"
+    if result:
+        return "incomplete", "worker_returned_incomplete"
+    return "not_run", "worker_result_missing"
 
 
 def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
@@ -240,6 +259,19 @@ def paper_query_for_seed(seed: OpportunitySeed) -> str:
     """Search papers by the opportunity's research topic, then verify authorship separately."""
     topic = seed.project_or_programme.strip() or seed.initial_signal.strip()
     return topic[:300]
+
+
+def publication_matches_seed(seed: OpportunitySeed, record: dict[str, Any]) -> bool:
+    """Require exact normalized author and publication-time institution attribution."""
+    target_name = normalize_researcher(seed.researcher_name)
+    target_inst = normalize_institution(seed.institution)
+    if not target_name or not target_inst:
+        return False
+    return any(
+        normalize_researcher(str(pair.get("author_name") or "")) == target_name
+        and normalize_institution(str(pair.get("institution_name") or "")) == target_inst
+        for pair in (record.get("author_institution_pairs") or [])
+    )
 
 
 def _incomplete_validation_report(
@@ -442,7 +474,7 @@ def _validator_prior_summary(
 ) -> str:
     """Pack the complete matched scientific evidence and scoped observations for independent validation."""
     obs_lines = [
-        f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
+        f"- [{o['dimension']}|{o['status']}] {o['summary'][:240]} (src:{o['source_id']}, url:{str(o.get('source_url') or '')[:160]}, date:{o.get('source_date')}) quote: \"{o['quote'][:200]}\""
         for o in observations[:10]
     ]
     scientific_context = _publication_evidence_context(_publication_records(seed))
@@ -452,7 +484,7 @@ def _validator_prior_summary(
         f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
         f"{scientific_context}\n\n"
         f"Investigation Summary:\n{investigation_text[:900]}\n\n"
-        f"Verified Quote-Backed Observations ({len(observations)}):\n" + "\n".join(obs_lines[:4])
+        f"Verified Quote-Backed Observations ({len(observations)}):\n" + "\n".join(obs_lines)
     )
 
 
@@ -832,6 +864,8 @@ def _build_dossier(
     observations_list: list[dict[str, Any]],
     decisions: list[Any],
     sources: dict[str, dict[str, Any]],
+    investigation_status: str = "not_run",
+    investigation_stop_reason: str = "",
 ) -> OpportunityDossier:
     """Assemble a complete customer-facing OpportunityDossier from all waterfall levels."""
     ob = val_report.outreach_breakdown or {}
@@ -928,6 +962,8 @@ def _build_dossier(
         account_key=seed.account_key,
         product_key=profile.product_key,
         discovery_strategy=seed.discovery_strategy,
+        investigation_status=(investigation_status if investigation_status in {"completed", "incomplete", "failed", "not_run"} else "incomplete"),
+        investigation_stop_reason=investigation_stop_reason[:240],
         researcher_name=str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution),
         researcher_role=str(inv_json.get("researcher_role") or "Principal Investigator"),
         openalex_author_id=str(inv_json.get("openalex_author_id") or ""),
@@ -1152,7 +1188,7 @@ def run_scientra_v1_pipeline(
     # live runs. Historical evaluations deliberately skip current affiliation
     # snapshots until an archived, cutoff-safe source route is available.
     scientific_enrichment: dict[str, Any] = {"status": "skipped", "reason": "historical_temporal_snapshot_unverified" if before_date else "no_candidates"}
-    if promoted_seeds and not before_date:
+    if promoted_seeds and not before_date and seeds_override is None:
         from app.research_harness.paper_intelligence import run_paper_intelligence
 
         ranked_ids = [row["opportunity_id"] for row in promotion_ranking[: min(4, len(promoted_seeds))]]
@@ -1181,16 +1217,8 @@ def run_scientra_v1_pipeline(
                         updated.append(seed)
                         continue
                     matches: list[dict[str, Any]] = []
-                    target_name = normalize_researcher(seed.researcher_name)
-                    target_inst = normalize_institution(seed.institution)
                     for record in paper_records:
-                        pairs = record.get("author_institution_pairs") or []
-                        exact_pair = any(
-                            normalize_researcher(str(pair.get("author_name") or "")) == target_name
-                            and normalize_institution(str(pair.get("institution_name") or "")) == target_inst
-                            for pair in pairs
-                        )
-                        if not exact_pair:
+                        if not publication_matches_seed(seed, record):
                             continue
                         matches.append({
                             **record,
@@ -1228,6 +1256,11 @@ def run_scientra_v1_pipeline(
                     seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
                 },
             }
+    elif promoted_seeds and not before_date and seeds_override is not None:
+        scientific_enrichment = {
+            "status": "delegated_to_named_researcher_investigations",
+            "reason": "Controlled known-researcher evaluation uses verified author-specific OpenAlex retrieval in the investigator; broad topic enrichment remains for identities not yet known.",
+        }
 
     # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
     inv_results: dict[str, dict[str, Any]] = {}
@@ -1241,7 +1274,7 @@ def run_scientra_v1_pipeline(
             ledger=ledger,
             before_date=before_date,
             max_workers=max_workers,
-            max_iters=16,
+            max_iters=14,
             timeout_s=worker_timeout,
         )
 
@@ -1348,6 +1381,9 @@ def run_scientra_v1_pipeline(
         )
         val_report = CommercialValidationReport.model_validate(v_res["report"])
         decisions = decision_journal.for_opportunity(key)
+        investigation_status, investigation_stop_reason = _investigation_completion(
+            inv_raw, tasks.tasks.get(key) or {}
+        )
         dossier = _build_dossier(
             seed=seed,
             profile=profile,
@@ -1357,6 +1393,8 @@ def run_scientra_v1_pipeline(
             observations_list=cand_obs,
             decisions=decisions,
             sources=all_sources,
+            investigation_status=investigation_status,
+            investigation_stop_reason=investigation_stop_reason,
         )
         dossiers.append(dossier)
 

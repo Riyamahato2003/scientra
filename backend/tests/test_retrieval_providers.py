@@ -290,6 +290,41 @@ def test_final_redirect_is_public_and_provenance_is_retained(monkeypatch, tmp_pa
     assert urls == ["https://example.org/original", "https://example.org/original"]
 
 
+def test_provider_captcha_text_is_denied_and_never_captured_as_source(tmp_path, monkeypatch):
+    provider = KeenableTinyFishProvider("k", "t")
+    monkeypatch.setattr(
+        provider,
+        "extract",
+        lambda url: [{"url": url, "content": "Please complete the CAPTCHA to verify you are human."}],
+    )
+    web = WebResearch(provider, Journal(tmp_path / "journal"), Limits())
+    url = "https://example.org/restricted-document"
+    web.discovered.add(url)
+
+    receipt = web.fetch(url, route="provider")
+
+    assert receipt["status"] == "restricted_or_challenge"
+    assert url in web.denied
+    assert not web.sources
+
+
+def test_provider_final_url_mismatch_is_not_attached_to_requested_source(tmp_path, monkeypatch):
+    provider = KeenableTinyFishProvider("k", "t")
+    monkeypatch.setattr(
+        provider,
+        "extract",
+        lambda url: [{"url": url, "final_url": "https://example.org/home", "content": "PDF text from another page"}],
+    )
+    web = WebResearch(provider, Journal(tmp_path / "journal"), Limits())
+    url = "https://example.org/facilities.pdf"
+    web.discovered.add(url)
+
+    receipt = web.fetch(url, route="provider")
+
+    assert receipt["status"] == "provider_extract_failed"
+    assert not web.sources
+
+
 def test_unsafe_final_redirect_is_rejected_then_secondary_can_succeed(monkeypatch):
     provider = KeenableTinyFishProvider("k", "t")
     monkeypatch.setattr(

@@ -146,7 +146,7 @@ def validate_candidate(
             opportunity_id=opportunity_id,
             name=name,
             institution=institution,
-            prior_summary=summary_text[:3500],
+            prior_summary=summary_text,
         )
         if before_date:
             prompt += f"\n\nHISTORICAL CUTOFF ({before_date}): Challenge and exclude any evidence dated after {before_date}."

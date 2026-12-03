@@ -982,7 +982,7 @@ class ScientraRetrievalGateway:
                 target_name=author_name,
                 target_institution=institution,
             )
-            if verification.get("status") != "verified" or not verification.get("author"):
+            if verification.get("status") != "resolved" or not verification.get("author"):
                 return {
                     "status": "author_unresolved",
                     "verification": verification,
@@ -1011,6 +1011,14 @@ class ScientraRetrievalGateway:
         works = []
         for h in resp.hits:
             meta = h.provider_metadata or {}
+            author_rows = meta.get("authorships") or []
+            target_author = resolved_id.removeprefix("https://openalex.org/")
+            matching_authorships = [
+                row for row in author_rows
+                if str(row.get("author_id") or "").removeprefix("https://openalex.org/") == target_author
+            ]
+            if not matching_authorships:
+                continue
             pub_date = str(h.published_at or "")
             pub_year = int(meta.get("publication_year") or 0)
             if self.before_date and not self._publication_date_is_cutoff_safe(
@@ -1033,6 +1041,13 @@ class ScientraRetrievalGateway:
                     "url": h.url,
                     "abstract_excerpt": " ".join(h.excerpts)[:600],
                     "result_type": "scholarly_metadata_and_abstract",
+                    "verified_author_id": resolved_id,
+                    "author_attribution_verified": True,
+                    "author_affiliations_at_publication": [
+                        inst
+                        for authorship in matching_authorships
+                        for inst in authorship.get("institutions", [])
+                    ],
                 }
             )
         return {

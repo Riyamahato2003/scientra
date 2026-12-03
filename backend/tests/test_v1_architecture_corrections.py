@@ -8,6 +8,7 @@ from pathlib import Path
 from app.research_harness.canonical_pipeline import (
     _build_dossier,
     _incomplete_validation_report,
+    _investigation_completion,
     _publication_evidence_context,
     _publication_records,
     _parse_screen_response,
@@ -15,6 +16,7 @@ from app.research_harness.canonical_pipeline import (
     _run_validator_subprocess,
     _run_subprocess_workers,
     paper_query_for_seed,
+    publication_matches_seed,
     rank_seeds_for_investigation,
     run_bounded_process,
     select_deep_investigation_seeds,
@@ -31,6 +33,7 @@ from app.research_harness.hermes_gateway import (
 from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
+from app.research_harness.canonical_pipeline import _validator_prior_summary
 from app.commercial.adaptive_qualification import parse_validation_report
 
 
@@ -66,6 +69,53 @@ def test_investigation_priority_uses_evidence_not_discovery_order():
     assert "contradictory completed-purchase signal" in next(
         row for row in ranked if row["opportunity_id"] == "completed"
     )["reasons"][-1]
+
+
+def test_publication_attribution_requires_exact_name_and_publication_affiliation():
+    record = {
+        "author_institution_pairs": [
+            {"author_name": "Jinu Job", "institution_name": "Indira Gandhi Centre for Atomic Research"}
+        ]
+    }
+    assert publication_matches_seed(
+        _seed("jinu", "MBE Sb thin films").model_copy(
+            update={"researcher_name": "Jinu Job", "institution": "Indira Gandhi Centre for Atomic Research"}
+        ),
+        record,
+    )
+    assert not publication_matches_seed(
+        _seed("ankush-old", "III-nitride epitaxy").model_copy(
+            update={"researcher_name": "Ankush Bag", "institution": "Indian Institute of Technology Mandi"}
+        ),
+        {"author_institution_pairs": [{"author_name": "Ankush Bag", "institution_name": "Indian Institute of Technology Guwahati"}]},
+    )
+    assert not publication_matches_seed(
+        _seed("wrong-name", "MBE Sb thin films").model_copy(
+            update={"researcher_name": "Jinu Bag", "institution": "Indira Gandhi Centre for Atomic Research"}
+        ),
+        record,
+    )
+
+
+def test_validator_packet_preserves_all_original_observation_quotes():
+    seed = _seed("packet", "MBE epitaxy")
+    observations = [
+        {"dimension": "scientific_fit", "status": "supported", "summary": f"fact {i}",
+         "source_id": f"source:{i}", "source_url": f"https://example.org/{i}",
+         "source_date": None, "quote": f"verbatim quote {i}", "opportunity_id": seed.opportunity_id}
+        for i in range(1, 6)
+    ]
+    packet = _validator_prior_summary(seed=seed, investigation_text="partial result", observations=observations)
+    for i in range(1, 6):
+        assert f"source:{i}" in packet
+        assert f"verbatim quote {i}" in packet
+
+
+def test_missing_final_worker_result_uses_durable_timeout_state():
+    assert _investigation_completion({}, {"status": "incomplete", "stop_reason": "worker_killed_timeout"}) == (
+        "incomplete", "worker_killed_timeout"
+    )
+    assert _investigation_completion({}, {"status": "pending"}) == ("not_run", "worker_result_missing")
 
 
 def test_randomized_mixed_candidate_population_promotes_by_evidence_and_records_reasons():

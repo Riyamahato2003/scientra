@@ -141,12 +141,12 @@ def test_historical_openalex_quarantines_records_without_cutoff_safe_publication
                 SearchHit(
                     url="https://openalex.org/safe",
                     title="safe prior-year work",
-                    provider_metadata={"publication_year": 2025, "work_id": "safe"},
+                    provider_metadata={"publication_year": 2025, "work_id": "safe", "authorships": [{"author_id": "verified-author-id", "institutions": []}]},
                 ),
                 SearchHit(
                     url="https://openalex.org/unknown",
                     title="unknown-date work",
-                    provider_metadata={"work_id": "unknown"},
+                    provider_metadata={"work_id": "unknown", "authorships": [{"author_id": "verified-author-id", "institutions": []}]},
                 ),
             ),
         )
@@ -157,6 +157,67 @@ def test_historical_openalex_quarantines_records_without_cutoff_safe_publication
         author_id="verified-author-id",
     )
     assert [work["work_id"] for work in author_result["works"]] == ["safe"]
+
+
+def test_author_publication_tool_resolves_identity_and_filters_by_verified_author_id(tmp_path):
+    seen = {}
+    author_id = "https://openalex.org/A123456"
+
+    def works(request):
+        seen.update(request)
+        return ProviderResponse(
+            provider="openalex",
+            request_fingerprint="author-specific",
+            status_code=200,
+            hits=(
+                SearchHit(
+                    url="https://doi.org/10.1234/verified",
+                    title="MBE-grown oxide films",
+                    excerpts=("We report epitaxial growth by molecular beam epitaxy.",),
+                    provider_metadata={
+                        "work_id": "https://openalex.org/W123",
+                        "doi": "https://doi.org/10.1234/verified",
+                        "publication_year": 2024,
+                        "authorships": [{
+                            "author_id": author_id,
+                            "author_name": "Ankush Bag",
+                            "institutions": [{"display_name": "IIT Guwahati", "id": "https://openalex.org/I1"}],
+                        }],
+                    },
+                ),
+                SearchHit(
+                    url="https://openalex.org/Wwrong",
+                    title="Unattributed result",
+                    provider_metadata={"work_id": "https://openalex.org/Wwrong", "authorships": []},
+                ),
+            ),
+        )
+
+    gateway = _make_gateway(tmp_path)
+    gateway.openalex_client = SimpleNamespace(
+        search_authors=lambda _name, per_page: ({
+            "author_id": author_id,
+            "display_name": "Ankush Bag",
+            "works_count": 12,
+            "affiliations": [{"display_name": "Indian Institute of Technology Guwahati", "country_code": "IN"}],
+            "topics": ["molecular beam epitaxy"],
+        },),
+        search_works=works,
+    )
+
+    result = gateway.search_author_publications(
+        author_name="Ankush Bag",
+        institution="Indian Institute of Technology Guwahati",
+        query="molecular beam epitaxy",
+        per_page=10,
+    )
+
+    assert result["status"] == "ok"
+    assert result["author_id"] == author_id
+    assert seen["author_id"] == author_id
+    assert len(result["works"]) == 1
+    assert result["works"][0]["author_attribution_verified"] is True
+    assert result["works"][0]["author_affiliations_at_publication"][0]["display_name"] == "IIT Guwahati"
 
 
 def test_historical_web_search_resolves_latest_pre_cutoff_snapshot(tmp_path, monkeypatch):
