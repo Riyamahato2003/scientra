@@ -280,5 +280,6 @@ def validate_candidate(
         "prompt_tokens": total_prompt_tokens,
         "completion_tokens": total_completion_tokens,
         "gateway_stats": gateway.stats,
+        "provider_stats": provider.stats,
         "reinvestigation_summary": reinv_summary,
     }

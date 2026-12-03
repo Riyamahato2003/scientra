@@ -39,9 +39,10 @@ The small probe establishes that both keys authenticate for the tested endpoints
 
 ## Verification
 
-- Focused tests: `backend/.venv/bin/python -m pytest backend/tests/test_retrieval_providers.py backend/tests/test_adaptive_research.py backend/tests/test_hermes_gateway_and_qualification.py -q` — **99 passed**.
-- `ruff check` on the changed Python files — **failed** with 68 findings, largely existing findings in the legacy runner and web module; new code also has formatting findings. No lint cleanup was included because it would expand this minimal integration change.
-- Live provider checks described above passed. No canonical research run was dispatched; the current project baseline says not to resume research runs without owner authorization, and provider smoke checks plus offline compatibility tests were used instead.
+- Focused regressions after the final corrections: **117 passed**.
+- Full backend suite: `backend/.venv/bin/python -m pytest backend/tests -q -rs` — **586 passed, 64 skipped, 5 warnings, 4 subtests passed**. Skips require disposable PostgreSQL or retained historical fixtures.
+- `ruff check --select F` on the changed Python modules and new test — **passed**. Broad Ruff still reports existing import/style findings across the experimental modules; the changed lines introduce no Ruff findings. Unrelated legacy lint cleanup was not performed.
+- The earlier low-volume provider checks described above passed. No canonical research run was dispatched during that first integration pass.
 
 ## Requirements and remaining work
 
@@ -51,3 +52,13 @@ The small probe establishes that both keys authenticate for the tested endpoints
 - Verify Keenable's remaining account allowance and auto-top-up in its billing console; the API response did not expose those fields.
 - Confirm TinyFish account's actual free quota/wallet behavior in its console if usage beyond the verified free probes is planned.
 - The canonical scientific pipeline was not dispatched; no end-to-end research propagation claim is made.
+
+## Final corrections and current run gate — 4 December 2026
+
+The provider adapter was corrected to classify `HTTPError` before `URLError`, distinguish protocol decoding failures from transport failures, and maintain separate Keenable/TinyFish circuits for search and fetch. Authentication/quota failures stay suppressed for the run; rate limits honor numeric or HTTP-date `Retry-After`; transient network/server failures cool down and may recover. Empty search and partial extraction results fall back to TinyFish without marking the source absent or permanently denied. Redirected extraction URLs are checked with the existing public-destination validator.
+
+Per-provider search/fetch calls, successes, failures, fallbacks, cache hits, reported credits and monetary charges are recorded in the existing journals/provider resource usage. The active gateway counters no longer increment Exa metrics. File-backed versions of the existing shared budgets now enforce search, managed fetch, direct-fetch and TinyFish search caps across subprocess workers. Keenable retains its separate 350-call shared provider-search ceiling; TinyFish receives a separate 25-search run cap, below its published per-minute free limit.
+
+Billing console check was read-only. Keenable showed 99,991/100,000 monthly free requests remaining, $0 prepaid balance and auto top-up off. TinyFish did not display remaining free allowances; its wallet showed $9 and automatic top-ups off, with paid spending available from that wallet. Therefore, Keenable use is verified against its free balance, but TinyFish requests cannot be guaranteed free. The larger benchmark and canonical pipeline run were stopped before provider calls, as required by the paid-overage gate. Details are in the local ignored artifact `evaluations/v1_runs/keenable_tinyfish_2026-12-04/billing_gate.md`.
+
+The bounded comparison still outstanding is the exact 15-query list in the assignment plus ten same-source extraction documents; no comparison scores or provider recommendation are claimed. The authorized PREVAC MBE canonical run also remains unstarted. Continue only after TinyFish's paid wallet spending is disabled or the owner otherwise verifies sufficient remaining free quota and prevents wallet-funded overage.

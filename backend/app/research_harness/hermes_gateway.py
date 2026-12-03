@@ -420,6 +420,10 @@ class ScientraRetrievalGateway:
             "parallel_extract_calls": 0,
             "exa_search_calls": 0,
             "exa_search_failures": 0,
+            "retrieval_search_calls": 0,
+            "retrieval_search_failures": 0,
+            "retrieval_fetch_calls": 0,
+            "retrieval_fetch_failures": 0,
             "provider_circuit_suppressions": 0,
             "openalex_search_calls": 0,
             "openalex_failures": 0,
@@ -448,6 +452,8 @@ class ScientraRetrievalGateway:
                 if isinstance(loaded, dict):
                     saved = loaded
             saved["gateway_stats"] = dict(self.stats)
+            if hasattr(self.web.provider, "stats"):
+                saved["provider_stats"] = self.web.provider.stats
             saved["updated_at"] = time.time()
             tmp = self.progress_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(saved), encoding="utf-8")
@@ -794,19 +800,26 @@ class ScientraRetrievalGateway:
                     self._open_parallel_circuit(parallel_error_class)
                     self._persist_progress()
 
-        # Fallback to WebResearch.search (Exa / Parallel keyless).
-        exa_error_class = self._provider_circuit_reason("exa")
-        if exa_error_class:
+        # Retain legacy explicit ports for offline compatibility tests. The
+        # canonical runtime always uses the Keenable/TinyFish REST adapter.
+        provider_name = self.web.provider.name
+        managed_rest = provider_name == "keenable_tinyfish"
+        if not managed_rest:
+            exa_error_class = self._provider_circuit_reason("exa")
+            if exa_error_class:
+                with self._lock:
+                    self.stats["provider_circuit_suppressions"] += 1
+                self._persist_progress()
+                return {
+                    "status": "provider_stopped",
+                    "provider": "exa",
+                    "error_class": exa_error_class,
+                }
             with self._lock:
-                self.stats["provider_circuit_suppressions"] += 1
-            self._persist_progress()
-            result = {"status": "provider_stopped", "provider": "exa", "error_class": exa_error_class}
-            if parallel_error_class:
-                result["parallel_error_class"] = parallel_error_class
-            self.journal.event("provider_circuit_suppressed", {"provider": "exa", "failure_class": exa_error_class})
-            return result
-        with self._lock:
-            self.stats["exa_search_calls"] += 1
+                self.stats["exa_search_calls"] += 1
+        else:
+            with self._lock:
+                self.stats["retrieval_search_calls"] += 1
         self._persist_progress()
         res = self.web.search(query)
         if res.get("cached"):
@@ -814,17 +827,23 @@ class ScientraRetrievalGateway:
                 self.stats["cache_hits"] += 1
         if res.get("status") == "provider_transient_error":
             failure_class = str(res.get("error_class") or "")
-            if failure_class == "rate_limited":
+            if not managed_rest and failure_class == "rate_limited":
                 self._open_provider_circuit("exa", failure_class)
-            else:
+            elif not managed_rest or failure_class not in {
+                "rate_limited", "authentication_error", "payment_required", "configuration_error"
+            }:
                 time.sleep(1.0)
                 with self._lock:
-                    self.stats["exa_search_calls"] += 1
+                    call_key = "retrieval_search_calls" if managed_rest else "exa_search_calls"
+                    self.stats[call_key] += 1
                 self._persist_progress()
                 res = self.web.search(query)
         if res.get("status") != "ok":
             with self._lock:
-                self.stats["exa_search_failures"] += 1
+                failure_key = (
+                    "retrieval_search_failures" if managed_rest else "exa_search_failures"
+                )
+                self.stats[failure_key] += 1
             self._persist_progress()
             if parallel_error_class:
                 res = {**res, "parallel_error_class": parallel_error_class}
@@ -860,6 +879,7 @@ class ScientraRetrievalGateway:
             res = {**res, "hits": kept}
         if parallel_error_class:
             res = {**res, "parallel_error_class": parallel_error_class}
+        res = {**res, "provider": provider_name}
         self._persist_progress()
         return res
 
@@ -1066,7 +1086,7 @@ class ScientraRetrievalGateway:
                 self.stats["direct_fetch_calls"] += 1
         else:
             with self._lock:
-                self.stats["parallel_extract_calls"] += 1
+                self.stats["retrieval_fetch_calls"] += 1
         self._persist_progress()
         res = self.web.fetch(url, route=route)
         if res.get("cached"):
@@ -1087,7 +1107,7 @@ class ScientraRetrievalGateway:
             and not self.web.provider_stopped
         ):
             with self._lock:
-                self.stats["parallel_extract_calls"] += 1
+                self.stats["retrieval_fetch_calls"] += 1
             res = self.web.fetch(url, route="provider")
         if res.get("status") != "ok":
             with self._lock:

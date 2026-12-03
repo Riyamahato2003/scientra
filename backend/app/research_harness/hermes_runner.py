@@ -289,9 +289,26 @@ def _build_runtime(
     tasks = TaskStore(out_dir / "tasks.json")
     decision_journal = DecisionJournalStore(out_dir / "decision_journal.json")
     excluded_log_path = out_dir / "excluded_sources.jsonl"
-    direct_budget = SharedCallBudget(400)
+    direct_budget = SharedCallBudget(800, state_path=out_dir / "direct_fetch_budget.json")
+    search_budget = SharedSearchBudget(
+        600,
+        openalex_limit=250,
+        provider_limit=350,
+        state_path=out_dir / "shared_search_budget.json",
+    )
+    tinyfish_search_budget = SharedCallBudget(
+        25, state_path=out_dir / "tinyfish_search_budget.json"
+    )
+    managed_fetch_budget = SharedCallBudget(
+        80, state_path=out_dir / "managed_fetch_budget.json"
+    )
     provider = KeenableTinyFishProvider(
-        scientra_env["KEENABLE_API_KEY"], scientra_env["TINYFISH_API_KEY"]
+        scientra_env["KEENABLE_API_KEY"],
+        scientra_env["TINYFISH_API_KEY"],
+        journal=journal,
+        search_budget=search_budget,
+        tinyfish_search_budget=tinyfish_search_budget,
+        fetch_budget=managed_fetch_budget,
     )
 
     def transport(url: str, *, timeout: float, max_bytes: int, pinned_ip: str):
@@ -300,8 +317,6 @@ def _build_runtime(
         return urllib_fetch_transport(url, timeout=timeout, max_bytes=max_bytes, pinned_ip=pinned_ip)
 
     direct = DirectFetcher(budget=direct_budget, max_bytes=8_000_000, max_redirects=3, transport=transport)
-    # Keep each run well below TinyFish's 30/minute free search ceiling.
-    search_budget = SharedSearchBudget(600, openalex_limit=250, provider_limit=25)
     alex = OpenAlexClient(
         budget=search_budget,
         api_key=scientra_env.get("OPENALEX_API_KEY"),
@@ -318,7 +333,7 @@ def _build_runtime(
         openalex_limit=250,
         search_attempt_budget=search_budget,
         openalex_institution_country_code="IN",
-        provider_search_limit=25,
+        provider_search_limit=350,
         historical_availability_manifest_path=out_dir / "historical_availability_manifest.json",
     )
     web.sources.update(rehydrated)
@@ -403,6 +418,7 @@ def run_worker_subprocess(spec_path: Path) -> None:
             "completion_tokens": res.get("completion_tokens") or 0,
             "elapsed_s": round(time.time() - t0, 2),
             "gateway_stats": gateway.stats,
+            "provider_stats": provider.stats,
             "error": None,
         }
     except Exception as exc:
@@ -415,6 +431,7 @@ def run_worker_subprocess(spec_path: Path) -> None:
             "completion_tokens": 0,
             "elapsed_s": round(time.time() - t0, 2),
             "gateway_stats": gateway.stats,
+            "provider_stats": provider.stats,
             "error": f"{type(exc).__name__}: {exc}",
         }
     finally:
@@ -458,6 +475,9 @@ def run_engine(
     worker_dir = out_dir / "workers"
     worker_dir.mkdir(parents=True, exist_ok=True)
     aggregated_gateway_stats: dict[str, int] = dict(gateway.stats)
+    aggregated_provider_stats: dict[str, dict[str, int]] = {
+        name: dict(values) for name, values in provider.stats.items()
+    }
 
     def _run_agent(prompt: str, max_iters: int) -> dict[str, Any]:
         agent = AIAgent(
@@ -548,6 +568,13 @@ def run_engine(
                         pass
                 for gk, gv in (res_data.get("gateway_stats") or {}).items():
                     aggregated_gateway_stats[gk] = aggregated_gateway_stats.get(gk, 0) + int(gv)
+                for provider_key, counters in (res_data.get("provider_stats") or {}).items():
+                    if provider_key not in aggregated_provider_stats:
+                        aggregated_provider_stats[provider_key] = {}
+                    for counter, value in counters.items():
+                        aggregated_provider_stats[provider_key][counter] = (
+                            aggregated_provider_stats[provider_key].get(counter, 0) + int(value)
+                        )
                 results[key] = res_data
                 if stage == "screen":
                     verdict = "pass"
@@ -766,6 +793,7 @@ def run_engine(
         "total_tokens": discovery_tokens + inv_tokens,
         "archived_sources": len(all_sources),
         "gateway_stats": aggregated_gateway_stats,
+        "provider_stats": aggregated_provider_stats,
         "web_summary": web.summary(),
         "tasks": list(tasks.tasks.values()),
         "assessments": assessments,

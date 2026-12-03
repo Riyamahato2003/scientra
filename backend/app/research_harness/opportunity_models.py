@@ -282,8 +282,9 @@ class ResourceLedger:
             "by_strategy": {},
             "by_opportunity": {},
             "provider_charges_note": (
-                "OpenAlex is free-tier/API-keyed; DirectFetcher is free; "
-                "Foundry LLM and Parallel Search monetary charges are not exposed by API responses (unavailable)."
+                "Keenable usage credits and reported charges are captured per provider request; "
+                "TinyFish does not expose per-request usage in these REST responses. "
+                "Model, OpenAlex, and direct-fetch charges are tracked separately or unavailable."
             ),
         }
         if self.path.exists():
@@ -317,6 +318,7 @@ class ResourceLedger:
             "cancelled_calls": 0,
             "cache_hits": 0,
             "access_restricted_denials": 0,
+            "provider_usage": {},
             "execution_time_s": 0.0,
         }
 
@@ -366,7 +368,13 @@ class ResourceLedger:
                 buckets.append(self.data["by_opportunity"].setdefault(opportunity_id, self._empty_bucket()))
             for b in buckets:
                 for k in self._empty_bucket():
-                    if k == "execution_time_s":
+                    if k == "provider_usage":
+                        current = b.setdefault(k, {})
+                        for operation, counters in (metrics.get(k) or {}).items():
+                            target = current.setdefault(operation, {})
+                            for counter, value in counters.items():
+                                target[counter] = int(target.get(counter, 0)) + int(value or 0)
+                    elif k == "execution_time_s":
                         b[k] = round(float(b.get(k, 0.0)) + float(metrics.get(k, 0.0) or 0.0), 3)
                     else:
                         b[k] = int(b.get(k, 0)) + int(metrics.get(k, 0) or 0)

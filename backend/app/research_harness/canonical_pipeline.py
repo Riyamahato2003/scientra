@@ -746,6 +746,7 @@ def _run_subprocess_workers(
                     "retry_attempts": int(gw.get("rate_limit_errors") or 0),
                     "cache_hits": int(gw.get("cache_hits") or 0),
                     "access_restricted_denials": int(gw.get("access_restricted_denials") or 0),
+                    "provider_usage": res_data.get("provider_stats") or {},
                     "failed_calls": (
                         int(gw.get("parallel_search_failures") or 0)
                         + int(gw.get("exa_search_failures") or 0)
@@ -1083,6 +1084,7 @@ def run_scientra_v1_pipeline(
                         + planner_res.provider_stats.get("direct_fetch_failures", 0)
                     ),
                     "cache_hits": planner_res.provider_stats.get("cache_hits", 0),
+                    "provider_usage": provider.stats,
                     "execution_time_s": planner_res.elapsed_s,
                 },
             )
@@ -1330,6 +1332,7 @@ def run_scientra_v1_pipeline(
                 "retry_attempts": int(vgw.get("rate_limit_errors") or 0),
                 "cache_hits": int(vgw.get("cache_hits") or 0),
                 "access_restricted_denials": int(vgw.get("access_restricted_denials") or 0),
+                "provider_usage": v_res.get("provider_stats") or {},
                 "failed_calls": (
                     int(vgw.get("parallel_search_failures") or 0)
                     + int(vgw.get("exa_search_failures") or 0)
@@ -1400,6 +1403,7 @@ def run_scientra_v1_pipeline(
         "strategies_executed": planner_res.strategies_executed,
         "planner_decision_trace": planner_res.decision_trace,
         "planner_provider_stats": planner_res.provider_stats,
+        "provider_usage": ledger.data["totals"].get("provider_usage", {}),
         "scientific_enrichment": {
             key: value for key, value in scientific_enrichment.items() if key != "records"
         },
