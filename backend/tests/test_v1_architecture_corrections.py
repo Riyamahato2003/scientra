@@ -125,7 +125,10 @@ def test_validator_packet_includes_all_observations_and_verified_publications():
         "relevant_publications": [{
             "doi": "10.1234/example", "work_id": "W123", "title": "Verified work", "verified_author": "Dr Example",
             "verified_author_id": "A123", "verified_affiliation": "IIT Example",
-            "author_attribution_verified": True, "publication_time_affiliations": [{"display_name": "IIT Example"}],
+            "author_attribution_verified": True, "publication_time_affiliations": [
+                {"display_name": "IIT Example"}, {"display_name": "Partner Institute"},
+                {"display_name": "Third Institute"},
+            ],
             "publication_date": "2024-01-01", "content_scope": "abstract_only",
             "abstract_or_full_text_passages": ["Original abstract passage."],
         }]
@@ -138,6 +141,7 @@ def test_validator_packet_includes_all_observations_and_verified_publications():
     assert '"doi": "10.1234/example"' in packet
     assert '"work_id": "W123"' in packet and '"verified_author_id": "A123"' in packet
     assert '"display_name": "IIT Example"' in packet
+    assert '"display_name": "Third Institute"' in packet
     assert "Original abstract passage." in packet
     assert "quote 11" in packet
     assert "all material contradictions included" in packet

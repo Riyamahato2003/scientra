@@ -414,7 +414,7 @@ def _publication_evidence_context(
                 for key in ("display_name", "id", "country_code")
                 if affiliation.get(key) not in (None, "")
             }
-            for affiliation in publication_affiliations[:2]
+            for affiliation in publication_affiliations
             if isinstance(affiliation, dict)
         ]
         compact.append(
