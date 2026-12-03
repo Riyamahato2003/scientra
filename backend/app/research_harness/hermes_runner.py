@@ -409,6 +409,20 @@ def run_worker_subprocess(spec_path: Path) -> None:
     result_path.write_text(json.dumps(out), encoding="utf-8")
 
 
+def run_validator_subprocess(spec_path: Path) -> None:
+    """Run one independent validator request in an isolated worker process."""
+    cfg = json.loads(spec_path.read_text(encoding="utf-8"))
+    from app.research_harness.hermes_validator import validate_candidate
+
+    args = dict(cfg["validation_args"])
+    args["out_dir"] = Path(args["out_dir"])
+    result = validate_candidate(**args)
+    result_path = Path(cfg["result_path"])
+    tmp = result_path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(result_path)
+
+
 def run_engine(
     *,
     mode: str,
@@ -750,6 +764,7 @@ def run_engine(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker-json", default=None)
+    parser.add_argument("--validator-json", default=None)
     parser.add_argument("--mode", choices=["validate", "discover"], default="validate")
     parser.add_argument("--product", choices=list(PRODUCT_SPECS), default="korvus")
     parser.add_argument("--out-dir", default=None)
@@ -763,6 +778,9 @@ def main() -> None:
     args = parser.parse_args()
     if args.worker_json:
         run_worker_subprocess(Path(args.worker_json))
+        return
+    if args.validator_json:
+        run_validator_subprocess(Path(args.validator_json))
         return
     if not args.out_dir:
         parser.error("--out-dir is required unless --worker-json is set")

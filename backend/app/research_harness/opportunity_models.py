@@ -307,6 +307,7 @@ class ResourceLedger:
             "direct_fetch_failures": 0,
             "retry_attempts": 0,
             "failed_calls": 0,
+            "unknown_usage_calls": 0,
             "cancelled_calls": 0,
             "cache_hits": 0,
             "access_restricted_denials": 0,

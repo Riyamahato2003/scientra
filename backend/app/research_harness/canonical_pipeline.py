@@ -15,6 +15,7 @@ from typing import Any
 
 from app.commercial.adaptive_qualification import (
     CommercialValidationReport,
+    parse_validation_report,
 )
 from app.research_harness.adaptive_planner import (
     PlannerResult,
@@ -27,7 +28,6 @@ from app.research_harness.hermes_gateway import (
     register_scientra_tools,
 )
 from app.research_harness.hermes_runner import _build_runtime, _init_hermes, _rehydrate_sources
-from app.research_harness.hermes_validator import validate_candidate
 from app.research_harness.opportunity_models import (
     ConsortiumRoles,
     DecisionJournalStore,
@@ -216,6 +216,88 @@ def paper_query_for_seed(seed: OpportunitySeed) -> str:
     """Search papers by the opportunity's research topic, then verify authorship separately."""
     topic = seed.project_or_programme.strip() or seed.initial_signal.strip()
     return topic[:300]
+
+
+def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
+    """Wait for a child process and terminate its process group when its budget expires."""
+    if timeout_s <= 0:
+        raise ValueError("timeout_s must be positive")
+    started = time.monotonic()
+    proc = subprocess.Popen(
+        command,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    timed_out = False
+    try:
+        proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            proc.terminate()
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                proc.kill()
+            proc.wait()
+    return proc.returncode, timed_out, round(time.monotonic() - started, 3)
+
+
+def _run_validator_subprocess(
+    *,
+    validation_args: dict[str, Any],
+    out_dir: Path,
+    opportunity_id: str,
+    timeout_s: float,
+) -> dict[str, Any]:
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    key = re.sub(r"[^a-z0-9_-]+", "_", opportunity_id.casefold())[:120] or "unknown"
+    spec_path = worker_dir / f"{key}.validate.spec.json"
+    result_path = worker_dir / f"{key}.validate.result.json"
+    spec_path.write_text(
+        json.dumps(
+            {
+                "validation_args": {
+                    **validation_args,
+                    "out_dir": str(validation_args["out_dir"]),
+                },
+                "result_path": str(result_path),
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    if result_path.exists():
+        result_path.unlink()
+    script = Path(__file__).resolve().parent / "hermes_runner.py"
+    rc, timed_out, elapsed = run_bounded_process(
+        [sys.executable, str(script), "--validator-json", str(spec_path)],
+        timeout_s=timeout_s,
+    )
+    if result_path.exists():
+        try:
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            if isinstance(result, dict) and isinstance(result.get("report"), dict):
+                result["process_status"] = "completed" if rc == 0 else "failed"
+                return result
+        except (OSError, json.JSONDecodeError):
+            pass
+    status = "timeout" if timed_out else "failed"
+    return {
+        "process_status": status,
+        "elapsed_s": elapsed,
+        "error": "validator_timeout" if timed_out else f"validator_worker_exit_{rc}",
+        "cancelled_calls": int(timed_out),
+        "unknown_usage_calls": 1,
+        "failed_calls": 1,
+    }
 
 
 def _run_subprocess_workers(
@@ -580,7 +662,8 @@ def _build_dossier(
         commercial_disposition=val_report.commercial_disposition,
         supporting_evidence=list(val_report.supporting_evidence),
         contradictory_evidence=list(val_report.contradictory_evidence),
-        remaining_uncertainties=list(val_report.outstanding_questions),
+        remaining_uncertainties=list(val_report.outstanding_questions)
+        + ([val_report.failure_reason] if val_report.failure_reason else []),
         temporal_evidence=temp_ev,
         decision_journal=decisions,
         recommended_sales_action=str(inv_json.get("recommended_sales_action") or val_report.recommended_sales_action),
@@ -607,6 +690,7 @@ def run_scientra_v1_pipeline(
     max_investigations: int = 12,
     max_workers: int = 3,
     worker_timeout: float = 160.0,
+    validator_timeout: float = 180.0,
     skip_screen: bool = False,
     allow_reinvestigate: bool = True,
 ) -> dict[str, Any]:
@@ -869,20 +953,49 @@ def run_scientra_v1_pipeline(
             f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines)
         )
 
-        v_res = validate_candidate(
-            candidate_key=ckey,
-            opportunity_id=key,
-            name=name,
-            institution=seed.institution,
-            product_key=profile.product_key,
-            prior_summary=prior_summary,
+        v_res = _run_validator_subprocess(
+            validation_args={
+                "candidate_key": ckey,
+                "opportunity_id": key,
+                "name": name,
+                "institution": seed.institution,
+                "product_key": profile.product_key,
+                "prior_summary": prior_summary,
+                "out_dir": out_dir,
+                "before_date": before_date,
+                "allow_reinvestigate": allow_reinvestigate,
+                "product_summary_override": profile_summary,
+                "manufacturer_override": profile.manufacturer,
+                "family_override": profile.product_family,
+            },
             out_dir=out_dir,
-            before_date=before_date,
-            allow_reinvestigate=allow_reinvestigate,
-            product_summary_override=profile_summary,
-            manufacturer_override=profile.manufacturer,
-            family_override=profile.product_family,
+            opportunity_id=key,
+            timeout_s=validator_timeout,
         )
+        # Validator tools write observations and source captures independently; rehydrate them
+        # before freezing the dossier so successful targeted checks are not lost.
+        observations._load()
+        decision_journal._load()
+        cand_obs = observations.by_opportunity.get(key, {}).get("observations", [])
+        all_sources = {**web.sources, **_rehydrate_sources(out_dir / "journal")}
+        if not isinstance(v_res.get("report"), dict):
+            timeout_report = parse_validation_report(
+                candidate_key=ckey,
+                name=name,
+                institution=seed.institution,
+                product_key=profile.product_key,
+                raw={},
+            )
+            timeout_report = timeout_report.model_copy(
+                update={
+                    "failure_reason": (
+                        "Independent validator exceeded its stage time limit; assessment remains incomplete."
+                        if v_res.get("process_status") == "timeout"
+                        else "Independent validator worker failed before producing a structured assessment."
+                    )
+                }
+            )
+            v_res["report"] = timeout_report.model_dump(mode="json")
         vgw = v_res.get("gateway_stats") or {}
         ledger.record(
             stage="level_5_validation",
@@ -910,7 +1023,10 @@ def run_scientra_v1_pipeline(
                     + int(vgw.get("exa_search_failures") or 0)
                     + int(vgw.get("openalex_failures") or 0)
                     + int(vgw.get("direct_fetch_failures") or 0)
+                    + int(v_res.get("failed_calls") or 0)
                 ),
+                "unknown_usage_calls": int(v_res.get("unknown_usage_calls") or 0),
+                "cancelled_calls": int(v_res.get("cancelled_calls") or 0),
                 "execution_time_s": float(v_res.get("elapsed_s") or 0.0),
             },
         )
@@ -1029,6 +1145,7 @@ def main() -> None:
     parser.add_argument("--max-investigations", type=int, default=12)
     parser.add_argument("--max-workers", type=int, default=3)
     parser.add_argument("--worker-timeout", type=float, default=160.0)
+    parser.add_argument("--validator-timeout", type=float, default=180.0)
     parser.add_argument("--skip-screen", action="store_true")
     args = parser.parse_args()
 
@@ -1042,6 +1159,7 @@ def main() -> None:
         max_investigations=args.max_investigations,
         max_workers=args.max_workers,
         worker_timeout=args.worker_timeout,
+        validator_timeout=args.validator_timeout,
         skip_screen=args.skip_screen,
     )
     print(

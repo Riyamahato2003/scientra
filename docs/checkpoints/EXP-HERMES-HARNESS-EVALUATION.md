@@ -33,6 +33,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - A further waterfall correction separates the shallow screen capacity from deep investigation capacity. The pipeline now defaults to screening up to 16 candidates from the CLI and promoting at most 12 completed, evidence-ranked screens to the expensive investigation stage. An incomplete screen is kept in the candidate population with an explicit deferred decision; rejection, uncertainty, and bounded-capacity deferral are recorded distinctly. The bound is configurable with `--max-investigations` and the canonical API's `max_investigations` argument.
 - Paper retrieval queries now use the seed's research programme or scientific signal; researcher/institution identity is enforced afterward by the existing exact author–institution pair gate. The previous query combined quoted researcher name, quoted institution, and generic topic words and returned zero OpenAlex results in all prior live diagnostics.
 - The live run exposed additional defects and they are now corrected in code: a stale `running` screening task was treated as a pass on resume, the worker ledger omitted Exa failures and some provider failure totals, and profile extraction had no durable usage metadata. Worker timeouts now terminate the worker process group; interrupted work is retried or recovered from a persisted stage result instead of being silently passed or dropped. Product profiles now retain reported extraction usage and mark legacy cache usage as unknown/reused rather than counting it again. A negation-aware waterfall check no longer awards an equipment-change signal for a sentence explicitly saying that no facility constraint is evidenced.
+- Independent validation now runs in its own process with a default 180-second stage cap (`--validator-timeout`). A timed-out or failed validator yields an explicit incomplete/hold dossier with the failure in remaining uncertainties; the ledger separately records the cancelled stage and one unknown-usage call. Validator observations and source captures are reloaded before dossier assembly.
 
 Requirements mapping: these are local corrections relevant to the research harness, evidence integrity, opportunity qualification, and evaluation concerns in CP5/CP6/CP10. They do not establish completion or acceptance of those checkpoints, the broader L1–L6 requirements, all assignment experiments, or the remaining CPs.
 
@@ -73,7 +74,7 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 545 passed, 64 skipped, 5 warnings, 4 subtests passed (8.32s) after temporal provenance preservation. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 547 passed, 64 skipped, 5 warnings, 4 subtests passed (8.56s) after bounded independent-validator timeout and recovery coverage. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from app.research_harness.canonical_pipeline import (
     _build_dossier,
+    _run_validator_subprocess,
     _run_subprocess_workers,
     paper_query_for_seed,
     rank_seeds_for_investigation,
+    run_bounded_process,
     select_deep_investigation_seeds,
     score_seed_for_promotion,
 )
@@ -272,6 +275,32 @@ def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
     assert evidence.historical_snapshot_date == "2026-03-10"
     assert evidence.historical_snapshot_verified is True
     assert evidence.retrieval_date == "2026-12-03T08:00:00+00:00"
+
+
+def test_bounded_process_terminates_timed_out_validator_group():
+    rc, timed_out, elapsed = run_bounded_process(
+        [sys.executable, "-c", "import time; time.sleep(5)"],
+        timeout_s=0.05,
+    )
+    assert timed_out is True
+    assert rc is not None
+    assert elapsed < 2.5
+
+
+def test_validator_timeout_is_reported_with_unknown_usage(tmp_path: Path, monkeypatch):
+    import app.research_harness.canonical_pipeline as pipeline
+
+    monkeypatch.setattr(pipeline, "run_bounded_process", lambda *args, **kwargs: (None, True, 2.0))
+    result = _run_validator_subprocess(
+        validation_args={"out_dir": tmp_path, "candidate_key": "candidate"},
+        out_dir=tmp_path,
+        opportunity_id="op-1",
+        timeout_s=1,
+    )
+    assert result["process_status"] == "timeout"
+    assert result["cancelled_calls"] == 1
+    assert result["unknown_usage_calls"] == 1
+    assert result["failed_calls"] == 1
 def test_planner_follow_up_direction_uses_observed_tool_result():
     calls: list[str] = []
 
