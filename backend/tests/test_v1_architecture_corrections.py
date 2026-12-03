@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.research_harness.canonical_pipeline import (
     _run_subprocess_workers,
+    paper_query_for_seed,
     rank_seeds_for_investigation,
     select_deep_investigation_seeds,
     score_seed_for_promotion,
@@ -87,6 +88,19 @@ def test_skip_screen_preserves_bounded_ordered_selection():
     selected, decisions = select_deep_investigation_seeds(seeds, {}, limit=1, skip_screen=True)
     assert [seed.opportunity_id for seed in selected] == ["first"]
     assert decisions["second"] == "deferred_for_bounded_investigation_capacity"
+
+
+def test_paper_query_uses_topic_and_leaves_identity_to_exact_match():
+    seed = _seed(
+        "op-a",
+        "Thin film epitaxy and device integration",
+        programme="Molecular-beam-epitaxy growth of transition-metal dichalcogenides",
+    )
+    seed = seed.model_copy(update={"researcher_name": "Dr Example", "institution": "IIT Example"})
+    query = paper_query_for_seed(seed)
+    assert "molecular-beam-epitaxy" in query.casefold()
+    assert "dr example" not in query.casefold()
+    assert "iit example" not in query.casefold()
 
 
 def test_waterfall_does_not_score_explicitly_absent_facility_need():

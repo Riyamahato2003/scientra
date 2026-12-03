@@ -212,6 +212,12 @@ def select_deep_investigation_seeds(
     return selected, decisions
 
 
+def paper_query_for_seed(seed: OpportunitySeed) -> str:
+    """Search papers by the opportunity's research topic, then verify authorship separately."""
+    topic = seed.project_or_programme.strip() or seed.initial_signal.strip()
+    return topic[:300]
+
+
 def _run_subprocess_workers(
     *,
     seeds: list[OpportunitySeed],
@@ -756,10 +762,7 @@ def run_scientra_v1_pipeline(
         selected_for_papers = [seed for seed in promoted_seeds if seed.opportunity_id in ranked_ids and seed.researcher_name]
         if selected_for_papers:
             paper_dir = out_dir / "scientific_enrichment"
-            queries = [
-                f'"{seed.researcher_name}" "{seed.institution}" experimental materials thin film'
-                for seed in selected_for_papers
-            ]
+            queries = [paper_query_for_seed(seed) for seed in selected_for_papers]
             try:
                 scientific_enrichment = run_paper_intelligence(
                     product_key=profile.product_key,
