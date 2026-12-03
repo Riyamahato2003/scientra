@@ -49,10 +49,14 @@ Product Profile:
 
 Opportunity: **{name}** | Lab: **{laboratory}** | Institution: **{institution}**
 Programme: **{programme}** | Initial Signal: {initial_signal} | Seed URLs: {seed_urls}
+Source-matched structured scientific paper evidence:
+{scientific_context}
 {cutoff_note}
 
 Run AT MOST 2 searches (`scientra_web_search` and/or `scientra_search_author_publications`).
 Distinguish AFFIRMATIVE mismatch from incomplete search:
+- Use the supplied paper records to assess author/institution attribution, actual experimental methods, materials, and product-specific relevance. Do not ignore these records and then mark the candidate uncertain solely because a search did not rediscover them.
+- A research-method match supports scientific screening only; do not infer incremental equipment need or buying intent from publications, funding, or product fit.
 - Return `"verdict": "reject"` ONLY if affirmative evidence shows the target is purely computational/theory-only WITH NO experimental programme, a student/non-PI, or in an unrelated clinical/biological domain.
 - NOTE: Computational recruitment under an experimental PI or experimental quantum/materials programme is NOT a rejection!
 - Return `"verdict": "pass"` if experimental alignment is plausible or confirmed.
@@ -259,64 +263,127 @@ def _publication_records(seed: OpportunitySeed) -> list[dict[str, Any]]:
 
 
 def _publication_evidence_context(
-    publications: list[dict[str, Any]], *, max_records: int = 3, max_chars: int = 2400
+    publications: list[dict[str, Any]], *, max_records: int = 3, max_chars: int = 6000
 ) -> str:
-    """Render concise publication evidence so DOIs and passages survive validator prompt bounds."""
+    """Render compact scientific evidence while preserving methods and product reasoning."""
+    if max_records < 0 or max_chars < 1200:
+        raise ValueError("publication context requires non-negative records and at least 1200 characters")
     compact: list[dict[str, Any]] = []
     for item in publications[:max_records]:
         points = item.get("pain_points") or item.get("limitations") or []
-        limitations = [
-            str(point.get("description") if isinstance(point, dict) else point)[:160]
-            for point in points[:2]
-        ]
         passages = [
-            str(point.get("verbatim_passage") or "")[:180]
-            for point in (item.get("pain_points") or [])[:2]
+            str(point.get("verbatim_passage") or "")[:170]
+            for point in points[:2]
             if isinstance(point, dict) and point.get("verbatim_passage")
+        ]
+        limitations = [
+            {
+                "description": str(point.get("description") if isinstance(point, dict) else point)[:150],
+                "supporting_passage": str(point.get("verbatim_passage") or "")[:170]
+                if isinstance(point, dict) else "",
+                "claim_type": str(point.get("claim_type") or "")[:40]
+                if isinstance(point, dict) else "",
+            }
+            for point in points[:2]
         ]
         match = item.get("product_match") or {}
         if not isinstance(match, dict):
             match = {}
         compact.append(
             {
-                "doi": str(item.get("doi") or "")[:160],
-                "title": str(item.get("title") or "")[:180],
-                "verified_author": str(item.get("verified_author") or (item.get("lead_researchers") or [""])[0])[:120],
-                "verified_affiliation": str(item.get("verified_affiliation") or (item.get("institutions") or [""])[0])[:160],
+                "doi": str(item.get("doi") or "")[:120],
+                "title": str(item.get("title") or "")[:150],
+                "verified_author": str(item.get("verified_author") or (item.get("lead_researchers") or [""])[0])[:80],
+                "verified_affiliation": str(item.get("verified_affiliation") or (item.get("institutions") or [""])[0])[:100],
                 "publication_date": item.get("publication_date") or item.get("publication_year"),
                 "content_scope": str(item.get("content_scope") or "unknown")[:32],
-                "materials": [str(value)[:80] for value in (item.get("materials") or [])[:5]],
+                "materials": [str(value)[:60] for value in (item.get("materials") or [])[:4]],
                 "methods_and_instruments": [
-                    str(value)[:80]
-                    for value in (item.get("existing_methods_instruments") or item.get("methods") or [])[:5]
+                    str(value)[:70]
+                    for value in (item.get("existing_methods_instruments") or item.get("methods") or [])[:4]
                 ],
+                "experimental_objective": str(item.get("experimental_objective") or "")[:190],
+                "processing_conditions": str(item.get("processing_conditions") or "")[:150],
+                "key_results": str(item.get("key_results") or "")[:170],
                 "limitations": limitations,
-                "future_work": str(item.get("planned_future_work") or item.get("future_work") or "")[:180],
-                "external_facility_dependence": str(item.get("external_facility_dependence") or "")[:180],
                 "supporting_passages": passages,
-                "product_configuration_match": str(item.get("product_configuration_match") or match.get("product_configuration") or "")[:160],
-                "expected_experimental_improvement": str(item.get("expected_experimental_improvement") or match.get("expected_scientific_improvement") or "")[:160],
-                "alternatives": str(item.get("alternatives") or match.get("alternative_solutions") or "")[:120],
+                "future_work": str(item.get("planned_future_work") or item.get("future_work") or "")[:100],
+                "external_facility_dependence": str(item.get("external_facility_dependence") or "")[:100],
+                "funding_acknowledgments": [str(value)[:75] for value in (item.get("funding_acknowledgments") or [])[:2]],
+                "product_configuration_match": str(item.get("product_configuration_match") or match.get("product_configuration") or "")[:150],
+                "expected_experimental_improvement": str(item.get("expected_experimental_improvement") or match.get("expected_scientific_improvement") or "")[:110],
+                "alternatives": str(item.get("alternatives") or match.get("alternative_solutions") or "")[:100],
             }
         )
     encoded = json.dumps(compact, ensure_ascii=False)
     if len(encoded) <= max_chars:
         return encoded
-    # Preserve all DOI/title/attribution headers; trim lower-priority narrative fields.
+
+    identity_keys = {"doi", "verified_author", "verified_affiliation", "publication_date", "content_scope"}
+
+    def shorten(value: Any, ratio: float, key_name: str = "") -> Any:
+        if isinstance(value, dict):
+            return {key: shorten(item, ratio, key) for key, item in value.items()}
+        if isinstance(value, list):
+            return [shorten(item, ratio, key_name) for item in value]
+        if isinstance(value, str) and key_name not in identity_keys and len(value) > 40:
+            keep = max(24, int(len(value) * ratio))
+            return value[:keep].rstrip() + "…"
+        return value
+
+    # Shrink narrative evenly while retaining per-paper identifiers, attribution,
+    # methods, results, limitations/passages, and product reasoning.
+    for ratio in (0.85, 0.7, 0.55, 0.4, 0.3):
+        compact = [shorten(row, ratio) for row in compact]
+        encoded = json.dumps(compact, ensure_ascii=False)
+        if len(encoded) <= max_chars:
+            return encoded
+
+    # Tight budgets retain all record identities, the core experimental method,
+    # and the product conclusion before dropping secondary narrative.
     for row in compact:
-        row["supporting_passages"] = [str(passage)[:80] for passage in row["supporting_passages"][:1]]
-        row["limitations"] = [str(value)[:90] for value in row["limitations"][:1]]
-        row["future_work"] = str(row["future_work"])[:80]
-        row["external_facility_dependence"] = str(row["external_facility_dependence"])[:80]
-        row["methods_and_instruments"] = row["methods_and_instruments"][:3]
+        row["title"] = row["title"][:90]
+        row["materials"] = row["materials"][:2]
+        row["methods_and_instruments"] = row["methods_and_instruments"][:2]
+        row["experimental_objective"] = row["experimental_objective"][:90]
+        row["key_results"] = row["key_results"][:80]
+        row["product_configuration_match"] = row["product_configuration_match"][:80]
+        row["expected_experimental_improvement"] = row["expected_experimental_improvement"][:60]
+        row["alternatives"] = row["alternatives"][:45]
+        row["limitations"] = row["limitations"][:1]
+        row["supporting_passages"] = row["supporting_passages"][:1]
+        row["future_work"] = ""
+        row["external_facility_dependence"] = ""
+        row["funding_acknowledgments"] = []
+        row["processing_conditions"] = ""
+        if not row["limitations"]:
+            row.pop("limitations")
+        if not row["supporting_passages"]:
+            row.pop("supporting_passages")
     encoded = json.dumps(compact, ensure_ascii=False)
     if len(encoded) <= max_chars:
         return encoded
-    minimal = [
-        {key: row[key] for key in ("doi", "title", "verified_author", "verified_affiliation", "publication_date", "content_scope")}
-        for row in compact
-    ]
-    return json.dumps(minimal, ensure_ascii=False)
+    raise ValueError("verified publication context exceeds the configured prompt character budget")
+
+
+def _screen_prompt_for_seed(
+    *, manufacturer: str, family: str, profile_summary: str,
+    seed: OpportunitySeed, cutoff_note: str = "",
+) -> str:
+    """Build the lightweight screen prompt with the same matched paper evidence as later stages."""
+    return _V1_SCREEN_PROMPT.format(
+        manufacturer=manufacturer,
+        family=family,
+        profile_summary=profile_summary,
+        name=seed.researcher_name or seed.laboratory or seed.institution,
+        laboratory=seed.laboratory or "Unspecified",
+        institution=seed.institution,
+        programme=seed.project_or_programme or "Unspecified",
+        initial_signal=seed.initial_signal or "None",
+        seed_urls=", ".join(seed.seed_urls[:3]) or "None",
+        scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
+        cutoff_note=cutoff_note,
+    )
 
 
 def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
@@ -463,16 +530,11 @@ def _run_subprocess_workers(
         tasks.mark_running(key, stage=stage)
 
         if stage == "screen":
-            prompt = _V1_SCREEN_PROMPT.format(
+            prompt = _screen_prompt_for_seed(
                 manufacturer=profile.manufacturer,
                 family=profile.product_family,
                 profile_summary=profile_summary,
-                name=name,
-                laboratory=seed.laboratory or "Unspecified",
-                institution=seed.institution,
-                programme=seed.project_or_programme or "Unspecified",
-                initial_signal=seed.initial_signal or "None",
-                seed_urls=", ".join(seed.seed_urls[:3]) or "None",
+                seed=seed,
                 cutoff_note=cutoff_note,
             )
         else:

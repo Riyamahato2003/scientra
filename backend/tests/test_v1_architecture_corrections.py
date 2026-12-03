@@ -9,6 +9,7 @@ from app.research_harness.canonical_pipeline import (
     _incomplete_validation_report,
     _publication_evidence_context,
     _publication_records,
+    _screen_prompt_for_seed,
     _run_validator_subprocess,
     _run_subprocess_workers,
     paper_query_for_seed,
@@ -110,6 +111,67 @@ def test_paper_query_uses_topic_and_leaves_identity_to_exact_match():
     assert "molecular-beam-epitaxy" in query.casefold()
     assert "dr example" not in query.casefold()
     assert "iit example" not in query.casefold()
+
+
+def test_screen_prompt_receives_matched_scientific_evidence_and_keeps_commercial_gate():
+    seed = _seed(
+        "paper-screen",
+        "OpenAlex full-text records identify experimental 2D materials work",
+        programme="Molecular beam epitaxy of MoTe2 quantum wells",
+    ).model_copy(update={"researcher_name": "Dr Example", "institution": "IIT Example"})
+    records = [
+        {
+            "doi": f"10.5555/example.{index}",
+            "title": f"Experimental thin-film paper {index}",
+            "verified_author": "Dr Example",
+            "verified_affiliation": "IIT Example",
+            "author_attribution_verified": True,
+            "publication_year": 2025,
+            "content_scope": "full_text",
+            "materials": ["MoTe2", "WSe2"],
+            "existing_methods_instruments": ["MBE growth", "RHEED"],
+            "experimental_objective": "Grow a MoTe2 quantum well and measure its transport.",
+            "processing_conditions": "Growth is performed under UHV conditions.",
+            "key_results": "The authors demonstrate repeatable MBE-grown films.",
+            "pain_points": [{
+                "description": "No MBE-specific bottleneck is reported.",
+                "verbatim_passage": "No equipment limitation is identified.",
+                "claim_type": "explicit_limitation",
+            }],
+            "planned_future_work": "No specific purchase plan is reported.",
+            "external_facility_dependence": "Facility use is acknowledged without a stated access gap.",
+            "funding_acknowledgments": ["Synthetic research grant"],
+            "product_match": {
+                "product_configuration": "PREVAC MBE may be scientifically relevant.",
+                "expected_scientific_improvement": "No incremental benefit is established.",
+                "alternative_solutions": "Current methods include shared facilities.",
+            },
+        }
+        for index in range(1, 4)
+    ]
+    seed = seed.model_copy(update={"relevant_publications": records})
+
+    context = _publication_evidence_context(_publication_records(seed))
+    bounded_context = _publication_evidence_context(_publication_records(seed), max_chars=3000)
+    prompt = _screen_prompt_for_seed(
+        manufacturer="PREVAC",
+        family="MBE Systems",
+        profile_summary="PREVAC MBE profile",
+        seed=seed,
+    )
+
+    for index in range(1, 4):
+        assert f"10.5555/example.{index}" in context
+    assert "MBE growth" in context
+    assert "Grow a MoTe2 quantum well" in context
+    assert "No equipment limitation is identified." in context
+    assert "No incremental benefit is established." in context
+    assert len(bounded_context) <= 3000
+    for index in range(1, 4):
+        assert f"10.5555/example.{index}" in bounded_context
+    assert "MBE growth" in bounded_context
+    assert "Source-matched structured scientific paper evidence" in prompt
+    assert "do not infer incremental equipment need or buying intent" in prompt
 
 
 def test_waterfall_does_not_score_explicitly_absent_facility_need():
