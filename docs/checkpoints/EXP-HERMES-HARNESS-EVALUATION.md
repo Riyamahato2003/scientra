@@ -29,6 +29,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - Paper intelligence is integrated into the canonical run for a bounded set of top candidates, with exact author/institution matching before attachment. Historical runs skip current affiliation snapshots.
 - Provider failure/access denial metrics and enrichment usage are surfaced in run ledgers. Outreach scores are capped when existing equivalent equipment lacks expansion evidence (39) or scientific relevance lacks buying rationale (49), and score breakdowns are rescaled consistently.
 - Regression coverage was added for planner adaptation, deterministic ranking, opportunity isolation/persistence, temporal admissibility, archival reads, and the commercial caps.
+- The live run exposed additional defects and they are now corrected in code: a stale `running` screening task was treated as a pass on resume, the worker ledger omitted Exa failures and some provider failure totals, and profile extraction had no durable usage metadata. Worker timeouts now terminate the worker process group; interrupted work is retried or recovered from a persisted stage result instead of being silently passed or dropped. Product profiles now retain reported extraction usage and mark legacy cache usage as unknown/reused rather than counting it again. A negation-aware waterfall check no longer awards an equipment-change signal for a sentence explicitly saying that no facility constraint is evidenced.
 
 Requirements mapping: these are local corrections relevant to the research harness, evidence integrity, opportunity qualification, and evaluation concerns in CP5/CP6/CP10. They do not establish completion or acceptance of those checkpoints, the broader L1–L6 requirements, all assignment experiments, or the remaining CPs.
 
@@ -42,7 +43,23 @@ Run directory: `evaluations/v1_runs/corrected_architecture_2026-12-03/blind_hist
 - Parallel Search: 21 calls, 21 failures. Exa: 21 calls, 21 failures. OpenAlex: 16 calls, 0 reported failures. Direct fetch: 0 calls. Total ledger: 42 failed calls, 194,624 model tokens, 211.5 seconds elapsed.
 - Scientific enrichment was skipped because the historical temporal snapshot was unverified. The empty output is a provider failure and a conservative evidence gate, not evidence that no relevant Indian researchers or opportunities existed.
 
-The 1 April 2026 retry was interrupted after it stalled before planner/retrieval output. Only the product profile and a partial ledger were produced; no pipeline report or candidate result exists. It is classified as interrupted, not as a completed zero-result run. The remaining cutoff scenario and the requested bounded live diagnostic were not run after provider availability failed. No valid historical recall, ranking, advancement interval, or empirical temporal false-accept/reject rates can be calculated. Temporal tests are synthetic contract cases only.
+The 1 April 2026 retry was interrupted after it stalled before planner/retrieval output. Only the product profile and a partial ledger were produced; no pipeline report or candidate result exists. It is classified as interrupted, not as a completed zero-result run. The 1 June Santanu Manna historical scenario remains unrun. A later bounded live diagnostic is documented below. No valid historical recall, ranking, advancement interval, or empirical temporal false-accept/reject rates can be calculated. Temporal tests are synthetic contract cases only.
+
+## Bounded live diagnostic and failure recovery
+
+Run directory: `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/prevac_mbe/` (ignored local artifacts, preserved).
+
+- Configuration: canonical pipeline, PREVAC MBE brochure, India, live mode, researcher-first/emerging-demand-first adaptive planning, one deep-candidate slot, one worker, 35-second per-worker limit, and 240-second overall process-group timeout.
+- The planner retrieved seven literature-derived candidate seeds and changed direction from researcher-first to emerging-demand-first after observing its retrieval results. It stopped after demand-first retrieval also repeatedly failed. The seed list includes MBE publications and researchers, but those metadata signals are not verified lab, funding, infrastructure, or buying evidence.
+- The evidence-ranked first candidate was screened `uncertain`, because the author could not be uniquely verified and web search failed. It was promoted for bounded follow-up, not treated as qualified. No validated dossier was completed.
+- Scientific enrichment retrieved a paper-evidence artifact; the worker prompt did not receive a matched structured record for the selected candidate. This run therefore does not demonstrate complete scientific evidence propagation.
+- At timeout the investigation worker had made three model calls (18,226 tokens) and had not written a result. The process group was stopped. The run has no `pipeline_report.json` or final dossier and is explicitly partial/interrupted.
+- The persisted resource ledger recorded 85,735 model tokens, 16 Parallel calls/15 failures, 16 Exa calls/15 failures, and 7 OpenAlex calls. The screen worker's own result recorded its Parallel and Exa calls as failed, but the aggregate ledger omitted those failure counts due to missing aggregation fields. Correcting from the stage result gives 16/16 failures for each search provider and 32 failed search requests total. The retained ledger is not rewritten; the accounting discrepancy is documented here. The profile and discovery stages consumed 74.72 and 103.08 seconds; screen took 28.51 seconds; the run hit the 240-second outer timeout while investigation was in progress.
+- The 85,735-token ledger total is incomplete: product-profile extraction took 74.72 seconds, but the extractor does not return model usage and the run ledger recorded zero model calls/tokens for that stage. See the raw-preserving reconciliation artifact `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/prevac_mbe/evaluation_notes.json` for the seven seeds, complete decision trace, worker evidence, and call-count reconciliation.
+- This run discovered a further waterfall scoring error: a review seed explicitly said it was not evidence of a facility constraint, yet the lexical scorer awarded an equipment/infrastructure-change reason for the word “facility.” The scorer now ignores explicitly negated/unknown signals, with a regression test.
+- The investigation identified stale-task recovery and provider-failure accounting defects. Regression tests now ensure interrupted screening is not assumed to pass and completed investigation responses are loaded back into the canonical dossier path. Worker timeout termination now targets the whole process group.
+- A recovery execution was then run in a separate copy of the interrupted artifacts, using the saved seven seeds via the canonical pipeline's controlled `seeds_override` input. This checks pipeline stage recovery, not independent rediscovery. The screen again returned uncertain; investigation timed out and validation completed with the incomplete evidence. It produced one low-confidence scientific-prospect dossier: technical qualification `insufficient_evidence`, commercial disposition `hold`, outreach priority 34, buying confidence 25, no relevant-publication records, and no funding, timing, or incremental-equipment rationale. The recommended action is to verify the active experimental programme and equipment gap before purchase-led contact. No 70+ outreach or 80+ buying-confidence result was produced. The dossier is internally consistent with the validator's hold disposition.
+- Recovery artifacts and a record of stage statuses, scores, uncertainties, and incremental usage are in `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/prevac_mbe_recovery/`. This run added 84,636 tokens and took 108.66 seconds wall-clock. Its ledger is cumulative with the preserved source run and therefore shows 170,371 tokens; do not treat the cumulative figure as recovery-only spend.
 
 ## Commands and results
 
@@ -50,11 +67,13 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 534 passed, 64 skipped, 5 warnings, 4 subtests passed (10.34s). Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 538 passed, 64 skipped, 5 warnings, 4 subtests passed (8.55s) after timeout/recovery, waterfall, and profile-usage regressions. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
 | `.venv/bin/ruff format --check .` | Failed: 21 files would be reformatted; no mass-formatting was applied. |
+
+After the live diagnostic, the full suite passed with the updated recovery and negation regressions. Focused Ruff (`--select F,E9`) and `compileall` passed.
 
 The full lint and format failures are recorded as repository baseline limitations; the touched files pass the focused checks above. The live search integrations remain unverified because the two search providers failed during the corrected historical run.
 
@@ -68,7 +87,7 @@ The full lint and format failures are recorded as repository baseline limitation
 
 ## Files changed
 
-Implementation: `backend/app/commercial/adaptive_qualification.py`, `backend/app/research_harness/adaptive_planner.py`, `canonical_pipeline.py`, `hermes_gateway.py`, `hermes_runner.py`, `hermes_validator.py`, `opportunity_models.py`, `paper_intelligence.py`, and `web.py`.
+Implementation: `backend/app/commercial/adaptive_qualification.py`, `backend/app/research_harness/adaptive_planner.py`, `canonical_pipeline.py`, `hermes_gateway.py`, `hermes_runner.py`, `hermes_validator.py`, `opportunity_models.py`, `paper_intelligence.py`, `product_profile.py`, and `web.py`.
 
 Tests: `backend/tests/test_v1_architecture_corrections.py`, `test_hermes_gateway_and_qualification.py`, and `test_scientra_v1.py`.
 

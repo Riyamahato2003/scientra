@@ -135,12 +135,13 @@ class TaskStore:
                 self._save()
             return dict(self.tasks[candidate_key])
 
-    def mark_running(self, candidate_key: str) -> None:
+    def mark_running(self, candidate_key: str, *, stage: str = "investigate") -> None:
         with self._locked():
             t = self.tasks[candidate_key]
             t["status"] = "running"
             t["attempts"] += 1
             t["started_at"] = datetime.now(timezone.utc).isoformat()
+            t.setdefault("stage_status", {})[stage] = "running"
             self._save()
 
     def mark_finished(
@@ -156,10 +157,16 @@ class TaskStore:
         stop_reason: str | None = None,
         error: str | None = None,
         terminated_pid: int | None = None,
+        stage: str = "investigate",
     ) -> None:
         with self._locked():
             t = self.tasks[candidate_key]
-            t["status"] = status
+            stages = t.setdefault("stage_status", {})
+            stages[stage] = status
+            if stage == "investigate" or status == "screen_rejected":
+                t["status"] = status
+            elif status == "completed":
+                t["status"] = "pending"
             t["api_calls"] += api_calls
             t["total_tokens"] += total_tokens
             t["prompt_tokens"] += prompt_tokens

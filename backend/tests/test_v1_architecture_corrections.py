@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from app.research_harness.canonical_pipeline import rank_seeds_for_investigation
+from app.research_harness.canonical_pipeline import (
+    _run_subprocess_workers,
+    rank_seeds_for_investigation,
+    score_seed_for_promotion,
+)
 from app.research_harness.adaptive_planner import run_adaptive_planner
 from app.research_harness.hermes_gateway import (
     ObservationStore,
     ScientraRetrievalGateway,
+    TaskStore,
     historical_evidence_status,
 )
-from app.research_harness.opportunity_models import OpportunitySeed
+from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
 
 
@@ -45,6 +51,17 @@ def test_investigation_priority_uses_evidence_not_discovery_order():
     assert "contradictory completed-purchase signal" in next(
         row for row in ranked if row["opportunity_id"] == "completed"
     )["reasons"][-1]
+
+
+def test_waterfall_does_not_score_explicitly_absent_facility_need():
+    review_only = _seed(
+        "review-only",
+        "Review of van der Waals epitaxy by MBE; relevant scientific signal, "
+        "though not evidence of a current experimental programme or facility constraint.",
+    )
+    score, reasons = score_seed_for_promotion(review_only)
+    assert score == 3  # MBE relevance, no inferred infrastructure change.
+    assert "equipment or infrastructure change signal" not in reasons
 
 
 def test_opportunity_observations_do_not_bleed_between_projects(tmp_path: Path):
@@ -227,3 +244,121 @@ def test_planner_follow_up_direction_uses_observed_tool_result():
     )
     assert "recruitment result" in follow_up["observation"]
     assert "Trace the funded programme" in calls[3]
+
+
+def test_interrupted_screen_is_retried_not_assumed_pass(tmp_path: Path, monkeypatch):
+    import app.research_harness.canonical_pipeline as pipeline
+
+    class ExitedWorker:
+        pid = 111
+
+        def poll(self):
+            return 1
+
+    monkeypatch.setattr(pipeline.subprocess, "Popen", lambda *args, **kwargs: ExitedWorker())
+    out_dir = tmp_path / "run"
+    tasks = TaskStore(out_dir / "tasks.json")
+    tasks.ensure_task("op-1", "Dr Example", "IIT Example")
+    tasks.mark_running("op-1", stage="screen")
+    profile = ProductCapabilityProfile(
+        product_key="test", manufacturer="Maker", product_family="System"
+    )
+    results = _run_subprocess_workers(
+        seeds=[_seed("op-1", "Experimental thin-film programme")],
+        stage="screen",
+        profile=profile,
+        out_dir=out_dir,
+        tasks=tasks,
+        ledger=ResourceLedger(out_dir / "resource_ledger.json"),
+        before_date=None,
+        max_workers=1,
+        max_iters=1,
+        timeout_s=10,
+    )
+    assert results["op-1"]["verdict"] == "uncertain"
+    saved = TaskStore(out_dir / "tasks.json").ensure_task("op-1", "Dr Example", "IIT Example")
+    assert saved["stage_status"]["screen"] == "incomplete"
+
+
+def test_completed_investigation_result_is_reloaded_on_resume(tmp_path: Path, monkeypatch):
+    import app.research_harness.canonical_pipeline as pipeline
+
+    class UnexpectedWorker:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError("completed stage should be recovered without a subprocess")
+
+    monkeypatch.setattr(pipeline.subprocess, "Popen", UnexpectedWorker)
+    out_dir = tmp_path / "run"
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True)
+    tasks = TaskStore(out_dir / "tasks.json")
+    tasks.ensure_task("op-1", "Dr Example", "IIT Example")
+    tasks.mark_running("op-1", stage="investigate")
+    tasks.mark_finished(
+        "op-1", status="completed", api_calls=2, total_tokens=50,
+        prompt_tokens=40, completion_tokens=10, elapsed_s=3,
+    )
+    result_path = worker_dir / "op-1.investigate.result.json"
+    result_path.write_text(
+        json.dumps({"completed": True, "final_response": '{"research_programme":"Recovered programme"}'}),
+        encoding="utf-8",
+    )
+    result = _run_subprocess_workers(
+        seeds=[_seed("op-1", "Funded MBE programme")],
+        stage="investigate",
+        profile=ProductCapabilityProfile(
+            product_key="test", manufacturer="Maker", product_family="System"
+        ),
+        out_dir=out_dir,
+        tasks=tasks,
+        ledger=ResourceLedger(out_dir / "resource_ledger.json"),
+        before_date=None,
+        max_workers=1,
+        max_iters=1,
+        timeout_s=10,
+    )
+    assert result["op-1"]["resumed"] is True
+    assert "Recovered programme" in result["op-1"]["final_response"]
+
+
+def test_product_profile_usage_is_recorded_once_and_cache_reuse_is_not_charged(tmp_path: Path, monkeypatch):
+    import app.research_harness.product_profile as profiles
+
+    brochure = tmp_path / "brochure.html"
+    brochure.write_text("PREVAC MBE technical brochure", encoding="utf-8")
+    monkeypatch.setattr(
+        profiles,
+        "extract_document",
+        lambda *args, **kwargs: type("Doc", (), {"pages": [type("Page", (), {"text": "PREVAC MBE technical systems"})()]})(),
+    )
+
+    class Agent:
+        def __init__(self, **kwargs):
+            pass
+
+        def run_conversation(self, prompt):
+            return {
+                "final_response": "{}",
+                "api_calls": 1,
+                "prompt_tokens": 120,
+                "completion_tokens": 30,
+                "total_tokens": 150,
+            }
+
+    monkeypatch.setattr(profiles, "_BROCHURE_EXTRACT_PROMPT", "{brochure_text}")
+    monkeypatch.setattr("app.research_harness.hermes_runner._init_hermes", lambda: (Agent, None))
+    monkeypatch.setattr("app.research_harness.hermes_runner._load_env", lambda path: {
+        "VALIDATION_JUDGE_FOUNDRY_ENDPOINT": "https://example.invalid",
+        "VALIDATION_JUDGE_FOUNDRY_API_KEY": "test-key",
+        "VALIDATION_JUDGE_FOUNDRY_MODEL": "test-model",
+    })
+    cache = tmp_path / "cache"
+    extracted = profiles.build_product_profile_from_brochure(
+        brochure, product_key="prevac_mbe", cache_dir=cache, use_llm=True
+    )
+    assert extracted.extraction_usage_status == "reported"
+    assert extracted.extraction_usage["total_tokens"] == 150
+    reused = profiles.build_product_profile_from_brochure(
+        brochure, product_key="prevac_mbe", cache_dir=cache, use_llm=True
+    )
+    assert reused.extraction_usage_status == "cached_reused"

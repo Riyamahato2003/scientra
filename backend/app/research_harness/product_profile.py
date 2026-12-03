@@ -59,6 +59,8 @@ class ProductCapabilityProfile(BaseModel):
     discovery_keywords: list[str] = Field(default_factory=list)
     experimental_method_terms: list[str] = Field(default_factory=list)
     extraction_source: Literal["brochure_llm", "brochure_heuristic", "fallback_spec"] = "brochure_llm"
+    extraction_usage_status: Literal["reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"] = "not_attempted"
+    extraction_usage: dict[str, Any] = Field(default_factory=dict)
 
     def to_prompt_summary(self, max_chars: int = 2400) -> str:
         """Render a compact, configuration-aware summary for agent prompts."""
@@ -181,7 +183,9 @@ def build_product_profile_from_brochure(
         cache_file = cache_dir / f"{product_key}_{sha[:12]}.profile.json"
         if cache_file.exists():
             try:
-                return ProductCapabilityProfile.model_validate_json(cache_file.read_text(encoding="utf-8"))
+                cached = ProductCapabilityProfile.model_validate_json(cache_file.read_text(encoding="utf-8"))
+                cached.extraction_usage_status = "cached_reused" if cached.extraction_usage else "legacy_cache"
+                return cached
             except Exception:
                 pass
 
@@ -189,6 +193,8 @@ def build_product_profile_from_brochure(
     brochure_text = _select_brochure_windows(list(doc.pages))
 
     profile: ProductCapabilityProfile | None = None
+    extraction_usage: dict[str, Any] = {}
+    extraction_usage_status: Literal["reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"] = "not_attempted"
     if use_llm and brochure_text:
         try:
             from app.research_harness.hermes_runner import _init_hermes, _load_env
@@ -207,9 +213,19 @@ def build_product_profile_from_brochure(
                 skip_memory=True,
                 skip_context_files=True,
             )
+            extraction_usage_status = "unknown"
+            extraction_usage = {"attempted_calls": 1}
             res = agent.run_conversation(
                 _BROCHURE_EXTRACT_PROMPT.format(brochure_name=path.name, brochure_text=brochure_text)
             )
+            extraction_usage = {
+                "attempted_calls": 1,
+                "model_calls": max(1, int(res.get("api_calls") or 0)),
+                "input_tokens": int(res.get("prompt_tokens") or 0),
+                "output_tokens": int(res.get("completion_tokens") or 0),
+                "total_tokens": int(res.get("total_tokens") or 0),
+            }
+            extraction_usage_status = "reported"
             txt = str(res.get("final_response") or "")
             m = re.search(r"\{.*\}", txt, re.DOTALL)
             if m:
@@ -219,7 +235,9 @@ def build_product_profile_from_brochure(
                 data["brochure_sha256"] = sha
                 data["extraction_source"] = "brochure_llm"
                 profile = ProductCapabilityProfile.model_validate(data)
-        except Exception:
+        except Exception as exc:
+            if extraction_usage_status == "unknown":
+                extraction_usage["failure_type"] = type(exc).__name__
             profile = None
 
     if profile is None:
@@ -237,6 +255,9 @@ def build_product_profile_from_brochure(
             experimental_method_terms=["deposition", "epitaxy", "sputtering", "evaporation", "thin film", "vacuum"],
             extraction_source="brochure_heuristic",
         )
+
+    profile.extraction_usage_status = extraction_usage_status
+    profile.extraction_usage = extraction_usage
 
     if cache_dir is not None:
         cache_file = cache_dir / f"{product_key}_{sha[:12]}.profile.json"

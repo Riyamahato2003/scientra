@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -126,6 +128,21 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
 def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
     """Evidence-led, explainable screening score; unknowns remain eligible for bounded follow-up."""
     text = " ".join((seed.initial_signal, seed.project_or_programme, " ".join(seed.seed_urls))).casefold()
+
+    def asserted(marker: str) -> bool:
+        for match in re.finditer(re.escape(marker), text):
+            start = text.rfind(".", max(0, match.start() - 90), match.start())
+            start = max(start, text.rfind(";", max(0, match.start() - 90), match.start()))
+            context = text[max(start + 1, match.start() - 75) : match.end() + 35]
+            if not re.search(
+                r"\b(?:no evidence(?: of)?|not evidence(?: of)?|not established|"
+                r"not confirmed|not verified|unknown|unverified|without|no current|"
+                r"no documented|no substantiated|lacks|lack of|absence of|unconfirmed)\b",
+                context,
+            ):
+                return True
+        return False
+
     score = 0
     reasons: list[str] = []
     signals = (
@@ -136,7 +153,7 @@ def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
         (1, ("publication", "paper", "materials", "research programme", "research program"), "identified research programme"),
     )
     for weight, markers, reason in signals:
-        if any(marker in text for marker in markers):
+        if any(asserted(marker) for marker in markers):
             score += weight
             reasons.append(reason)
     if any(marker in text for marker in ("already purchased", "supplier selected", "installed system", "completed tender")):
@@ -192,17 +209,33 @@ def _run_subprocess_workers(
     def _launch(seed: OpportunitySeed) -> None:
         key = seed.opportunity_id
         name = seed.researcher_name or seed.laboratory or seed.institution
-        if stage == "investigate":
-            existing = tasks.ensure_task(key, name, seed.institution)
-            if existing["status"] in ("completed", "screen_rejected"):
-                results[key] = {"skipped_resumed": True, "status": existing["status"]}
-                return
-            tasks.mark_running(key)
-        else:
-            existing = tasks.ensure_task(key, name, seed.institution)
-            if existing["status"] != "pending":
-                results[key] = {"verdict": "reject" if existing["status"] == "screen_rejected" else "pass", "resumed": True}
-                return
+        existing = tasks.ensure_task(key, name, seed.institution)
+        stage_status = (existing.get("stage_status") or {}).get(stage)
+        spec_p = worker_dir / f"{key}.{stage}.spec.json"
+        prog_p = worker_dir / f"{key}.{stage}.progress.json"
+        res_p = worker_dir / f"{key}.{stage}.result.json"
+        if stage_status in ("completed", "screen_rejected") and res_p.exists():
+            try:
+                recovered = json.loads(res_p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                recovered = {}
+            if stage == "screen":
+                parsed = _extract_json_obj(str(recovered.get("final_response") or ""))
+                results[key] = {
+                    **recovered,
+                    "verdict": str(parsed.get("verdict") or "uncertain").lower(),
+                    "reason": str(parsed.get("reason") or ""),
+                    "resumed": True,
+                }
+            else:
+                results[key] = {**recovered, "resumed": True}
+            return
+        if stage == "investigate" and existing.get("status") == "screen_rejected":
+            results[key] = {"skipped_resumed": True, "status": "screen_rejected"}
+            return
+        # A stale running/incomplete task is retried. It is never promoted to a
+        # successful screen verdict merely because a prior process disappeared.
+        tasks.mark_running(key, stage=stage)
 
         if stage == "screen":
             prompt = _V1_SCREEN_PROMPT.format(
@@ -234,9 +267,6 @@ def _run_subprocess_workers(
                 cutoff_note=cutoff_note,
             )
 
-        spec_p = worker_dir / f"{key}.{stage}.spec.json"
-        prog_p = worker_dir / f"{key}.{stage}.progress.json"
-        res_p = worker_dir / f"{key}.{stage}.result.json"
         for p in (prog_p, res_p):
             if p.exists():
                 p.unlink()
@@ -266,6 +296,7 @@ def _run_subprocess_workers(
             [sys.executable, str(runner_script), "--worker-json", str(spec_p)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            start_new_session=True,
         )
         active.append((seed, key, proc, time.monotonic(), prog_p, res_p))
 
@@ -282,11 +313,17 @@ def _run_subprocess_workers(
             terminated_pid: int | None = None
             if rc is None:
                 terminated_pid = proc.pid
-                proc.terminate()
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError):
+                    proc.terminate()
                 try:
                     proc.wait(timeout=2.0)
                 except subprocess.TimeoutExpired:
-                    proc.kill()
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError):
+                        proc.kill()
                     proc.wait()
             res_data: dict[str, Any] = {}
             if res_p.exists():
@@ -311,12 +348,23 @@ def _run_subprocess_workers(
                     "total_tokens": int(res_data.get("total_tokens") or 0),
                     "model_calls": int(res_data.get("api_calls") or 0),
                     "parallel_search_calls": int(gw.get("parallel_search_calls") or 0),
+                    "parallel_search_failures": int(gw.get("parallel_search_failures") or 0),
                     "parallel_extract_calls": int(gw.get("parallel_extract_calls") or 0),
                     "exa_search_calls": int(gw.get("exa_search_calls") or 0),
+                    "exa_search_failures": int(gw.get("exa_search_failures") or 0),
                     "openalex_calls": int(gw.get("openalex_search_calls") or 0),
+                    "openalex_failures": int(gw.get("openalex_failures") or 0),
                     "direct_fetch_calls": int(gw.get("direct_fetch_calls") or 0),
+                    "direct_fetch_failures": int(gw.get("direct_fetch_failures") or 0),
+                    "retry_attempts": int(gw.get("rate_limit_errors") or 0),
                     "cache_hits": int(gw.get("cache_hits") or 0),
-                    "failed_calls": int(gw.get("parallel_search_failures") or 0) + int(gw.get("openalex_failures") or 0) + int(gw.get("direct_fetch_failures") or 0),
+                    "access_restricted_denials": int(gw.get("access_restricted_denials") or 0),
+                    "failed_calls": (
+                        int(gw.get("parallel_search_failures") or 0)
+                        + int(gw.get("exa_search_failures") or 0)
+                        + int(gw.get("openalex_failures") or 0)
+                        + int(gw.get("direct_fetch_failures") or 0)
+                    ),
                     "cancelled_calls": 1 if terminated_pid is not None else 0,
                     "execution_time_s": elapsed,
                 },
@@ -328,19 +376,24 @@ def _run_subprocess_workers(
                 reason = str(parsed.get("reason") or "")
                 results[key]["verdict"] = verdict
                 results[key]["reason"] = reason
-                if verdict == "reject":
-                    tasks.mark_finished(
-                        key,
-                        status="screen_rejected",
-                        api_calls=int(res_data.get("api_calls") or 0),
-                        total_tokens=int(res_data.get("total_tokens") or 0),
-                        prompt_tokens=int(res_data.get("prompt_tokens") or 0),
-                        completion_tokens=int(res_data.get("completion_tokens") or 0),
-                        elapsed_s=round(elapsed, 2),
-                        stop_reason="screen_rejected",
-                        error=reason[:200],
-                        terminated_pid=terminated_pid,
-                    )
+                screen_status = (
+                    "screen_rejected" if verdict == "reject"
+                    else "completed" if terminated_pid is None and res_data.get("completed")
+                    else "incomplete"
+                )
+                tasks.mark_finished(
+                    key,
+                    status=screen_status,
+                    api_calls=int(res_data.get("api_calls") or 0),
+                    total_tokens=int(res_data.get("total_tokens") or 0),
+                    prompt_tokens=int(res_data.get("prompt_tokens") or 0),
+                    completion_tokens=int(res_data.get("completion_tokens") or 0),
+                    elapsed_s=round(elapsed, 2),
+                    stop_reason="screen_rejected" if screen_status == "screen_rejected" else "screen_completed" if screen_status == "completed" else "screen_incomplete",
+                    error=reason[:200] or ("screen worker did not complete" if screen_status == "incomplete" else None),
+                    terminated_pid=terminated_pid,
+                    stage="screen",
+                )
             else:
                 if terminated_pid is not None:
                     st, sr = "incomplete", "worker_killed_timeout"
@@ -524,7 +577,22 @@ def run_scientra_v1_pipeline(
         use_llm=True,
     )
     (out_dir / "product_profile.json").write_text(profile.model_dump_json(indent=2), encoding="utf-8")
-    ledger.record(stage="product_intelligence", metrics={"execution_time_s": time.time() - t_prof})
+    profile_usage = profile.extraction_usage if profile.extraction_usage_status == "reported" else {}
+    profile_usage_failed = int(
+        profile.extraction_usage_status == "unknown"
+        and bool(profile.extraction_usage.get("attempted_calls"))
+    )
+    ledger.record(
+        stage="product_intelligence",
+        metrics={
+            "input_tokens": int(profile_usage.get("input_tokens") or 0),
+            "output_tokens": int(profile_usage.get("output_tokens") or 0),
+            "total_tokens": int(profile_usage.get("total_tokens") or 0),
+            "model_calls": int(profile_usage.get("model_calls") or 0),
+            "failed_calls": profile_usage_failed,
+            "execution_time_s": time.time() - t_prof,
+        },
+    )
 
     # Initialize Hermes & runtime
     AIAgent, registry = _init_hermes()
