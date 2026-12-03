@@ -35,6 +35,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - Source-matched scientific evidence already attached to a seed is reused rather than redundantly fetched. Up to three records are compacted in DOI-first order for investigation and validator prompts, while the full structured records remain in the dossier and duplicate DOIs are removed. Investigator-produced publication JSON is not accepted as a new verified record without going through the source-matching enrichment stage.
 - The live run exposed additional defects and they are now corrected in code: a stale `running` screening task was treated as a pass on resume, the worker ledger omitted Exa failures and some provider failure totals, and profile extraction had no durable usage metadata. Worker timeouts now terminate the worker process group; interrupted work is retried or recovered from a persisted stage result instead of being silently passed or dropped. Product profiles now retain reported extraction usage and mark legacy cache usage as unknown/reused rather than counting it again. A negation-aware waterfall check no longer awards an equipment-change signal for a sentence explicitly saying that no facility constraint is evidenced.
 - Independent validation now runs in its own process with a default 180-second stage cap (`--validator-timeout`). A timed-out or failed validator yields an explicit incomplete/hold dossier with the failure in remaining uncertainties; the ledger separately records the cancelled stage and one unknown-usage call. Validator observations and source captures are reloaded before dossier assembly.
+- Stage assignment now requires an evidence-backed equipment need (at least 18/30) and purchase timing (at least 12/30) before a high aggregate or outreach score can label a dossier an `emerging_sales_opportunity`. Research compatibility and activity without those commercial signals remains `scientific_prospect`; this prevents outreach-priority scoring from being presented as a sales stage.
 
 Requirements mapping: these are local corrections relevant to the research harness, evidence integrity, opportunity qualification, and evaluation concerns in CP5/CP6/CP10. They do not establish completion or acceptance of those checkpoints, the broader L1–L6 requirements, all assignment experiments, or the remaining CPs.
 
@@ -76,7 +77,7 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 549 passed, 64 skipped, 5 warnings, 4 subtests passed (8.96s) after three-paper context compaction and incomplete-validator hold coverage. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 551 passed, 64 skipped, 5 warnings, 4 subtests passed (8.27s) after the commercial-stage evidence threshold correction. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
@@ -87,6 +88,15 @@ After the latest provider classification/progress-ledger and validator-usage cha
 The deep-investigation capacity correction has targeted coverage for evidence-ranked promotion, incomplete screen deferral, and `skip_screen` behavior; its focused tests passed (19 tests including the existing architecture correction module). The current full-suite result above includes these changes.
 
 The full lint and format failures are recorded as repository baseline limitations; the touched files pass the focused checks above. The live search integrations remain unverified because the two search providers failed during the corrected historical run.
+
+## Three-publication controlled validation
+
+Run directory: `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/three_paper_validation/` (controlled `seeds_override`, reusing three real source-matched publications; not blind discovery).
+
+- OpenAlex supplied three full-text publication records with exact Abir Mukherjee–IIT Delhi author/affiliation pairs. The independent validator completed in 47.71 seconds after 7 calls and 48,688 tokens. The investigator stage timed out at 30 seconds after 5 calls and 36,508 recorded tokens. Aggregate ledger: 12 calls, 85,196 tokens, 6 failed Parallel calls, 8 Exa calls, one cancelled investigator call, zero unknown-usage calls, 77.816 seconds recorded execution time.
+- The dossier retains all three DOIs. Only one paper reports MBE growth; the other two use CVD or sputtering/CVD. The MBE paper reports successful existing research and does not establish an equipment-access gap or incremental need. No purchase intent, funding pathway, or timing was established. Qualification remains `insufficient_evidence`, disposition `reinvestigate`, evidence confidence `medium`, buying confidence 51/100, and outreach priority 69/100. The scores are not probabilities.
+- The captured dossier's stage was `emerging_sales_opportunity`; this contradicted its own 16/30 equipment-need and 10/30 timing dimensions. The subsequent deterministic classifier correction now requires at least 18/30 need and 12/30 timing for that stage. Thus, under the corrected rule, this case would be a `scientific_prospect`; the preserved run artifact is not rewritten. Added unit cases cover both the research-only and threshold-satisfying stage paths.
+- This result validates evidence propagation and independent report generation for one controlled seed. It does not validate independent discovery, market demand, purchase intent, or checkpoint acceptance. Raw output and full ledger remain preserved; `evaluation_notes.json` records the run caveats.
 
 ## Remaining work and review gate
 

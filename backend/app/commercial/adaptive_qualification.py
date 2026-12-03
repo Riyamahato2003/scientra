@@ -831,7 +831,11 @@ def parse_validation_report(
         stage = "qualified_future_buying_opportunity"
     elif score >= 65 and breakdown.emerging_equipment_need >= 18:
         stage = "capability_or_specification_planning"
-    elif score >= 45 or outreach_score >= 60:
+    elif (
+        (score >= 45 or outreach_score >= 60)
+        and breakdown.emerging_equipment_need >= 18
+        and breakdown.commercial_timing >= 12
+    ):
         stage = "emerging_sales_opportunity"
     elif breakdown.scientific_product_compatibility >= 10:
         stage = "scientific_prospect"

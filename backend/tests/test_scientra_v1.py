@@ -74,6 +74,64 @@ def test_dual_scoring_and_indigenous_control():
     assert rep_ind.commercial_disposition == "hold"
 
 
+def test_research_relevance_without_equipment_need_or_timing_is_scientific_prospect():
+    report = parse_validation_report(
+        candidate_key="paper_only",
+        name="Dr. Example",
+        institution="IIT Delhi",
+        product_key="prevac_mbe",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 16,
+                "emerging_equipment_requirement": 16,
+                "future_buying_potential_and_timing": 10,
+                "financial_institutional_capacity": 8,
+            },
+            "outreach_breakdown": {
+                "scientific_and_product_compatibility": 24,
+                "emerging_research_activity": 15,
+                "proposed_equipment_value": 14,
+                "engagement_relevance_and_timing": 16,
+            },
+            "evidence_confidence": "medium",
+            "disqualifying_evidence_status": "clean",
+            "commercial_disposition": "reinvestigate",
+            "why_pursue_or_not": "Relevant research, but no equipment gap or purchase timing is established.",
+        },
+    )
+    assert report.buying_potential_score == 50
+    assert report.outreach_priority_score == 69
+    assert report.procurement_stage == "scientific_prospect"
+
+
+def test_emerging_sales_stage_requires_equipment_need_and_timing():
+    report = parse_validation_report(
+        candidate_key="timed_need",
+        name="Dr. Example",
+        institution="IIT Delhi",
+        product_key="prevac_mbe",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 16,
+                "emerging_equipment_requirement": 18,
+                "future_buying_potential_and_timing": 12,
+                "financial_institutional_capacity": 8,
+            },
+            "outreach_breakdown": {
+                "scientific_and_product_compatibility": 24,
+                "emerging_research_activity": 15,
+                "proposed_equipment_value": 14,
+                "engagement_relevance_and_timing": 16,
+            },
+            "evidence_confidence": "medium",
+            "disqualifying_evidence_status": "clean",
+            "commercial_disposition": "qualify_further",
+            "why_pursue_or_not": "An equipment requirement and future timing are supported.",
+        },
+    )
+    assert report.procurement_stage == "emerging_sales_opportunity"
+
+
 def test_decision_journal_and_resource_ledger(tmp_path: Path):
     dj = DecisionJournalStore(tmp_path / "decision_journal.json")
     rec = ResearchDecisionRecord(
