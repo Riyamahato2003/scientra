@@ -166,6 +166,8 @@ def validate_candidate(
         raw = _extract_json_obj(str(res.get("final_response") or ""))
         extra_calls = 0
         extra_tokens = 0
+        extra_prompt_tokens = 0
+        extra_completion_tokens = 0
         if not raw:
             # 1-turn tool-free synthesis fallback using final_response + recent tool observations
             msg_snippets = []
@@ -196,6 +198,8 @@ def validate_candidate(
             raw = _extract_json_obj(str(s_res.get("final_response") or ""))
             extra_calls = s_res.get("api_calls") or 0
             extra_tokens = s_res.get("total_tokens") or 0
+            extra_prompt_tokens = s_res.get("prompt_tokens") or 0
+            extra_completion_tokens = s_res.get("completion_tokens") or 0
         report = parse_validation_report(
             candidate_key=candidate_key,
             name=name,
@@ -207,16 +211,22 @@ def validate_candidate(
         return report, {
             "api_calls": (res.get("api_calls") or 0) + extra_calls,
             "total_tokens": (res.get("total_tokens") or 0) + extra_tokens,
+            "prompt_tokens": (res.get("prompt_tokens") or 0) + extra_prompt_tokens,
+            "completion_tokens": (res.get("completion_tokens") or 0) + extra_completion_tokens,
         }
 
     t0 = time.time()
     total_tokens = 0
     total_calls = 0
+    total_prompt_tokens = 0
+    total_completion_tokens = 0
     reinv_summary = None
     try:
         report, usage1 = _run_validator(prior_summary, reinvestigated=False)
         total_tokens += usage1["total_tokens"]
         total_calls += usage1["api_calls"]
+        total_prompt_tokens += usage1["prompt_tokens"]
+        total_completion_tokens += usage1["completion_tokens"]
 
         if (
             allow_reinvestigate
@@ -248,6 +258,8 @@ def validate_candidate(
             r_res = reinv_agent.run_conversation(reinv_prompt)
             total_tokens += r_res.get("total_tokens") or 0
             total_calls += r_res.get("api_calls") or 0
+            total_prompt_tokens += r_res.get("prompt_tokens") or 0
+            total_completion_tokens += r_res.get("completion_tokens") or 0
             reinv_summary = str(r_res.get("final_response") or "")
             merged_summary = (
                 f"{prior_summary[:1800]}\n\n### Targeted Reinvestigation Findings\n{reinv_summary[:1800]}"
@@ -255,6 +267,8 @@ def validate_candidate(
             report, usage2 = _run_validator(merged_summary, reinvestigated=True)
             total_tokens += usage2["total_tokens"]
             total_calls += usage2["api_calls"]
+            total_prompt_tokens += usage2["prompt_tokens"]
+            total_completion_tokens += usage2["completion_tokens"]
     finally:
         provider.close()
 
@@ -263,6 +277,8 @@ def validate_candidate(
         "elapsed_s": round(time.time() - t0, 2),
         "api_calls": total_calls,
         "total_tokens": total_tokens,
+        "prompt_tokens": total_prompt_tokens,
+        "completion_tokens": total_completion_tokens,
         "gateway_stats": gateway.stats,
         "reinvestigation_summary": reinv_summary,
     }

@@ -175,20 +175,26 @@ def _init_hermes(progress_path: Path | None = None):
             pp = getattr(self, "_scientra_progress_path", None)
             if pp is not None:
                 try:
-                    tmp = pp.with_suffix(".tmp")
-                    tmp.write_text(
-                        json.dumps(
-                            {
-                                "pid": os.getpid(),
-                                "api_calls": getattr(self, "session_api_calls", 0),
-                                "total_tokens": getattr(self, "session_total_tokens", 0),
-                                "prompt_tokens": getattr(self, "session_prompt_tokens", 0),
-                                "completion_tokens": getattr(self, "session_output_tokens", 0),
-                                "updated_at": time.time(),
-                            }
-                        ),
-                        encoding="utf-8",
+                    progress = {}
+                    if pp.exists():
+                        try:
+                            saved = json.loads(pp.read_text(encoding="utf-8"))
+                            if isinstance(saved, dict):
+                                progress = saved
+                        except (OSError, json.JSONDecodeError):
+                            pass
+                    progress.update(
+                        {
+                            "pid": os.getpid(),
+                            "api_calls": getattr(self, "session_api_calls", 0),
+                            "total_tokens": getattr(self, "session_total_tokens", 0),
+                            "prompt_tokens": getattr(self, "session_prompt_tokens", 0),
+                            "completion_tokens": getattr(self, "session_output_tokens", 0),
+                            "updated_at": time.time(),
+                        }
                     )
+                    tmp = pp.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(progress), encoding="utf-8")
                     tmp.replace(pp)
                 except OSError:
                     pass
@@ -252,7 +258,11 @@ class _LockedAppendJournal:
 
 
 def _build_runtime(
-    out_dir: Path, *, before_date: str | None = None, current_opportunity_id: str = ""
+    out_dir: Path,
+    *,
+    before_date: str | None = None,
+    current_opportunity_id: str = "",
+    progress_path: Path | None = None,
 ):
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
     scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
@@ -311,7 +321,9 @@ def _build_runtime(
         decision_journal=decision_journal,
         excluded_log_path=excluded_log_path,
         current_opportunity_id=current_opportunity_id,
+        progress_path=progress_path,
     )
+    gateway._persist_progress()
     return endpoint, api_key, model, observations, tasks, provider, web, gateway
 
 
@@ -329,7 +341,10 @@ def run_worker_subprocess(spec_path: Path) -> None:
 
     AIAgent, registry = _init_hermes(progress_path)
     endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(
-        out_dir, before_date=before_date, current_opportunity_id=current_opportunity_id
+        out_dir,
+        before_date=before_date,
+        current_opportunity_id=current_opportunity_id,
+        progress_path=progress_path,
     )
     register_scientra_tools(registry, gateway)
     spec = PRODUCT_SPECS.get(product_key, {"manufacturer": product_key, "family": product_key, "summary": ""})

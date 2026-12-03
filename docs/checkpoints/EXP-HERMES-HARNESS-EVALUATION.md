@@ -9,7 +9,7 @@ Status: implementation corrections committed for review; end-to-end scientific a
 
 This experimental branch was used to investigate the request in the supplied assignment: improve adaptive retrieval and evidence handling, run blinded historical cases, compare against prior runs, and report whether the harness is ready for further use. Main was not modified. Existing artifacts under `evaluations/v1_runs/` were retained and not overwritten.
 
-The changes address several observed defects in the local harness, but live provider failures and an interrupted follow-up run prevented a valid historical benchmark or a live diagnostic from being completed. No new researcher, opportunity, or buying intent is established by this evaluation. The branch is not accepted as scientifically or commercially validated and is not production ready.
+The changes address several observed defects in the local harness. Live provider failures and an interrupted follow-up run prevented a valid historical benchmark; a bounded live diagnostic did complete its pipeline with an incomplete, low-confidence dossier held for evidence. No new researcher, opportunity, or buying intent is established by this evaluation. The branch is not accepted as scientifically or commercially validated and is not production ready.
 
 ## Baseline evidence inspected
 
@@ -60,6 +60,8 @@ Run directory: `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagn
 - The investigation identified stale-task recovery and provider-failure accounting defects. Regression tests now ensure interrupted screening is not assumed to pass and completed investigation responses are loaded back into the canonical dossier path. Worker timeout termination now targets the whole process group.
 - A recovery execution was then run in a separate copy of the interrupted artifacts, using the saved seven seeds via the canonical pipeline's controlled `seeds_override` input. This checks pipeline stage recovery, not independent rediscovery. The screen again returned uncertain; investigation timed out and validation completed with the incomplete evidence. It produced one low-confidence scientific-prospect dossier: technical qualification `insufficient_evidence`, commercial disposition `hold`, outreach priority 34, buying confidence 25, no relevant-publication records, and no funding, timing, or incremental-equipment rationale. The recommended action is to verify the active experimental programme and equipment gap before purchase-led contact. No 70+ outreach or 80+ buying-confidence result was produced. The dossier is internally consistent with the validator's hold disposition.
 - Recovery artifacts and a record of stage statuses, scores, uncertainties, and incremental usage are in `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/prevac_mbe_recovery/`. This run added 84,636 tokens and took 108.66 seconds wall-clock. Its ledger is cumulative with the preserved source run and therefore shows 170,371 tokens; do not treat the cumulative figure as recovery-only spend.
+- A further single-seed canonical diagnostic classified the provider failures safely: Parallel returned HTTP 402 (`payment_required`) on 3/3 requests, Exa returned rate-limited on 3/4 requests, and OpenAlex succeeded on 2/2 requests. The provider used for Parallel requires payment on this route; Exa's keyless route is rate-limited. These failures explain the empty web-search path; they do not prove that Praveen's public recruitment source or other target evidence was unavailable. The run and raw-preserving provider note are at `evaluations/v1_runs/corrected_architecture_2026-12-03/live_diagnostic/provider_root_cause_retry/`. Its one incomplete dossier remained on hold, not qualified.
+- The same diagnostic's validation ledger now records 3/3 Parallel failures, 3/4 Exa failures, 2 OpenAlex calls, and six failed search requests. Validator token totals are now split into input/output usage for future runs. The earlier run artifacts cannot recover token splits that were never recorded.
 
 ## Commands and results
 
@@ -67,19 +69,19 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 538 passed, 64 skipped, 5 warnings, 4 subtests passed (8.55s) after timeout/recovery, waterfall, and profile-usage regressions. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 541 passed, 64 skipped, 5 warnings, 4 subtests passed (8.45s) after provider classification/progress-ledger and validator-usage accounting regressions. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
 | `.venv/bin/ruff format --check .` | Failed: 21 files would be reformatted; no mass-formatting was applied. |
 
-After the live diagnostic, the full suite passed with the updated recovery and negation regressions. Focused Ruff (`--select F,E9`) and `compileall` passed.
+After the latest provider classification/progress-ledger and validator-usage changes, the full suite passed with 541 passed, 64 skipped, and 4 subtests. Focused Ruff (`--select F,E9`) and `compileall` passed for this revision.
 
 The full lint and format failures are recorded as repository baseline limitations; the touched files pass the focused checks above. The live search integrations remain unverified because the two search providers failed during the corrected historical run.
 
 ## Remaining work and review gate
 
-- Restore/diagnose Parallel Search and Exa provider availability, then perform a tightly bounded live diagnostic before spending tokens on the remaining full run matrix.
+- Use an authorized search route that is available under the current provider conditions (Parallel is returning HTTP 402; keyless Exa is rate-limited), and then perform the remaining bounded historical/held-out evaluations. Do not treat provider failure as evidence of source unavailability.
 - Re-run all blinded cutoffs and the held-out cases with verified archival snapshots. Preserve original artifacts and report per-case evidence provenance, ranking, qualification, cost, and failure rates.
 - Complete the assignment's remaining strategy/product comparisons and independently review dossier relevance, affiliation attribution, buying rationale, and compliance boundaries.
 - Run database-backed persistence tests and corpus-backed CP2/CP4/CP5 checks with the required disposable database and read-only fixture bundles.

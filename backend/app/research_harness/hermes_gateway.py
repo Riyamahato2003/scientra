@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterator, Literal
 
 from app.cp5.evidence import Journal, exact_quote
+from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import DecisionJournalStore, ResearchDecisionRecord
 from app.research_harness.web import WebResearch, evidence_navigation_preview, public_url
 
@@ -337,6 +338,7 @@ class ScientraRetrievalGateway:
         decision_journal: DecisionJournalStore | None = None,
         excluded_log_path: Path | None = None,
         current_opportunity_id: str = "",
+        progress_path: Path | None = None,
     ) -> None:
         self.web = web
         self.journal = journal
@@ -347,6 +349,7 @@ class ScientraRetrievalGateway:
         self.decision_journal = decision_journal
         self.excluded_log_path = excluded_log_path
         self.current_opportunity_id = current_opportunity_id
+        self.progress_path = progress_path
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, int] = {
@@ -368,6 +371,24 @@ class ScientraRetrievalGateway:
             "decisions_recorded": 0,
             "post_cutoff_excluded": 0,
         }
+
+    def _persist_progress(self) -> None:
+        """Persist tool usage before/after provider work so timeout recovery can account for it."""
+        if self.progress_path is None:
+            return
+        try:
+            saved: dict[str, Any] = {}
+            if self.progress_path.exists():
+                loaded = json.loads(self.progress_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    saved = loaded
+            saved["gateway_stats"] = dict(self.stats)
+            saved["updated_at"] = time.time()
+            tmp = self.progress_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(saved), encoding="utf-8")
+            tmp.replace(self.progress_path)
+        except (OSError, json.JSONDecodeError):
+            pass
 
     def _log_excluded(self, *, url_or_id: str, reason: str, title: str = "", date_seen: str = "") -> None:
         with self._lock:
@@ -415,15 +436,18 @@ class ScientraRetrievalGateway:
 
     def web_search(self, query: str) -> dict[str, Any]:
         norm = " ".join(query.split()).casefold()
+        parallel_error_class: str | None = None
         if self.parallel_client is not None:
             with self._lock:
                 if norm in self._parallel_cache:
                     self.stats["cache_hits"] += 1
+                    self._persist_progress()
                     return {**self._parallel_cache[norm], "cached": True}
             sq = _to_parallel_search_queries(query)
             if sq:
                 with self._lock:
                     self.stats["parallel_search_calls"] += 1
+                self._persist_progress()
                 try:
                     resp = self.parallel_client.search(
                         {"objective": query[:300], "search_queries": list(sq)}
@@ -468,24 +492,37 @@ class ScientraRetrievalGateway:
                     self.journal.event("web_search_result", out)
                     return out
                 except Exception as exc:
+                    parallel_error_class = _safe_failure_class(exc)
+                    self.journal.event(
+                        "provider_failure_classified",
+                        {"provider": "parallel_keyed", "failure_class": parallel_error_class},
+                    )
                     with self._lock:
                         self.stats["parallel_search_failures"] += 1
-                        if "rate" in str(exc).casefold() or "429" in str(exc):
+                        if parallel_error_class == "rate_limited":
                             self.stats["rate_limit_errors"] += 1
+                    self._persist_progress()
 
         # Fallback to WebResearch.search (Exa / Parallel keyless)
         with self._lock:
             self.stats["exa_search_calls"] += 1
+        self._persist_progress()
         res = self.web.search(query)
         if res.get("cached"):
             with self._lock:
                 self.stats["cache_hits"] += 1
         if res.get("status") == "provider_transient_error":
             time.sleep(1.0)
+            with self._lock:
+                self.stats["exa_search_calls"] += 1
+            self._persist_progress()
             res = self.web.search(query)
         if res.get("status") != "ok":
             with self._lock:
                 self.stats["exa_search_failures"] += 1
+            self._persist_progress()
+            if parallel_error_class:
+                res = {**res, "parallel_error_class": parallel_error_class}
             return res
         if self.before_date and isinstance(res.get("hits"), list):
             kept = []
@@ -509,11 +546,15 @@ class ScientraRetrievalGateway:
                     continue
                 kept.append(h)
             res = {**res, "hits": kept}
+        if parallel_error_class:
+            res = {**res, "parallel_error_class": parallel_error_class}
+        self._persist_progress()
         return res
 
     def openalex_search(self, query: str) -> dict[str, Any]:
         with self._lock:
             self.stats["openalex_search_calls"] += 1
+        self._persist_progress()
         if self.before_date and self.openalex_client is not None:
             try:
                 resp = self.openalex_client.search_works(
@@ -576,6 +617,7 @@ class ScientraRetrievalGateway:
         if res.get("status") != "ok":
             with self._lock:
                 self.stats["openalex_failures"] += 1
+        self._persist_progress()
         return res
 
     def search_author_publications(
@@ -711,6 +753,7 @@ class ScientraRetrievalGateway:
         else:
             with self._lock:
                 self.stats["parallel_extract_calls"] += 1
+        self._persist_progress()
         res = self.web.fetch(url, route=route)
         if res.get("cached"):
             with self._lock:
@@ -735,6 +778,7 @@ class ScientraRetrievalGateway:
         if res.get("status") != "ok":
             with self._lock:
                 self.stats["direct_fetch_failures"] += 1
+            self._persist_progress()
             return res
         sid = res.get("source_id")
         if sid and sid in self.web.sources:
@@ -766,6 +810,7 @@ class ScientraRetrievalGateway:
     def read_source(self, source_id: str, start: int = 0, length: int = 2000, keywords: str = "") -> dict[str, Any]:
         with self._lock:
             self.stats["read_calls"] += 1
+        self._persist_progress()
         src = self.web.sources.get(source_id)
         if src and self.before_date:
             temporal_status = historical_evidence_status(
@@ -889,6 +934,7 @@ class ScientraRetrievalGateway:
                     "source_id": source_id,
                 },
             )
+        self._persist_progress()
         return out
 
     def record_observations_batch(self, observations: list[dict[str, Any]]) -> dict[str, Any]:
@@ -924,7 +970,10 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
 
     def _wrap(fn):
         def _handler(args: dict, **kwargs) -> str:
-            return json.dumps(fn(**args), ensure_ascii=False)
+            try:
+                return json.dumps(fn(**args), ensure_ascii=False)
+            finally:
+                gateway._persist_progress()
 
         return _handler
 

@@ -837,11 +837,28 @@ def run_scientra_v1_pipeline(
             strategy=seed.discovery_strategy,
             opportunity_id=key,
             metrics={
+                "input_tokens": int(v_res.get("prompt_tokens") or 0),
+                "output_tokens": int(v_res.get("completion_tokens") or 0),
                 "total_tokens": int(v_res.get("total_tokens") or 0),
                 "model_calls": int(v_res.get("api_calls") or 0),
                 "parallel_search_calls": int(vgw.get("parallel_search_calls") or 0),
+                "parallel_search_failures": int(vgw.get("parallel_search_failures") or 0),
+                "parallel_extract_calls": int(vgw.get("parallel_extract_calls") or 0),
+                "exa_search_calls": int(vgw.get("exa_search_calls") or 0),
+                "exa_search_failures": int(vgw.get("exa_search_failures") or 0),
                 "openalex_calls": int(vgw.get("openalex_search_calls") or 0),
+                "openalex_failures": int(vgw.get("openalex_failures") or 0),
                 "direct_fetch_calls": int(vgw.get("direct_fetch_calls") or 0),
+                "direct_fetch_failures": int(vgw.get("direct_fetch_failures") or 0),
+                "retry_attempts": int(vgw.get("rate_limit_errors") or 0),
+                "cache_hits": int(vgw.get("cache_hits") or 0),
+                "access_restricted_denials": int(vgw.get("access_restricted_denials") or 0),
+                "failed_calls": (
+                    int(vgw.get("parallel_search_failures") or 0)
+                    + int(vgw.get("exa_search_failures") or 0)
+                    + int(vgw.get("openalex_failures") or 0)
+                    + int(vgw.get("direct_fetch_failures") or 0)
+                ),
                 "execution_time_s": float(v_res.get("elapsed_s") or 0.0),
             },
         )

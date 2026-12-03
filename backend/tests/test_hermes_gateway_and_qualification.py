@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 from app.commercial.adaptive_qualification import qualify_commercial_observations
@@ -65,6 +66,27 @@ def test_gateway_keeps_web_and_openalex_separate_and_retries_transient(tmp_path)
     alex_res = gw.openalex_search("perovskite sputtering India")
     assert alex_res["status"] == "ok"
     assert calls["alex"] == 1
+
+
+def test_gateway_returns_safe_class_for_failed_parallel_fallback(tmp_path):
+    class RateLimitedParallel:
+        def search(self, request):
+            raise RuntimeError("HTTP 429: private response details")
+
+    gw = _make_gateway(
+        tmp_path,
+        search_fn=lambda query, limit: {"success": True, "data": {"web": []}},
+        parallel_client=RateLimitedParallel(),
+    )
+    progress_path = tmp_path / "worker.progress.json"
+    gw.progress_path = progress_path
+    result = gw.web_search("Indian MBE research facilities")
+    assert result["status"] == "ok"
+    assert result["parallel_error_class"] == "rate_limited"
+    assert gw.stats["parallel_search_failures"] == 1
+    assert gw.stats["rate_limit_errors"] == 1
+    saved_progress = json.loads(progress_path.read_text(encoding="utf-8"))
+    assert saved_progress["gateway_stats"]["parallel_search_failures"] == 1
 
 
 def test_gateway_batch_observations_and_task_store_persistence(tmp_path):

@@ -399,7 +399,9 @@ def test_provider_failure_does_not_rotate(tmp_path):
 
     p = Broken()
     w = WebResearch(p, Journal(tmp_path / "r"), Limits())
-    assert w.search("Indian thin films")["status"] == "provider_transient_error"
+    first = w.search("Indian thin films")
+    assert first["status"] == "provider_transient_error"
+    assert first["error_class"] == "rate_limited"
     assert w.search("Indian vacuum coating")["status"] == "provider_transient_error"
     assert w.search("Indian PVD systems")["status"] == "provider_stopped"
     assert w.search("Indian MBE labs")["status"] == "search_budget_or_provider_stopped"

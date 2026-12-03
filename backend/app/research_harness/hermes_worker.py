@@ -9,11 +9,43 @@ evade limits. Network is enabled only for explicitly authorized operations.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
 
 MAX_LINE = 3_000_000
+
+
+def _safe_failure_class(exc: Exception) -> str:
+    """Classify provider errors without returning provider response text."""
+    provider_code = str(getattr(exc, "code", "") or "").casefold()
+    known_codes = {
+        "rate_limit_error": "rate_limited",
+        "rate_limited": "rate_limited",
+        "authentication_error": "authentication_error",
+        "configuration_error": "configuration_error",
+        "invalid_request": "invalid_request",
+        "invalid_response": "protocol_error",
+        "transport_error": "transport_error",
+        "response_too_large": "response_too_large",
+    }
+    if provider_code in known_codes:
+        return known_codes[provider_code]
+    message = str(exc).casefold()
+    if any(marker in message for marker in ("rate limit", "too many requests", "429", "quota exceeded")):
+        return "rate_limited"
+    match = re.search(r"\bhttp(?:\s+error)?\s+(\d{3})\b", message)
+    if match:
+        status = int(match.group(1))
+        if status == 402:
+            return "payment_required"
+        return f"http_{status}"
+    if any(marker in message for marker in ("request failed", "timed out", "timeout", "connection error", "name resolution")):
+        return "transport_error"
+    if any(marker in message for marker in ("mcp", "json-rpc", "response contained", "unrecognized response")):
+        return "protocol_error"
+    return "provider_runtime_error"
 
 
 def main() -> None:
@@ -46,7 +78,13 @@ def main() -> None:
             if len(encoded.encode()) > MAX_LINE:
                 encoded = json.dumps({"ok": False, "error": "oversized_response"})
         except Exception as exc:
-            encoded = json.dumps({"ok": False, "error": type(exc).__name__})
+            encoded = json.dumps(
+                {
+                    "ok": False,
+                    "error": type(exc).__name__,
+                    "failure_class": _safe_failure_class(exc),
+                }
+            )
         print(encoded, flush=True)
 
 

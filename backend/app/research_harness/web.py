@@ -30,6 +30,7 @@ from app.discovery.fetch import DirectFetcher
 from app.discovery.models import ProviderResponse
 from app.discovery.urls import canonicalize_url, resolve_public_destination
 from app.foundation_activation.documents import extract_document
+from app.research_harness.hermes_worker import _safe_failure_class
 
 HERMES_REV = "cb07391753b64cb7132396272cc7b3f255ee16cd"
 SECRET = re.compile(
@@ -243,6 +244,18 @@ class WebPort(Protocol):
     def extract(self, url: str) -> list[dict]: ...
 
 
+class HermesProviderError(RuntimeError):
+    """Provider failure with a safe, response-text-free diagnostic category."""
+
+    def __init__(self, failure_class: str):
+        self.failure_class = failure_class if failure_class in {
+            "rate_limited", "http_client_error", "http_server_error", "http_error",
+            "payment_required", "authentication_error", "configuration_error", "invalid_request",
+            "response_too_large", "transport_error", "protocol_error", "provider_runtime_error",
+        } or re.fullmatch(r"http_[1-5]\d{2}", failure_class) else "provider_runtime_error"
+        super().__init__(f"Hermes provider operation failed ({self.failure_class})")
+
+
 class HermesProvider:
     """One isolated worker, pinned installed Hermes version, explicit free route."""
 
@@ -342,7 +355,7 @@ class HermesProvider:
             self._process.stdin.flush()
             response = self._receive(45)
             if not response.get("ok"):
-                raise RuntimeError("Hermes provider operation failed")
+                raise HermesProviderError(str(response.get("failure_class") or "provider_runtime_error"))
             return response["data"]
 
     def search(self, query: str, limit: int) -> dict:
@@ -453,7 +466,8 @@ class WebResearch:
             try:
                 raw = self.provider.search(query, 10)
                 if not raw.get("success"):
-                    raise RuntimeError("provider_error")
+                    error_message = str(raw.get("error") or raw.get("message") or "")
+                    raise HermesProviderError(_safe_failure_class(RuntimeError(error_message)))
                 hits = []
                 for row in raw.get("data", {}).get("web", [])[:10]:
                     try:
@@ -478,6 +492,7 @@ class WebResearch:
                 result = {
                     "status": "provider_stopped" if self.provider_stopped else "provider_transient_error",
                     "error_type": type(exc).__name__,
+                    "error_class": getattr(exc, "failure_class", "unclassified_provider_error"),
                 }
             self.journal.event("web_search_result", result)
             return result

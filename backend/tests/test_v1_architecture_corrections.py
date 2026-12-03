@@ -15,6 +15,7 @@ from app.research_harness.hermes_gateway import (
     TaskStore,
     historical_evidence_status,
 )
+from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
 
@@ -280,6 +281,69 @@ def test_interrupted_screen_is_retried_not_assumed_pass(tmp_path: Path, monkeypa
     assert saved["stage_status"]["screen"] == "incomplete"
 
 
+def test_worker_timeout_ledger_recovers_gateway_stats_from_progress(tmp_path: Path, monkeypatch):
+    import app.research_harness.canonical_pipeline as pipeline
+
+    class TimedOutWorker:
+        pid = 222
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 0
+
+    def launch(args, **kwargs):
+        spec = json.loads(Path(args[-1]).read_text(encoding="utf-8"))
+        Path(spec["progress_path"]).write_text(
+            json.dumps({
+                "api_calls": 3,
+                "total_tokens": 90,
+                "prompt_tokens": 70,
+                "completion_tokens": 20,
+                "gateway_stats": {
+                    "parallel_search_calls": 1,
+                    "parallel_search_failures": 1,
+                    "exa_search_calls": 2,
+                    "exa_search_failures": 2,
+                    "openalex_search_calls": 1,
+                    "openalex_failures": 0,
+                    "direct_fetch_calls": 1,
+                    "direct_fetch_failures": 1,
+                    "rate_limit_errors": 1,
+                },
+            }),
+            encoding="utf-8",
+        )
+        return TimedOutWorker()
+
+    monkeypatch.setattr(pipeline.subprocess, "Popen", launch)
+    monkeypatch.setattr(pipeline.os, "killpg", lambda *args, **kwargs: (_ for _ in ()).throw(ProcessLookupError()))
+    out_dir = tmp_path / "run"
+    ledger = ResourceLedger(out_dir / "resource_ledger.json")
+    _run_subprocess_workers(
+        seeds=[_seed("op-1", "Funded MBE experimental project")],
+        stage="investigate",
+        profile=ProductCapabilityProfile(product_key="test", manufacturer="Maker", product_family="System"),
+        out_dir=out_dir,
+        tasks=TaskStore(out_dir / "tasks.json"),
+        ledger=ledger,
+        before_date=None,
+        max_workers=1,
+        max_iters=1,
+        timeout_s=-1,
+    )
+    totals = ledger.data["totals"]
+    assert totals["parallel_search_failures"] == 1
+    assert totals["exa_search_failures"] == 2
+    assert totals["direct_fetch_failures"] == 1
+    assert totals["failed_calls"] == 4
+    assert totals["total_tokens"] == 90
+
+
 def test_completed_investigation_result_is_reloaded_on_resume(tmp_path: Path, monkeypatch):
     import app.research_harness.canonical_pipeline as pipeline
 
@@ -362,3 +426,17 @@ def test_product_profile_usage_is_recorded_once_and_cache_reuse_is_not_charged(t
         brochure, product_key="prevac_mbe", cache_dir=cache, use_llm=True
     )
     assert reused.extraction_usage_status == "cached_reused"
+
+
+def test_provider_failure_categories_do_not_include_response_text():
+    assert _safe_failure_class(RuntimeError("HTTP 429: private response body")) == "rate_limited"
+    assert _safe_failure_class(RuntimeError("HTTP Error 503: service detail")) == "http_503"
+    assert _safe_failure_class(RuntimeError("HTTP 402: payment required")) == "payment_required"
+    assert _safe_failure_class(RuntimeError("request failed: connection reset")) == "transport_error"
+    assert _safe_failure_class(RuntimeError("MCP response contained no text content")) == "protocol_error"
+    assert _safe_failure_class(RuntimeError("opaque failure")) == "provider_runtime_error"
+
+    class CodedProviderError(RuntimeError):
+        code = "authentication_error"
+
+    assert _safe_failure_class(CodedProviderError("private details")) == "authentication_error"
