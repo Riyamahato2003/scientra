@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from app.research_harness.canonical_pipeline import (
+    _build_dossier,
     _run_subprocess_workers,
     paper_query_for_seed,
     rank_seeds_for_investigation,
@@ -20,6 +21,7 @@ from app.research_harness.hermes_gateway import (
 from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
+from app.commercial.adaptive_qualification import parse_validation_report
 
 
 def _seed(opportunity_id: str, signal: str, *, programme: str = "") -> OpportunitySeed:
@@ -167,6 +169,8 @@ def test_historical_gate_mandatory_temporal_cases():
         snapshot_verified=True,
         event_date="2031-12-31",
     ) == "admissible"
+
+
     # 2. December page is post-cutoff even if it describes a January award.
     assert historical_evidence_status(
         cutoff=cutoff,
@@ -219,9 +223,55 @@ def test_historical_gate_mandatory_temporal_cases():
         public_availability_date="2026-03-12",
         snapshot_date="2026-03-12",
         snapshot_verified=True,
+        retrieval_date="2026-12-03T08:00:00+00:00",
     ) == "admissible"
 
 
+def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
+    seed = _seed("temporal-opportunity", "MBE experiment")
+    profile = ProductCapabilityProfile(
+        product_key="prevac_mbe",
+        manufacturer="PREVAC",
+        product_family="MBE",
+    )
+    validation = parse_validation_report(
+        candidate_key="candidate",
+        name="Dr Example",
+        institution="IIT Example",
+        product_key="prevac_mbe",
+        raw={},
+    )
+    dossier = _build_dossier(
+        seed=seed,
+        profile=profile,
+        inv_json={},
+        inv_text="",
+        val_report=validation,
+        observations_list=[
+            {
+                "source_id": "s1",
+                "source_url": "https://example.org/recruitment",
+                "source_date": "2026-03-10",
+                "event_date": "2031-12-31",
+                "public_availability_date": "2026-03-10",
+                "snapshot_date": "2026-03-10",
+                "snapshot_verified": True,
+                "retrieved_at": "2026-12-03T08:00:00+00:00",
+                "quote": "Recruitment for a project ending in 2031.",
+                "source_route": "direct_public_source",
+            }
+        ],
+        decisions=[],
+        sources={},
+    )
+    evidence = dossier.temporal_evidence[0]
+    assert evidence.document_date == "2026-03-10"
+    assert evidence.event_date == "2031-12-31"
+    assert evidence.public_availability_date == "2026-03-10"
+    assert evidence.public_availability_verified is True
+    assert evidence.historical_snapshot_date == "2026-03-10"
+    assert evidence.historical_snapshot_verified is True
+    assert evidence.retrieval_date == "2026-12-03T08:00:00+00:00"
 def test_planner_follow_up_direction_uses_observed_tool_result():
     calls: list[str] = []
 

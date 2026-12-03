@@ -90,6 +90,8 @@ class TemporalEvidence(BaseModel):
     event_date: str | None = None
     public_availability_date: str | None = None
     public_availability_verified: bool = False
+    historical_snapshot_date: str | None = None
+    historical_snapshot_verified: bool = False
     retrieval_date: str = ""
     evidence_scope: Literal["full_text", "partial_text", "abstract_only", "title_only", "snippet", "metadata"] = "snippet"
     claim_kind: Literal["observed_fact", "scientific_inference", "commercial_prediction"] = "observed_fact"

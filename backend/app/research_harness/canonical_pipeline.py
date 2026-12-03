@@ -506,7 +506,11 @@ def _build_dossier(
                 document_date=obs.get("source_date"),
                 event_date=obs.get("event_date"),
                 public_availability_date=obs.get("public_availability_date"),
-                public_availability_verified=bool(obs.get("snapshot_verified")),
+                public_availability_verified=bool(
+                    obs.get("public_availability_date") and obs.get("snapshot_verified")
+                ),
+                historical_snapshot_date=obs.get("snapshot_date"),
+                historical_snapshot_verified=bool(obs.get("snapshot_verified")),
                 retrieval_date=str(obs.get("retrieved_at") or src.get("retrieved_at") or ""),
                 evidence_scope="partial_text" if sid else "snippet",
                 claim_kind="observed_fact",

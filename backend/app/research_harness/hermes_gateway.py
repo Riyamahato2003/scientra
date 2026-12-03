@@ -55,8 +55,9 @@ def historical_evidence_status(
     snapshot_date: str | None,
     snapshot_verified: bool,
     event_date: str | None = None,
+    retrieval_date: str | None = None,
 ) -> str:
-    """Return accept/reject/quarantine without confusing event dates with availability."""
+    """Return accept/reject/quarantine without confusing event dates or retrieval with availability."""
     if public_availability_date and not ScientraRetrievalGateway._date_is_on_or_before(
         public_availability_date, cutoff
     ):
@@ -67,6 +68,8 @@ def historical_evidence_status(
         return "quarantine_snapshot_after_cutoff"
     # event_date is intentionally retained as provenance, not compared to cutoff.
     _ = event_date
+    # Retrieval may be later than the historical cutoff; only the verified content snapshot gates use.
+    _ = retrieval_date
     return "admissible"
 
 
@@ -789,6 +792,7 @@ class ScientraRetrievalGateway:
                     public_availability_date=src.get("public_availability_date"),
                     snapshot_date=src.get("historical_snapshot_date"),
                     snapshot_verified=bool(src.get("historical_snapshot_verified")),
+                    retrieval_date=src.get("retrieved_at"),
                 )
                 if temporal_status != "admissible":
                     self._log_excluded(
@@ -818,6 +822,7 @@ class ScientraRetrievalGateway:
                 public_availability_date=src.get("public_availability_date"),
                 snapshot_date=src.get("historical_snapshot_date"),
                 snapshot_verified=bool(src.get("historical_snapshot_verified")),
+                retrieval_date=src.get("retrieved_at"),
             )
             if temporal_status != "admissible":
                 return {"status": temporal_status, "before_date": self.before_date}
@@ -894,6 +899,7 @@ class ScientraRetrievalGateway:
                 snapshot_date=snapshot_date,
                 snapshot_verified=snapshot_verified,
                 event_date=event_date,
+                retrieval_date=src.get("retrieved_at"),
             )
             if temporal_status != "admissible":
                 with self._lock:

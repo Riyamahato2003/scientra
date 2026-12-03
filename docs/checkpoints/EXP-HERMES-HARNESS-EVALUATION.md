@@ -26,6 +26,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - Candidate promotion now uses a deterministic evidence ranking and writes a waterfall record rather than promoting by list position.
 - Observations and account evidence are scoped to an opportunity ID, preventing one product opportunity's evidence from silently being reused for another. Opportunity IDs are threaded through workers and validators.
 - Historical evidence requires structured availability and verified pre-cutoff archival snapshots. A publication date or an event date mentioned in prose is not enough. Unverified/current pages are quarantined; post-cutoff material is excluded.
+- Final dossier temporal records now keep document date, event date, public availability date, archive snapshot date and verification, and retrieval date in distinct fields. A post-cutoff retrieval can remain admissible only when the availability and verified content snapshot are pre-cutoff; the dossier contract test covers this distinction.
 - Paper intelligence is integrated into the canonical run for a bounded set of top candidates, with exact author/institution matching before attachment. Historical runs skip current affiliation snapshots.
 - Provider failure/access denial metrics and enrichment usage are surfaced in run ledgers. Outreach scores are capped when existing equivalent equipment lacks expansion evidence (39) or scientific relevance lacks buying rationale (49), and score breakdowns are rescaled consistently.
 - Regression coverage was added for planner adaptation, deterministic ranking, opportunity isolation/persistence, temporal admissibility, archival reads, and the commercial caps.
@@ -72,7 +73,7 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 544 passed, 64 skipped, 5 warnings, 4 subtests passed (9.49s) after topic-based scientific retrieval query coverage. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 545 passed, 64 skipped, 5 warnings, 4 subtests passed (8.32s) after temporal provenance preservation. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
