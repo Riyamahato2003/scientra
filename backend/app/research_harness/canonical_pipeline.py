@@ -696,9 +696,10 @@ def _build_dossier(
                 document_date=obs.get("source_date"),
                 event_date=obs.get("event_date"),
                 public_availability_date=obs.get("public_availability_date"),
-                public_availability_verified=bool(
-                    obs.get("public_availability_date") and obs.get("snapshot_verified")
-                ),
+                public_availability_verified=bool(obs.get("public_availability_verified")),
+                availability_proof_type=str((obs.get("availability_proof") or {}).get("proof_type") or ""),
+                availability_proof_url=str((obs.get("availability_proof") or {}).get("proof_url") or ""),
+                availability_proof_quote=str((obs.get("availability_proof") or {}).get("proof_quote") or ""),
                 historical_snapshot_date=obs.get("snapshot_date"),
                 historical_snapshot_verified=bool(obs.get("snapshot_verified")),
                 retrieval_date=str(obs.get("retrieved_at") or src.get("retrieved_at") or ""),
@@ -706,8 +707,8 @@ def _build_dossier(
                 claim_kind="observed_fact",
                 confidence=val_report.evidence_confidence,
                 uncertainty_note=(
-                    "Public availability and cutoff-safe snapshot were not verified."
-                    if not obs.get("snapshot_verified")
+                    "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+                    if not obs.get("public_availability_verified")
                     else ""
                 ),
             )

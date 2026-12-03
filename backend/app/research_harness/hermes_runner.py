@@ -237,6 +237,14 @@ def _rehydrate_sources(journal_path: Path) -> dict[str, dict]:
                 "route": d["route"],
                 "retrieved_at": d["retrieved_at"],
                 "text": text,
+                "historical_snapshot_date": d.get("historical_snapshot_date"),
+                "historical_snapshot_verified": bool(d.get("historical_snapshot_verified")),
+                "public_availability_date": d.get("public_availability_date"),
+                "public_availability_verified": bool(d.get("public_availability_verified")),
+                "availability_proof": d.get("availability_proof"),
+                "retained_sha256": d.get("retained_sha256"),
+                "original_sha256": d.get("original_sha256"),
+                "truncated": bool(d.get("truncated")),
             }
     return rehydrated
 
@@ -310,6 +318,7 @@ def _build_runtime(
         search_attempt_budget=search_budget,
         openalex_institution_country_code="IN",
         provider_search_limit=350,
+        historical_availability_manifest_path=out_dir / "historical_availability_manifest.json",
     )
     web.sources.update(rehydrated)
     gateway = ScientraRetrievalGateway(

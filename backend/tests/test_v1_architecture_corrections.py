@@ -156,14 +156,15 @@ def test_historical_date_parser_ignores_event_dates_in_prose():
     assert gateway._allows_date("2026-04-15") is True
     assert gateway._allows_date("2026-05-01") is False
     assert gateway._allows_date("2026-04-15")  # April recruitment source
-    assert gateway._allows_date("Recruitment published 2026-04-15; project ends in 2031")
-    assert gateway._allows_date("Awarded 2026-01-15")  # Event date is not source availability.
+    assert not gateway._allows_date("Recruitment published 2026-04-15; project ends in 2031")
+    assert not gateway._allows_date("Awarded 2026-01-15")  # Prose event dates are not source metadata.
     assert not gateway._allows_date("2026-12-03")
-    assert gateway._allows_date("undated lab page mentions equipment")
-    assert gateway._allows_date("planned experiments in 2030")
+    assert not gateway._allows_date("undated lab page mentions equipment")
+    assert not gateway._allows_date("planned experiments in 2030")
     assert gateway._allows_date("2026-04-20")  # one structured date among multiple prose dates
     assert not gateway._allows_date("2026-09-01")  # future tender publication date
-    assert gateway._allows_date("historical cached content retrieved 2026-07-01")
+    assert not gateway._allows_date("historical cached content retrieved 2026-07-01")
+    assert not gateway._allows_date("2026-13-40")
     assert _archive_snapshot_date(
         "https://web.archive.org/web/20260420120000id_/https://example.org/lab"
     ) == "2026-04-20"
@@ -191,7 +192,7 @@ def test_historical_gate_mandatory_temporal_cases():
         snapshot_date="2026-12-03",
         snapshot_verified=True,
         event_date="2026-01-15",
-    ) == "exclude_post_cutoff"
+    ) == "quarantine_snapshot_after_cutoff"
     # 3. Undated current page is quarantined, so later-installed equipment cannot leak.
     assert historical_evidence_status(
         cutoff=cutoff,
@@ -229,7 +230,7 @@ def test_historical_gate_mandatory_temporal_cases():
         public_availability_date="2026-09-01",
         snapshot_date="2026-09-01",
         snapshot_verified=True,
-    ) == "exclude_post_cutoff"
+    ) == "quarantine_snapshot_after_cutoff"
     # 8. A cache retrieved later is safe only when its archived content snapshot is pre-cutoff.
     assert historical_evidence_status(
         cutoff=cutoff,
@@ -238,6 +239,41 @@ def test_historical_gate_mandatory_temporal_cases():
         snapshot_verified=True,
         retrieval_date="2026-12-03T08:00:00+00:00",
     ) == "admissible"
+
+    # Independently verified, content-hash-bound primary-source availability needs no archive snapshot.
+    proof = {
+        "proof_type": "independent_public_availability_record",
+        "proof_url": "https://institution.example/archive-index",
+        "proof_sha256": "a" * 64,
+        "proof_quote": "Notice published on 2026-04-20",
+        "verified_by": "independent-reviewer",
+        "verified_at": "2026-12-03T10:00:00+00:00",
+    }
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-04-20",
+        snapshot_date=None,
+        snapshot_verified=False,
+        public_availability_verified=True,
+        availability_proof=proof,
+        event_date="2031-12-31",
+    ) == "admissible"
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-04-20",
+        snapshot_date=None,
+        snapshot_verified=False,
+        public_availability_verified=True,
+        availability_proof={**proof, "proof_quote": ""},
+    ) == "quarantine_availability_proof_incomplete"
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-13-40",
+        snapshot_date=None,
+        snapshot_verified=False,
+        public_availability_verified=True,
+        availability_proof=proof,
+    ) == "quarantine_invalid_public_availability_date"
 
 
 def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
@@ -270,6 +306,7 @@ def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
                 "public_availability_date": "2026-03-10",
                 "snapshot_date": "2026-03-10",
                 "snapshot_verified": True,
+                "public_availability_verified": True,
                 "retrieved_at": "2026-12-03T08:00:00+00:00",
                 "quote": "Recruitment for a project ending in 2031.",
                 "source_route": "direct_public_source",

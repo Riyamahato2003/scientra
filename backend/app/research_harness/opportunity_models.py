@@ -90,6 +90,9 @@ class TemporalEvidence(BaseModel):
     event_date: str | None = None
     public_availability_date: str | None = None
     public_availability_verified: bool = False
+    availability_proof_type: str = ""
+    availability_proof_url: str = ""
+    availability_proof_quote: str = ""
     historical_snapshot_date: str | None = None
     historical_snapshot_verified: bool = False
     retrieval_date: str = ""

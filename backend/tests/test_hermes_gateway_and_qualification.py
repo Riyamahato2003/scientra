@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from io import BytesIO
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -17,7 +18,14 @@ from app.research_harness.hermes_gateway import (
 from app.research_harness.web import Limits, WebResearch
 
 
-def _make_gateway(tmp_path, *, search_fn=None, openalex_fn=None, parallel_client=None):
+def _make_gateway(
+    tmp_path,
+    *,
+    search_fn=None,
+    openalex_fn=None,
+    parallel_client=None,
+    historical_availability_manifest_path=None,
+):
     provider = SimpleNamespace(
         name="exa",
         mode="synthetic_offline",
@@ -32,6 +40,7 @@ def _make_gateway(tmp_path, *, search_fn=None, openalex_fn=None, parallel_client
         openalex_search=openalex_fn,
         openalex_limit=5,
         provider_search_limit=5,
+        historical_availability_manifest_path=historical_availability_manifest_path,
     )
     store = ObservationStore(tmp_path / "observations.json")
     return ScientraRetrievalGateway(
@@ -508,8 +517,8 @@ def test_gateway_before_date_cutoff_and_keyword_read(tmp_path):
     # project descriptions or future research plans are not publication dates.
     assert gw._allows_date("2022-11-15") is True
     assert gw._allows_date("2023-08-01") is False
-    assert gw._allows_date("GeM tender December 2025 awarded") is True
-    assert gw._allows_date("Recruitment published 2023-04-12; project ends in 2031") is True
+    assert gw._allows_date("GeM tender December 2025 awarded") is False
+    assert gw._allows_date("Recruitment published 2023-04-12; project ends in 2031") is False
 
     # Verify keyword-focused read_source returns compact relevant excerpts
     gw.before_date = None
@@ -558,6 +567,99 @@ def test_historical_source_requires_cutoff_safe_archived_snapshot(tmp_path):
         opportunity_id="project-2031",
     )
     assert accepted["status"] == "recorded"
+
+
+def test_verified_primary_source_manifest_allows_historical_replay_without_archive(tmp_path):
+    source_url = "https://example.ac.in/notices/mbe-recruitment.html"
+    source_text = "Official recruitment notice for an MBE experimental programme."
+    proof_url = "https://example.ac.in/notices/index-2026.html"
+    proof_text = "The institutional notice index lists this recruitment notice as published on 2026-04-20."
+    proof_quote = "lists this recruitment notice as published on 2026-04-20"
+    manifest_path = tmp_path / "historical_availability_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "entries": [
+                    {
+                        "source_url": source_url,
+                        "source_hash_kind": "retained_text",
+                        "source_sha256": hashlib.sha256(source_text.encode()).hexdigest(),
+                        "public_availability_date": "2026-04-20",
+                        "proof_type": "independent_public_availability_record",
+                        "proof_url": proof_url,
+                        "proof_text": proof_text,
+                        "proof_sha256": hashlib.sha256(proof_text.encode()).hexdigest(),
+                        "proof_quote": proof_quote,
+                        "verified_by": "independent-reviewer",
+                        "verified_at": "2026-12-03T10:00:00+00:00",
+                        "review_status": "verified",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    gw = _make_gateway(
+        tmp_path,
+        search_fn=lambda query, limit: {
+            "success": True,
+            "data": {
+                "web": [
+                    {
+                        "url": source_url,
+                        "title": "Current index title must not leak",
+                        "description": "Current search excerpt must not leak",
+                    }
+                ]
+            },
+        },
+        historical_availability_manifest_path=manifest_path,
+    )
+    gw.before_date = "2026-04-30"
+
+    search = gw.web_search("India MBE recruitment experimental programme")
+    assert search["status"] == "ok"
+    assert search["hits"] == [
+        {
+            "url": source_url,
+            "original_url": source_url,
+            "title": "",
+            "snippet": "",
+            "published_at": None,
+            "result_type": "verified_primary_source_url_only",
+        }
+    ]
+    assert gw.stats["archive_lookup_calls"] == 0
+
+    captured = gw.web._capture(source_url, source_text, "direct_public_source", locator="HTML")
+    assert captured["status"] == "ok"
+    source = gw.web.sources[captured["source_id"]]
+    assert source["historical_snapshot_verified"] is False
+    assert source["public_availability_verified"] is True
+    assert gw.read_source(captured["source_id"])["status"] == "ok"
+    observed = gw.record_observation(
+        candidate_name="Dr Example",
+        institution="IIT Example",
+        dimension="role_activity",
+        status="supported",
+        summary="Official notice advertises an MBE experimental programme.",
+        source_id=captured["source_id"],
+        quote="recruitment notice for an MBE experimental programme",
+        opportunity_id="mbe-recruitment-opportunity",
+    )
+    assert observed["status"] == "recorded"
+    observation = gw.observations.by_opportunity["mbe-recruitment-opportunity"]["observations"][0]
+    assert observation["public_availability_verified"] is True
+    assert observation["availability_proof"]["proof_url"] == proof_url
+
+    updated = gw.web._capture(
+        source_url,
+        source_text + " Updated after the cutoff.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    assert gw.read_source(updated["source_id"])["status"] == "quarantine_availability_or_snapshot_unverified"
 
 
 def test_relocation_is_a_quote_validated_observation_dimension(tmp_path):

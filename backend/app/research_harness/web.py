@@ -18,7 +18,7 @@ import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Protocol
@@ -173,6 +173,86 @@ def public_url(url: str) -> str:
     if any(SECRET.search(k) for k, _ in parse_qsl(urlsplit(canonical).query)):
         raise ValueError("secret-bearing URL")
     return canonical
+
+
+def load_historical_availability_manifest(path: Path | None, journal: Journal) -> dict[tuple[str, str], dict[str, Any]]:
+    """Load reviewer-verified primary-source availability proofs, keyed to captured content hashes.
+
+    The manifest is an explicit evaluator/owner input. Research agents cannot grant
+    historical availability to their own captures. Each entry binds the exact
+    captured bytes or retained text to an independently cited, quote-checked record.
+    """
+    if path is None or not path.exists():
+        return {}
+    try:
+        raw_bytes = path.read_bytes()
+        payload = json.loads(raw_bytes)
+    except (OSError, json.JSONDecodeError):
+        journal.event("historical_availability_manifest_rejected", {"reason": "unreadable_or_invalid_json"})
+        return {}
+    entries = payload.get("entries") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        journal.event("historical_availability_manifest_rejected", {"reason": "unsupported_version"})
+        return {}
+    if not isinstance(entries, list) or len(entries) > 2000:
+        journal.event("historical_availability_manifest_rejected", {"reason": "invalid_entry_list"})
+        return {}
+
+    accepted: dict[tuple[str, str], dict[str, Any]] = {}
+    rejected = 0
+    seen_urls: set[str] = set()
+    for item in entries:
+        try:
+            source_url = public_url(str(item["source_url"]))
+            source_hash_kind = str(item["source_hash_kind"])
+            source_hash = str(item["source_sha256"]).lower()
+            availability_date = str(item["public_availability_date"])
+            date.fromisoformat(availability_date)
+            proof_url = public_url(str(item["proof_url"]))
+            proof_type = str(item["proof_type"])
+            proof_text = str(item["proof_text"])
+            proof_sha256 = str(item["proof_sha256"]).lower()
+            proof_quote = str(item["proof_quote"])
+            verified_by = str(item["verified_by"]).strip()
+            verified_at = str(item["verified_at"])
+            verification_time = datetime.fromisoformat(verified_at.replace("Z", "+00:00"))
+            if (
+                source_hash_kind not in {"original_bytes", "retained_text"}
+                or not re.fullmatch(r"[a-f0-9]{64}", source_hash)
+                or not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", availability_date)
+                or proof_type != "independent_public_availability_record"
+                or proof_url == source_url
+                or len(proof_text) > 30_000
+                or not re.fullmatch(r"[a-f0-9]{64}", proof_sha256)
+                or hashlib.sha256(proof_text.encode()).hexdigest() != proof_sha256
+                or not proof_quote
+                or proof_quote not in proof_text
+                or not verified_by
+                or verification_time.utcoffset() is None
+                or item.get("review_status") != "verified"
+                or source_url in seen_urls
+            ):
+                raise ValueError("manifest_entry_failed_validation")
+        except (KeyError, TypeError, ValueError):
+            rejected += 1
+            continue
+        seen_urls.add(source_url)
+        accepted[(source_url, source_hash)] = {
+            "proof_type": proof_type,
+            "proof_url": proof_url,
+            "proof_text": proof_text,
+            "proof_sha256": proof_sha256,
+            "proof_quote": proof_quote,
+            "verified_by": verified_by,
+            "verified_at": verified_at,
+            "public_availability_date": availability_date,
+            "manifest_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+        }
+    journal.event(
+        "historical_availability_manifest_loaded",
+        {"entries_accepted": len(accepted), "entries_rejected": rejected, "manifest_sha256": hashlib.sha256(raw_bytes).hexdigest()},
+    )
+    return accepted
 
 
 def _doi_work_key(url: str) -> str | None:
@@ -410,6 +490,7 @@ class WebResearch:
         search_attempt_budget: SharedSearchBudget | None = None,
         openalex_institution_country_code: str | None = None,
         provider_search_limit: int | None = None,
+        historical_availability_manifest_path: Path | None = None,
     ):
         self.provider, self.journal, self.limits = provider, journal, limits
         self.direct = direct
@@ -432,6 +513,9 @@ class WebResearch:
         self._provider_failures = 0
         self.search_cache: dict[str, dict] = {}
         self.sources: dict[str, dict] = {}
+        self.historical_availability_manifest = load_historical_availability_manifest(
+            historical_availability_manifest_path, journal
+        )
         self.seen_urls: dict[tuple[str, str], dict] = {}
         self.direct_work_receipts: dict[str, dict] = {}
         self.discovered: set[str] = set()
@@ -695,20 +779,36 @@ class WebResearch:
             if archive_match
             else None
         )
+        retained_hash = hashlib.sha256(retained.encode()).hexdigest()
+        source_hash_kind = "original_bytes" if original_sha256 else "retained_text"
+        captured_hash = original_sha256 or retained_hash
+        proof = self.historical_availability_manifest.get((public_url(url), captured_hash))
         entry = {
             "url": url,
             "route": route,
             "locator": locator,
             "retrieved_at": datetime.now(UTC).isoformat(),
             "text": retained,
-            "retained_sha256": hashlib.sha256(retained.encode()).hexdigest(),
+            "retained_sha256": retained_hash,
             "original_sha256": original_sha256,
+            "source_hash_kind": source_hash_kind,
             "truncated": len(retained) < original_length,
             "original_length": original_length,
             "historical_snapshot_date": archive_date,
             "historical_snapshot_verified": archive_date is not None,
             "public_availability_date": archive_date,
+            "public_availability_verified": archive_date is not None,
+            "availability_proof": None,
         }
+        if proof:
+            entry["public_availability_date"] = proof["public_availability_date"]
+            entry["public_availability_verified"] = True
+            entry["availability_proof"] = proof
+        elif public_url(url) in {manifest_url for manifest_url, _ in self.historical_availability_manifest}:
+            self.journal.event(
+                "historical_availability_manifest_content_mismatch",
+                {"source_url": public_url(url), "captured_sha256": captured_hash, "source_hash_kind": source_hash_kind},
+            )
         sid = key("source", entry)
         self.sources[sid] = entry
         self.journal.event("web_source", {"source_id": sid, **entry})
@@ -721,6 +821,21 @@ class WebResearch:
             "truncated": entry["truncated"],
             "preview": evidence_navigation_preview(retained, self.limits.preview_chars),
         }
+
+    def verified_historical_url(self, url: str, cutoff: str) -> bool:
+        """Whether a URL has reviewer-verified primary-source availability by cutoff."""
+        try:
+            normalized = public_url(url)
+            cutoff_date = date.fromisoformat(cutoff)
+        except (TypeError, ValueError):
+            return False
+        for (source_url, _), proof in self.historical_availability_manifest.items():
+            if source_url == normalized:
+                try:
+                    return date.fromisoformat(proof["public_availability_date"]) <= cutoff_date
+                except (TypeError, ValueError):
+                    return False
+        return False
 
     def fetch(self, url: str, route: str = "direct") -> dict:
         try:

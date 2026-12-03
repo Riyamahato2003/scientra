@@ -58,23 +58,52 @@ def historical_evidence_status(
     public_availability_date: str | None,
     snapshot_date: str | None,
     snapshot_verified: bool,
+    public_availability_verified: bool = False,
+    availability_proof: dict[str, Any] | None = None,
     event_date: str | None = None,
     retrieval_date: str | None = None,
 ) -> str:
-    """Return accept/reject/quarantine without confusing event dates or retrieval with availability."""
-    if public_availability_date and not ScientraRetrievalGateway._date_is_on_or_before(
-        public_availability_date, cutoff
-    ):
-        return "exclude_post_cutoff"
-    if not public_availability_date or not snapshot_date or not snapshot_verified:
-        return "quarantine_availability_or_snapshot_unverified"
-    if not ScientraRetrievalGateway._date_is_on_or_before(snapshot_date, cutoff):
-        return "quarantine_snapshot_after_cutoff"
-    # event_date is intentionally retained as provenance, not compared to cutoff.
-    _ = event_date
-    # Retrieval may be later than the historical cutoff; only the verified content snapshot gates use.
-    _ = retrieval_date
-    return "admissible"
+    """Apply a verified snapshot OR a reviewer-attested, content-hash-bound public proof."""
+    try:
+        cutoff_value = date.fromisoformat(cutoff)
+    except (TypeError, ValueError):
+        return "quarantine_invalid_cutoff_date"
+    if snapshot_verified:
+        try:
+            archived = date.fromisoformat(str(snapshot_date or ""))
+        except (TypeError, ValueError):
+            return "quarantine_invalid_snapshot_date"
+        if archived > cutoff_value:
+            return "quarantine_snapshot_after_cutoff"
+        return "admissible"
+
+    if public_availability_verified:
+        try:
+            available = date.fromisoformat(str(public_availability_date or ""))
+        except (TypeError, ValueError):
+            return "quarantine_invalid_public_availability_date"
+        proof = availability_proof or {}
+        if (
+            proof.get("proof_type") != "independent_public_availability_record"
+            or not proof.get("proof_url")
+            or not proof.get("proof_quote")
+            or not proof.get("proof_sha256")
+            or not proof.get("verified_by")
+            or not proof.get("verified_at")
+        ):
+            return "quarantine_availability_proof_incomplete"
+        if available > cutoff_value:
+            return "exclude_post_cutoff"
+        return "admissible"
+
+    if public_availability_date:
+        try:
+            available = date.fromisoformat(str(public_availability_date))
+        except (TypeError, ValueError):
+            return "quarantine_invalid_public_availability_date"
+        if available > cutoff_value:
+            return "exclude_post_cutoff"
+    return "quarantine_availability_or_snapshot_unverified"
 
 
 class TaskStore:
@@ -254,6 +283,8 @@ class ObservationStore:
         source_date: str | None = None,
         opportunity_id: str = "",
         public_availability_date: str | None = None,
+        public_availability_verified: bool = False,
+        availability_proof: dict[str, Any] | None = None,
         snapshot_date: str | None = None,
         snapshot_verified: bool = False,
         event_date: str | None = None,
@@ -269,6 +300,8 @@ class ObservationStore:
             "retrieved_at": retrieved_at,
             "source_date": source_date,
             "public_availability_date": public_availability_date,
+            "public_availability_verified": public_availability_verified,
+            "availability_proof": availability_proof,
             "snapshot_date": snapshot_date,
             "snapshot_verified": snapshot_verified,
             "event_date": event_date,
@@ -450,6 +483,8 @@ class ScientraRetrievalGateway:
             if self._allows_date(existing_date):
                 return url, ""
             return None, "post_cutoff_archived_snapshot"
+        if self.web.verified_historical_url(url, self.before_date):
+            return url, ""
         if url in self._archive_cache:
             cached = self._archive_cache[url]
             return (cached["url"], "") if cached else (None, "no_cutoff_safe_archived_snapshot")
@@ -642,14 +677,11 @@ class ScientraRetrievalGateway:
     @staticmethod
     def _date_is_on_or_before(value: str, cutoff: str) -> bool:
         try:
-            source_date = date.fromisoformat(value[:10])
-        except ValueError:
-            if re.fullmatch(r"20\d{2}", value):
-                return int(value) <= int(cutoff[:4])
-            if re.fullmatch(r"20\d{2}-\d{2}", value):
-                return value <= cutoff[:7]
-            return True
-        return source_date.isoformat() <= cutoff
+            source_date = date.fromisoformat(value)
+            cutoff_date = date.fromisoformat(cutoff)
+        except (TypeError, ValueError):
+            return False
+        return source_date <= cutoff_date
 
     @staticmethod
     def _publication_date_is_cutoff_safe(
@@ -723,7 +755,11 @@ class ScientraRetrievalGateway:
                                 "snippet": snippet,
                                 "published_at": pub_at or None,
                                 "result_type": (
-                                    "archived_snapshot_url_only" if self.before_date else "search_snippet"
+                                    "archived_snapshot_url_only"
+                                    if self.before_date and _archive_snapshot_date(u)
+                                    else "verified_primary_source_url_only"
+                                    if self.before_date
+                                    else "search_snippet"
                                 ),
                             }
                         )
@@ -801,7 +837,11 @@ class ScientraRetrievalGateway:
                         "title": "",
                         "snippet": "",
                         "published_at": None,
-                        "result_type": "archived_snapshot_url_only",
+                        "result_type": (
+                            "archived_snapshot_url_only"
+                            if _archive_snapshot_date(snapshot_url or u)
+                            else "verified_primary_source_url_only"
+                        ),
                     }
                 )
             res = {**res, "hits": kept}
@@ -1050,6 +1090,8 @@ class ScientraRetrievalGateway:
                     public_availability_date=src.get("public_availability_date"),
                     snapshot_date=src.get("historical_snapshot_date"),
                     snapshot_verified=bool(src.get("historical_snapshot_verified")),
+                    public_availability_verified=bool(src.get("public_availability_verified")),
+                    availability_proof=src.get("availability_proof"),
                     retrieval_date=src.get("retrieved_at"),
                 )
                 if temporal_status != "admissible":
@@ -1080,6 +1122,8 @@ class ScientraRetrievalGateway:
                 public_availability_date=src.get("public_availability_date"),
                 snapshot_date=src.get("historical_snapshot_date"),
                 snapshot_verified=bool(src.get("historical_snapshot_verified")),
+                public_availability_verified=bool(src.get("public_availability_verified")),
+                availability_proof=src.get("availability_proof"),
                 retrieval_date=src.get("retrieved_at"),
             )
             if temporal_status != "admissible":
@@ -1148,6 +1192,8 @@ class ScientraRetrievalGateway:
                 "hint": "Call scientra_read_source and copy an exact verbatim substring.",
             }
         availability_date = src.get("public_availability_date")
+        availability_verified = bool(src.get("public_availability_verified"))
+        availability_proof = src.get("availability_proof")
         snapshot_date = src.get("historical_snapshot_date")
         snapshot_verified = bool(src.get("historical_snapshot_verified"))
         if self.before_date:
@@ -1156,6 +1202,8 @@ class ScientraRetrievalGateway:
                 public_availability_date=availability_date,
                 snapshot_date=snapshot_date,
                 snapshot_verified=snapshot_verified,
+                public_availability_verified=availability_verified,
+                availability_proof=availability_proof,
                 event_date=event_date,
                 retrieval_date=src.get("retrieved_at"),
             )
@@ -1182,6 +1230,8 @@ class ScientraRetrievalGateway:
             source_date=source_date,
             opportunity_id=opportunity_id or self.current_opportunity_id,
             public_availability_date=availability_date,
+            public_availability_verified=availability_verified,
+            availability_proof=availability_proof,
             snapshot_date=snapshot_date,
             snapshot_verified=snapshot_verified,
             event_date=event_date,
