@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from itertools import permutations
 import sys
 from pathlib import Path
 
@@ -64,6 +65,46 @@ def test_investigation_priority_uses_evidence_not_discovery_order():
     assert "contradictory completed-purchase signal" in next(
         row for row in ranked if row["opportunity_id"] == "completed"
     )["reasons"][-1]
+
+
+def test_randomized_mixed_candidate_population_promotes_by_evidence_and_records_reasons():
+    population = [
+        _seed(
+            "funded_expansion",
+            "Funded postdoc recruitment for MBE quantum device fabrication in a new laboratory",
+            programme="National Quantum Mission project",
+        ),
+        _seed("uncertain_need", "Thin film epitaxy publication; capacity gap unresolved"),
+        _seed("generic_research", "Researcher page with broad materials interest"),
+        _seed("purchased", "Completed tender; system already purchased"),
+    ]
+    expected_rank = ["funded_expansion", "uncertain_need", "generic_research", "purchased"]
+    screens = {
+        "funded_expansion": {"verdict": "pass", "screen_status": "completed"},
+        "uncertain_need": {"verdict": "uncertain", "screen_status": "completed"},
+        "generic_research": {"verdict": "pass", "screen_status": "completed"},
+        "purchased": {"verdict": "pass", "screen_status": "completed"},
+    }
+
+    for ordering in permutations(population):
+        ranked = rank_seeds_for_investigation(list(ordering))
+        assert [item["opportunity_id"] for item in ranked] == expected_rank
+        selected, decisions = select_deep_investigation_seeds(
+            [next(seed for seed in population if seed.opportunity_id == item["opportunity_id"]) for item in ranked],
+            screens,
+            limit=2,
+        )
+        assert [seed.opportunity_id for seed in selected] == ["funded_expansion", "uncertain_need"]
+        assert decisions == {
+            "funded_expansion": "promoted_for_targeted_investigation",
+            "uncertain_need": "promoted_for_targeted_investigation",
+            "generic_research": "deferred_for_bounded_investigation_capacity",
+            "purchased": "deferred_for_bounded_investigation_capacity",
+        }
+
+    by_id = {item["opportunity_id"]: item for item in rank_seeds_for_investigation(population)}
+    assert "potential funding or mission signal" in by_id["funded_expansion"]["reasons"]
+    assert "contradictory completed-purchase signal reduces new-system priority" in by_id["purchased"]["reasons"]
 
 
 def test_deep_waterfall_caps_completed_screens_and_defers_incomplete_screens():
