@@ -150,6 +150,59 @@ def test_opportunity_observations_do_not_bleed_between_projects(tmp_path: Path):
     assert set(restored.by_opportunity) == {"project-a", "project-b"}
 
 
+def test_shared_account_evidence_persists_independently_per_opportunity(tmp_path: Path):
+    path = tmp_path / "observations.json"
+    store = ObservationStore(path)
+    shared = {
+        "candidate_name": "Dr Example",
+        "institution": "IIT Example",
+        "dimension": "researcher_identity",
+        "status": "supported",
+        "summary": "Identifies the researcher at the institution",
+        "source_id": "faculty-page-v1",
+        "source_url": "https://example.org/faculty",
+        "source_route": "direct_public_source",
+        "retrieved_at": "2026-01-01T00:00:00+00:00",
+        "quote": "Dr Example leads the materials research group.",
+    }
+
+    first = store.record(**shared, opportunity_id="project-a")
+    second = store.record(**shared, opportunity_id="project-b")
+    duplicate = store.record(**shared, opportunity_id="project-b")
+
+    assert first["status"] == "recorded"
+    assert second["status"] == "recorded"
+    assert duplicate["status"] == "already_recorded"
+    restored = ObservationStore(path)
+    project_a_evidence = restored.by_opportunity["project-a"]["observations"]
+    project_b_evidence = restored.by_opportunity["project-b"]["observations"]
+    assert len(project_a_evidence) == len(project_b_evidence) == 1
+    assert project_a_evidence[0]["opportunity_id"] == "project-a"
+    assert project_b_evidence[0]["opportunity_id"] == "project-b"
+    assert project_a_evidence[0]["source_id"] == project_b_evidence[0]["source_id"]
+    assert project_a_evidence[0]["quote"] == project_b_evidence[0]["quote"]
+
+
+def test_opportunity_id_cannot_be_reused_for_another_researcher(tmp_path: Path):
+    store = ObservationStore(tmp_path / "observations.json")
+    common = {
+        "institution": "IIT Example",
+        "dimension": "funding",
+        "status": "supported",
+        "summary": "Project award",
+        "source_id": "award-1",
+        "source_url": "https://example.org/award",
+        "source_route": "direct_public_source",
+        "retrieved_at": "2026-01-01T00:00:00+00:00",
+        "quote": "Awarded for Project A.",
+    }
+    store.record(**common, candidate_name="Dr A", opportunity_id="project-a")
+    conflict = store.record(**common, candidate_name="Dr B", opportunity_id="project-a")
+    assert conflict["status"] == "opportunity_identity_conflict"
+    assert store.by_opportunity["project-a"]["candidate_key"] == "dr_a_iit_example"
+    assert "dr_b_iit_example" not in store.candidates
+
+
 def test_historical_date_parser_ignores_event_dates_in_prose():
     gateway = ScientraRetrievalGateway.__new__(ScientraRetrievalGateway)
     gateway.before_date = "2026-04-30"

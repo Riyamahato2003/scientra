@@ -310,6 +310,13 @@ class ObservationStore:
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         }
         with self._locked():
+            existing_opp = self.by_opportunity.get(opportunity_id) if opportunity_id else None
+            if existing_opp and existing_opp.get("candidate_key") != key:
+                return {
+                    "status": "opportunity_identity_conflict",
+                    "candidate_key": key,
+                    "opportunity_id": opportunity_id,
+                }
             cand = self.candidates.setdefault(
                 key,
                 {
@@ -319,25 +326,31 @@ class ObservationStore:
                     "observations": [],
                 },
             )
-            duplicate = any(
+            candidate_duplicate = any(
                 existing["dimension"] == entry["dimension"]
                 and existing["source_id"] == entry["source_id"]
                 and existing["quote"] == entry["quote"]
                 for existing in cand["observations"]
             )
-            if not duplicate:
-                cand["observations"].append(entry)
+            opportunity_duplicate = False
             if opportunity_id:
-                opp = self.by_opportunity.setdefault(
-                    opportunity_id,
-                    {"opportunity_id": opportunity_id, "candidate_key": key, "observations": []},
-                )
-                if not any(
-                    existing.get("source_id") == source_id and existing.get("quote") == quote.strip()
+                opp = existing_opp
+                if opp is None:
+                    opp = {"opportunity_id": opportunity_id, "candidate_key": key, "observations": []}
+                    self.by_opportunity[opportunity_id] = opp
+                opportunity_duplicate = any(
+                    existing.get("dimension") == dimension
+                    and existing.get("source_id") == source_id
+                    and existing.get("quote") == quote.strip()
                     for existing in opp["observations"]
-                ):
+                )
+                if not opportunity_duplicate:
                     opp["observations"].append(entry)
-            if duplicate:
+            else:
+                opportunity_duplicate = candidate_duplicate
+            if not candidate_duplicate:
+                cand["observations"].append(entry)
+            if candidate_duplicate and opportunity_duplicate:
                 return {"status": "already_recorded", "candidate_key": key, "opportunity_id": opportunity_id or None}
             self._save()
             return {
