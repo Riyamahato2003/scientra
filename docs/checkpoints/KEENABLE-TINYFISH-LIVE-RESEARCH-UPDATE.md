@@ -27,7 +27,13 @@ The next live run used `inputs/PREVAC-Sputtering-Systems-v1.0.pdf`, 20 candidate
 
 The run's persisted ledger shows 104 model calls, 629,984 tokens, 13 OpenAlex calls, and 58 Keenable searches, all recorded as free requests; zero TinyFish and zero paid requests. It recorded 728 seconds execution time before interruption. The paper-enrichment model stream made no progress for roughly 12 minutes, with no active worker subprocess. It was interrupted; no investigator or validator ran for sputtering. Artifacts remain in ignored local directory `evaluations/v1_runs/overnight_commercial_validation/prevac_sputtering/`.
 
-Korvus HEX evaluation was not started because the first continuation product stalled in shared paper enrichment before investigator or validator evaluation. Resume from the retained sputtering artifacts after resolving/understanding that live enrichment stall; do not infer the product failed scientifically or commercially.
+### Korvus HEX
+
+The Korvus run used `inputs/Korvus Brochure 2026.pdf`, the same limits, and TinyFish disabled. It produced 20 raw candidates, 19 completed screens, and a five-candidate evidence-weighted waterfall before entering paper enrichment. Leading candidates included IIT Roorkee GaN-on-diamond research using sputtered AlN and a Central University of Himachal Pradesh equipment expansion programme with an awarded funding pathway. The first three C.U. Himachal candidates largely describe the same programme and require deduplication/identity reconciliation before any investigator slot is spent; their shared evidence does not establish multiple independent buying opportunities.
+
+The persisted ledger shows 120 model calls, 724,030 tokens, 34 OpenAlex calls, 66 Keenable searches (recorded free), and zero TinyFish or paid requests. It recorded 935 seconds execution time before interruption. The same paper-enrichment model stream made no progress for over 12 minutes, with no worker subprocess or enrichment artifacts. It was interrupted before investigators or validators ran. Artifacts remain in ignored local directory `evaluations/v1_runs/overnight_commercial_validation/korvus_hex/`.
+
+The repeated live enrichment stall is the current blocker for completing PREVAC sputtering and Korvus HEX dossier evaluations. Do not infer either product failed scientifically or commercially. Resume only after diagnosing the shared live model-stream stall; the retained planner, screen, waterfall and provider ledgers remain available.
 
 ## Requirements mapped
 
@@ -43,6 +49,7 @@ Korvus HEX evaluation was not started because the first continuation product sta
 - Changed-file lint from `backend/`: `.venv/bin/ruff check --select F ...` — **All checks passed**.
 - Full backend suite from `backend/`: `.venv/bin/pytest -q -rs` — **605 passed, 64 skipped, 4 subtests passed, 5 warnings**. Skips include unavailable disposable PostgreSQL and retained historical fixtures; see pytest output for individual reasons.
 - Live sputtering command: `SCIENTRA_DISABLE_TINYFISH=1 backend/.venv/bin/python evaluations/v1_runs/overnight_commercial_validation/scripts/run_product.py --brochure inputs/PREVAC-Sputtering-Systems-v1.0.pdf --product-key prevac_sputtering --out-dir evaluations/v1_runs/overnight_commercial_validation/prevac_sputtering` — interrupted during paper enrichment after about 12 minutes without model-stream progress; no final pipeline report.
+- Live Korvus command: `SCIENTRA_DISABLE_TINYFISH=1 backend/.venv/bin/python evaluations/v1_runs/overnight_commercial_validation/scripts/run_product.py --brochure "inputs/Korvus Brochure 2026.pdf" --product-key korvus --out-dir evaluations/v1_runs/overnight_commercial_validation/korvus_hex` — same paper-enrichment stall after about 12 minutes without model-stream progress; no final pipeline report.
 
 ## Files changed
 
@@ -59,7 +66,7 @@ Korvus HEX evaluation was not started because the first continuation product sta
 
 ## Deviations and remaining work
 
-- Live PREVAC sputtering and Korvus evaluations remain incomplete. Do not treat completed discovery/screening as a validated dossier evaluation.
+- Live PREVAC sputtering and Korvus evaluations remain incomplete due to the repeated shared enrichment stall. Do not treat completed discovery/screening as a validated dossier evaluation.
 - The latest compact-validator identity fix has deterministic test coverage but needs live validator confirmation on the next successful product run.
 - The retained MBE investigator-to-dossier finalization was live-verified; the first MBE broad attempt's finalization contract failed before the correction.
 - Production integration, historical blind recall, provider reliability, broad independent adjudication, and all checkpoint acceptance gates remain open. No checkpoint is marked accepted.
