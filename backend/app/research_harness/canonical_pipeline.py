@@ -416,6 +416,46 @@ def _screen_prompt_for_seed(
     )
 
 
+def _investigation_prompt_for_seed(
+    *, profile: ProductCapabilityProfile, seed: OpportunitySeed, cutoff_note: str = ""
+) -> str:
+    """Build the investigator prompt from the same verified seed paper records as screening."""
+    return _V1_INVESTIGATE_PROMPT.format(
+        manufacturer=profile.manufacturer,
+        family=profile.product_family,
+        profile_summary=profile.to_prompt_summary(max_chars=1600),
+        opportunity_id=seed.opportunity_id,
+        name=seed.researcher_name or seed.laboratory or seed.institution,
+        laboratory=seed.laboratory or "Unspecified",
+        institution=seed.institution,
+        programme=seed.project_or_programme or "Unspecified",
+        strategy=seed.discovery_strategy,
+        initial_signal=seed.initial_signal or "None",
+        seed_urls=", ".join(seed.seed_urls[:4]) or "None",
+        scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
+        cutoff_note=cutoff_note,
+    )
+
+
+def _validator_prior_summary(
+    *, seed: OpportunitySeed, investigation_text: str, observations: list[dict[str, Any]]
+) -> str:
+    """Pack the complete matched scientific evidence and scoped observations for independent validation."""
+    obs_lines = [
+        f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
+        for o in observations[:10]
+    ]
+    scientific_context = _publication_evidence_context(_publication_records(seed))
+    return (
+        f"Opportunity ID: {seed.opportunity_id} | Strategy: {seed.discovery_strategy}\n"
+        f"Initial Signal: {seed.initial_signal}\n"
+        f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
+        f"{scientific_context}\n\n"
+        f"Investigation Summary:\n{investigation_text[:900]}\n\n"
+        f"Verified Quote-Backed Observations ({len(observations)}):\n" + "\n".join(obs_lines[:4])
+    )
+
+
 def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
     """Wait for a child process and terminate its process group when its budget expires."""
     if timeout_s <= 0:
@@ -605,19 +645,9 @@ def _run_subprocess_workers(
                 cutoff_note=cutoff_note,
             )
         else:
-            prompt = _V1_INVESTIGATE_PROMPT.format(
-                manufacturer=profile.manufacturer,
-                family=profile.product_family,
-                profile_summary=profile_summary,
-                opportunity_id=key,
-                name=name,
-                laboratory=seed.laboratory or "Unspecified",
-                institution=seed.institution,
-                programme=seed.project_or_programme or "Unspecified",
-                strategy=seed.discovery_strategy,
-                initial_signal=seed.initial_signal or "None",
-                seed_urls=", ".join(seed.seed_urls[:4]) or "None",
-                scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
+            prompt = _investigation_prompt_for_seed(
+                profile=profile,
+                seed=seed,
                 cutoff_note=cutoff_note,
             )
 
@@ -1231,18 +1261,10 @@ def run_scientra_v1_pipeline(
         ckey = _candidate_key(name, seed.institution)
         cand_obs = observations.by_opportunity.get(key, {}).get("observations", [])
 
-        obs_lines = [
-            f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
-            for o in cand_obs[:10]
-        ]
-        publication_context = _publication_evidence_context(_publication_records(seed))
-        prior_summary = (
-            f"Opportunity ID: {key} | Strategy: {seed.discovery_strategy}\n"
-            f"Initial Signal: {seed.initial_signal}\n"
-            f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
-            f"{publication_context}\n\n"
-            f"Investigation Summary:\n{inv_text[:900]}\n\n"
-            f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines[:4])
+        prior_summary = _validator_prior_summary(
+            seed=seed,
+            investigation_text=inv_text,
+            observations=cand_obs,
         )
 
         v_res = _run_validator_subprocess(
