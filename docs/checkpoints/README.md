@@ -8,12 +8,12 @@ The main branch contains the consolidated local research application. Engineerin
 | CP2 Scientific data | Partial. Frozen original-evidence gate remains 8/50 vs 45/50. |
 | CP3 Knowledge graph | Partial. Transactional adaptive persistence implemented; live identity accuracy and scientific breadth remain open. |
 | CP4 Product intelligence | Partial. Cited interpretation, configuration scope and research assignments implemented; frozen review 11/14, holdout not established. |
-| CP5 Research intelligence | Partial. Adaptive discovery, provisional publication extraction and candidate-specific follow-up implemented; no live supported new researcher yet. |
+| CP5 Research intelligence | Partial. Adaptive discovery and provisional publication extraction remain under evaluation; a bounded MBE replay demonstrated candidate-specific publication propagation into an independently validated dossier, while broad recall and live candidate-quality gates remain open. |
 | CP6 Opportunities | Partial. Qualification rules implemented; 16/20 independent human relevance gate unmet. |
 | CP7 Market intelligence | Partial. Equipment and market evidence contracts exist; reliable live enrichment remains open. |
 | CP8 Dashboard | Local workflow integrated, including persistence and export; tenant isolation pending. |
 | CP9 Compliance | Structured comparator implemented; actual customer-document workflow remains incomplete. |
-| CP10 Evaluation/security | Extensive local regressions; the bounded Keenable/TinyFish search/extraction benchmark and PREVAC MBE live pipeline ran 4 Dec 2026, but both deep investigations were incomplete and evidence propagation remains unverified. Production security and broader scientific evaluation remain pending. |
+| CP10 Evaluation/security | Extensive local regressions; the bounded Keenable/TinyFish benchmark and PREVAC MBE pipeline ran 4 Dec 2026. The initial broad MBE investigators were incomplete, but a later canonical replay live-verified publication propagation through the dossier and independent validator. Production security, broad product completion and broader scientific evaluation remain pending. |
 | CP11 Pilot | Pending. |
 | CP12 Commercial learning | Pending. |
 
