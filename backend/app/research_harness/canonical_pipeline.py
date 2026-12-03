@@ -177,6 +177,41 @@ def rank_seeds_for_investigation(seeds: list[OpportunitySeed]) -> list[dict[str,
     ]
 
 
+def select_deep_investigation_seeds(
+    ranked_seeds: list[OpportunitySeed],
+    screen_results: dict[str, dict[str, Any]],
+    *,
+    limit: int,
+    skip_screen: bool = False,
+) -> tuple[list[OpportunitySeed], dict[str, str]]:
+    """Promote only completed, evidence-ranked screens into expensive investigation."""
+    if limit < 0:
+        raise ValueError("limit must be non-negative")
+    selected: list[OpportunitySeed] = []
+    decisions: dict[str, str] = {}
+    eligible: list[OpportunitySeed] = []
+    for seed in ranked_seeds:
+        result = screen_results.get(seed.opportunity_id) or {}
+        if skip_screen:
+            eligible.append(seed)
+            continue
+        verdict = str(result.get("verdict") or "uncertain").casefold()
+        screen_status = str(result.get("screen_status") or "incomplete").casefold()
+        if verdict == "reject":
+            decisions[seed.opportunity_id] = "rejected_at_technical_screen"
+        elif screen_status != "completed":
+            decisions[seed.opportunity_id] = "deferred_incomplete_technical_screen"
+        else:
+            eligible.append(seed)
+
+    for seed in eligible[:limit]:
+        selected.append(seed)
+        decisions[seed.opportunity_id] = "promoted_for_targeted_investigation"
+    for seed in eligible[limit:]:
+        decisions[seed.opportunity_id] = "deferred_for_bounded_investigation_capacity"
+    return selected, decisions
+
+
 def _run_subprocess_workers(
     *,
     seeds: list[OpportunitySeed],
@@ -225,6 +260,7 @@ def _run_subprocess_workers(
                     **recovered,
                     "verdict": str(parsed.get("verdict") or "uncertain").lower(),
                     "reason": str(parsed.get("reason") or ""),
+                    "screen_status": "completed",
                     "resumed": True,
                 }
             else:
@@ -381,6 +417,7 @@ def _run_subprocess_workers(
                     else "completed" if terminated_pid is None and res_data.get("completed")
                     else "incomplete"
                 )
+                results[key]["screen_status"] = "completed" if screen_status in ("completed", "screen_rejected") else "incomplete"
                 tasks.mark_finished(
                     key,
                     status=screen_status,
@@ -557,6 +594,7 @@ def run_scientra_v1_pipeline(
     seeds_override: list[OpportunitySeed] | None = None,
     exclude_candidates: set[str] | None = None,
     max_candidates: int = 20,
+    max_investigations: int = 12,
     max_workers: int = 3,
     worker_timeout: float = 160.0,
     skip_screen: bool = False,
@@ -670,12 +708,15 @@ def run_scientra_v1_pipeline(
             max_iters=4,
             timeout_s=55.0,
         )
-        promoted_seeds = [
-            s for s in selected_seeds
-            if screen_res.get(s.opportunity_id, {}).get("verdict") != "reject"
-        ]
     else:
-        promoted_seeds = selected_seeds
+        screen_res = {seed.opportunity_id: {"verdict": "pass", "screen_status": "skipped"} for seed in selected_seeds}
+
+    promoted_seeds, promotion_status = select_deep_investigation_seeds(
+        selected_seeds,
+        screen_res,
+        limit=max_investigations,
+        skip_screen=skip_screen,
+    )
 
     selected_ids = {seed.opportunity_id for seed in selected_seeds}
     promoted_ids = {seed.opportunity_id for seed in promoted_seeds}
@@ -687,8 +728,12 @@ def run_scientra_v1_pipeline(
             decision = "deferred_for_bounded_capacity"
             reason = "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
         elif opportunity_id not in promoted_ids:
-            decision = "rejected_at_technical_screen"
-            reason = str(screen_item.get("reason") or "Affirmative mismatch returned by the lightweight technical screen.")
+            decision = promotion_status.get(opportunity_id, "rejected_at_technical_screen")
+            reason = str(screen_item.get("reason") or {
+                "rejected_at_technical_screen": "Affirmative mismatch returned by the lightweight technical screen.",
+                "deferred_incomplete_technical_screen": "Screening did not complete; candidate remains available for recovery and is not treated as a pass.",
+                "deferred_for_bounded_investigation_capacity": "Completed screen retained; stronger evidence-ranked opportunities use the current deep-investigation slots.",
+            }.get(decision, "Candidate was not promoted to deep investigation."))
         elif screen_item.get("verdict") == "uncertain":
             decision = "promoted_for_targeted_investigation"
             reason = str(screen_item.get("reason") or "Uncertain after bounded screening; inexpensive follow-up may resolve a material gap.")
@@ -926,6 +971,10 @@ def run_scientra_v1_pipeline(
         "institutional_coverage": planner_res.institutional_coverage,
         "missing_institution_categories": planner_res.missing_institution_categories,
         "raw_seeds": len(seeds),
+        "screened_candidates": len(selected_seeds),
+        "promoted_to_investigation": len(promoted_seeds),
+        "max_candidates": max_candidates,
+        "max_investigations": max_investigations,
         "promotion_ranking": promotion_ranking,
         "waterfall_decisions": waterfall_decisions,
         "screened_in": len(promoted_seeds),
@@ -970,6 +1019,7 @@ def main() -> None:
     parser.add_argument("--geography", default="India")
     parser.add_argument("--before-date", default=None, help="Historical cutoff YYYY-MM-DD")
     parser.add_argument("--max-candidates", type=int, default=16)
+    parser.add_argument("--max-investigations", type=int, default=12)
     parser.add_argument("--max-workers", type=int, default=3)
     parser.add_argument("--worker-timeout", type=float, default=160.0)
     parser.add_argument("--skip-screen", action="store_true")
@@ -982,6 +1032,7 @@ def main() -> None:
         geography=args.geography,
         before_date=args.before_date,
         max_candidates=args.max_candidates,
+        max_investigations=args.max_investigations,
         max_workers=args.max_workers,
         worker_timeout=args.worker_timeout,
         skip_screen=args.skip_screen,

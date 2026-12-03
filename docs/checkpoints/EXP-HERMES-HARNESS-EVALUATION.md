@@ -29,6 +29,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - Paper intelligence is integrated into the canonical run for a bounded set of top candidates, with exact author/institution matching before attachment. Historical runs skip current affiliation snapshots.
 - Provider failure/access denial metrics and enrichment usage are surfaced in run ledgers. Outreach scores are capped when existing equivalent equipment lacks expansion evidence (39) or scientific relevance lacks buying rationale (49), and score breakdowns are rescaled consistently.
 - Regression coverage was added for planner adaptation, deterministic ranking, opportunity isolation/persistence, temporal admissibility, archival reads, and the commercial caps.
+- A further waterfall correction separates the shallow screen capacity from deep investigation capacity. The pipeline now defaults to screening up to 16 candidates from the CLI and promoting at most 12 completed, evidence-ranked screens to the expensive investigation stage. An incomplete screen is kept in the candidate population with an explicit deferred decision; rejection, uncertainty, and bounded-capacity deferral are recorded distinctly. The bound is configurable with `--max-investigations` and the canonical API's `max_investigations` argument.
 - The live run exposed additional defects and they are now corrected in code: a stale `running` screening task was treated as a pass on resume, the worker ledger omitted Exa failures and some provider failure totals, and profile extraction had no durable usage metadata. Worker timeouts now terminate the worker process group; interrupted work is retried or recovered from a persisted stage result instead of being silently passed or dropped. Product profiles now retain reported extraction usage and mark legacy cache usage as unknown/reused rather than counting it again. A negation-aware waterfall check no longer awards an equipment-change signal for a sentence explicitly saying that no facility constraint is evidenced.
 
 Requirements mapping: these are local corrections relevant to the research harness, evidence integrity, opportunity qualification, and evaluation concerns in CP5/CP6/CP10. They do not establish completion or acceptance of those checkpoints, the broader L1–L6 requirements, all assignment experiments, or the remaining CPs.
@@ -69,13 +70,15 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 541 passed, 64 skipped, 5 warnings, 4 subtests passed (8.45s) after provider classification/progress-ledger and validator-usage accounting regressions. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 543 passed, 64 skipped, 5 warnings, 4 subtests passed (9.71s) after bounded deep-investigation promotion regressions. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
 | `.venv/bin/ruff format --check .` | Failed: 21 files would be reformatted; no mass-formatting was applied. |
 
 After the latest provider classification/progress-ledger and validator-usage changes, the full suite passed with 541 passed, 64 skipped, and 4 subtests. Focused Ruff (`--select F,E9`) and `compileall` passed for this revision.
+
+The deep-investigation capacity correction has targeted coverage for evidence-ranked promotion, incomplete screen deferral, and `skip_screen` behavior; its focused tests passed (19 tests including the existing architecture correction module). The current full-suite result above includes these changes.
 
 The full lint and format failures are recorded as repository baseline limitations; the touched files pass the focused checks above. The live search integrations remain unverified because the two search providers failed during the corrected historical run.
 

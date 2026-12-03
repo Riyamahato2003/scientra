@@ -6,6 +6,7 @@ from pathlib import Path
 from app.research_harness.canonical_pipeline import (
     _run_subprocess_workers,
     rank_seeds_for_investigation,
+    select_deep_investigation_seeds,
     score_seed_for_promotion,
 )
 from app.research_harness.adaptive_planner import run_adaptive_planner
@@ -52,6 +53,40 @@ def test_investigation_priority_uses_evidence_not_discovery_order():
     assert "contradictory completed-purchase signal" in next(
         row for row in ranked if row["opportunity_id"] == "completed"
     )["reasons"][-1]
+
+
+def test_deep_waterfall_caps_completed_screens_and_defers_incomplete_screens():
+    weak = _seed("weak", "Broad researcher page with unspecified materials")
+    strong = _seed(
+        "strong",
+        "Funded postdoc recruitment for MBE thin-film quantum device fabrication; new laboratory",
+        programme="National Quantum Mission project",
+    )
+    uncertain = _seed("uncertain", "Possible MBE programme, equipment requirement unknown")
+    ordered = [strong, uncertain, weak]
+    results = {
+        "strong": {"verdict": "pass", "screen_status": "completed"},
+        "uncertain": {"verdict": "uncertain", "screen_status": "incomplete"},
+        "weak": {"verdict": "pass", "screen_status": "completed"},
+    }
+
+    selected, decisions = select_deep_investigation_seeds(ordered, results, limit=1)
+    assert [seed.opportunity_id for seed in selected] == ["strong"]
+    assert decisions == {
+        "strong": "promoted_for_targeted_investigation",
+        "uncertain": "deferred_incomplete_technical_screen",
+        "weak": "deferred_for_bounded_investigation_capacity",
+    }
+
+
+def test_skip_screen_preserves_bounded_ordered_selection():
+    seeds = [
+        _seed("first", "Strong MBE funding recruitment signal"),
+        _seed("second", "Strong thin film new laboratory signal"),
+    ]
+    selected, decisions = select_deep_investigation_seeds(seeds, {}, limit=1, skip_screen=True)
+    assert [seed.opportunity_id for seed in selected] == ["first"]
+    assert decisions["second"] == "deferred_for_bounded_investigation_capacity"
 
 
 def test_waterfall_does_not_score_explicitly_absent_facility_need():
