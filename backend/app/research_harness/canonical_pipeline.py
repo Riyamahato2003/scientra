@@ -244,11 +244,22 @@ def _incomplete_validation_report(
 
 
 def _publication_records(seed: OpportunitySeed) -> list[dict[str, Any]]:
-    """Return only source-matched seed publications, deduplicated by DOI or title."""
+    """Return only exactly attributed seed publications, deduplicated by DOI or title."""
     records: list[dict[str, Any]] = []
     seen: set[str] = set()
     for item in seed.relevant_publications:
         if not isinstance(item, dict):
+            continue
+        if item.get("author_attribution_verified") is not True:
+            continue
+        verified_author = str(item.get("verified_author") or "").strip()
+        verified_affiliation = str(item.get("verified_affiliation") or "").strip()
+        if (
+            not verified_author
+            or not verified_affiliation
+            or normalize_researcher(verified_author) != normalize_researcher(seed.researcher_name)
+            or normalize_institution(verified_affiliation) != normalize_institution(seed.institution)
+        ):
             continue
         doi = str(item.get("doi") or "").strip().casefold()
         doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", doi)
@@ -1049,7 +1060,7 @@ def run_scientra_v1_pipeline(
         selected_for_papers = [
             seed
             for seed in promoted_seeds
-            if seed.opportunity_id in ranked_ids and seed.researcher_name and not seed.relevant_publications
+            if seed.opportunity_id in ranked_ids and seed.researcher_name and not _publication_records(seed)
         ]
         if selected_for_papers:
             paper_dir = out_dir / "scientific_enrichment"
@@ -1067,7 +1078,7 @@ def run_scientra_v1_pipeline(
                 paper_records = scientific_enrichment.get("records") or []
                 updated: list[OpportunitySeed] = []
                 for seed in promoted_seeds:
-                    if seed.relevant_publications:
+                    if _publication_records(seed):
                         updated.append(seed)
                         continue
                     matches: list[dict[str, Any]] = []

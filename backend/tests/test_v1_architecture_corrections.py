@@ -570,6 +570,7 @@ def test_three_publications_keep_dois_attribution_and_passages_in_compact_contex
             "title": f"MBE study {i}",
             "verified_author": "Dr Example",
             "verified_affiliation": "IIT Example",
+            "author_attribution_verified": True,
             "publication_year": 2025,
             "content_scope": "full_text",
             "materials": ["MoTe2"],
@@ -587,6 +588,29 @@ def test_three_publications_keep_dois_attribution_and_passages_in_compact_contex
     assert all(item["verified_author"] == "Dr Example" for item in context)
     assert all(item["supporting_passages"] == ["The growth window was narrow."] for item in context)
     assert len(_publication_evidence_context(merged)) <= 2400
+
+
+def test_publication_context_excludes_unverified_or_mismatched_attribution():
+    valid = {
+        "doi": "10.1000/verified",
+        "title": "Verified experimental paper",
+        "verified_author": "Dr Example",
+        "verified_affiliation": "IIT Example",
+        "author_attribution_verified": True,
+    }
+    unverified = {
+        **valid,
+        "doi": "10.1000/unverified",
+        "author_attribution_verified": False,
+    }
+    wrong_author = {**valid, "doi": "10.1000/wrong-author", "verified_author": "Other Researcher"}
+    wrong_institution = {**valid, "doi": "10.1000/wrong-institution", "verified_affiliation": "Other Institute"}
+    seed = _seed("verified-papers", "Relevant publications")
+    seed = seed.model_copy(update={"relevant_publications": [valid, unverified, wrong_author, wrong_institution]})
+
+    records = _publication_records(seed)
+
+    assert [record["doi"] for record in records] == ["10.1000/verified"]
 
 
 def test_planner_follow_up_direction_uses_observed_tool_result(tmp_path: Path):
