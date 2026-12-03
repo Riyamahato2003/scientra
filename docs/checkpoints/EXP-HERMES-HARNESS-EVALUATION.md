@@ -134,6 +134,14 @@ A read-only connected-search fallback (18 query submissions, 15 page opens, 5 in
 
 The same bounded search found no currently qualified PREVAC MBE or Korvus HEX buyer. IIT Delhi's MBE tender dates to September–October 2026 with outcome/follow-on unresolved; IIT Madras's thin-film project ends in 2026 and contains no verified sputtering acquisition; an IIT Bhilai DC sputtering tender closed 16 November; IIT Indore's recent RF/DC system tender has no verified status in the available excerpt. These are preserved as late-stage, scientific-only, closed, or status-unresolved signals—not promoted to future buying opportunities. The connected search service exposes no model-token or cost ledger. Aside reported two PDF fetches of 105,795 bytes each; this is recorded as operation/byte accounting, not token or monetary cost. The report preserves this accounting gap rather than inventing resource totals.
 
+## Bounded live prospective research follow-up — 3 December 2026
+
+Artifact: `evaluations/v1_runs/corrected_architecture_2026-12-03/live_commercial/live_search_triage_2026-12-03/live_prospective_followup_2026-12-03.md`.
+
+This manual follow-up searched current public pages for PREVAC MBE, PREVAC sputtering and Korvus HEX. It did not call the canonical pipeline, planner, or archive/CDX. No qualified future buyer or specific incremental equipment requirement was verified. IIT Delhi CRF publishes a weekly MBE booking restriction but no waitlist or unmet demand; IISc CeNSE's INOX Quantum Materials Lab had an MBE upgrade tender dated July 2026 with a reported 4 August submission deadline; the bid window has passed, while outcome/follow-on remains unresolved. It is not a live prospective signal. IIT Bombay CSIF documents a working 2023 sputter system; IPR documents multiple operating/developed sputter systems and active coating research; IIT Jodhpur documents existing DC/RF sputtering. IIT Madras' funded AI thin-film project is scientific-only with no sputtering purchase evidence and inconsistent portal freshness metadata. No primary-source Korvus HEX requirement was found. These findings are account intelligence and counterevidence, not qualified leads.
+
+Search route health: `agent-reach` and `mcporter` were unavailable in the current environment; no installations or archive calls were attempted. Aside reported 5 calls and 9 queries; direct source verification used 3 web calls and 8 queries. Token/cost accounting was unavailable. The follow-up has no pipeline resource ledger because the canonical harness was not invoked. Reuse the candidate-specific follow-up directions only in a later controlled or health-checked canonical run; do not claim autonomous planning based on this manual search.
+
 ## Live prospective PREVAC MBE run
 
 Run directory: `evaluations/v1_runs/corrected_architecture_2026-12-03/live_commercial/prevac_mbe/`.
