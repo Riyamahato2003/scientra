@@ -218,6 +218,106 @@ def paper_query_for_seed(seed: OpportunitySeed) -> str:
     return topic[:300]
 
 
+def _incomplete_validation_report(
+    *, candidate_key: str, name: str, institution: str, product_key: str, reason: str
+) -> CommercialValidationReport:
+    report = parse_validation_report(
+        candidate_key=candidate_key,
+        name=name,
+        institution=institution,
+        product_key=product_key,
+        raw={},
+    )
+    return report.model_copy(
+        update={
+            "assessment_status": "incomplete",
+            "commercial_disposition": "hold",
+            "buying_potential_score": None,
+            "failure_reason": reason,
+        }
+    )
+
+
+def _publication_records(seed: OpportunitySeed) -> list[dict[str, Any]]:
+    """Return only source-matched seed publications, deduplicated by DOI or title."""
+    records: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in seed.relevant_publications:
+        if not isinstance(item, dict):
+            continue
+        doi = str(item.get("doi") or "").strip().casefold()
+        doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", doi)
+        title = " ".join(str(item.get("title") or "").casefold().split())
+        key = f"doi:{doi}" if doi else f"title:{title}" if title else ""
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        records.append(item)
+    return records
+
+
+def _publication_evidence_context(
+    publications: list[dict[str, Any]], *, max_records: int = 3, max_chars: int = 2400
+) -> str:
+    """Render concise publication evidence so DOIs and passages survive validator prompt bounds."""
+    compact: list[dict[str, Any]] = []
+    for item in publications[:max_records]:
+        points = item.get("pain_points") or item.get("limitations") or []
+        limitations = [
+            str(point.get("description") if isinstance(point, dict) else point)[:160]
+            for point in points[:2]
+        ]
+        passages = [
+            str(point.get("verbatim_passage") or "")[:180]
+            for point in (item.get("pain_points") or [])[:2]
+            if isinstance(point, dict) and point.get("verbatim_passage")
+        ]
+        match = item.get("product_match") or {}
+        if not isinstance(match, dict):
+            match = {}
+        compact.append(
+            {
+                "doi": str(item.get("doi") or "")[:160],
+                "title": str(item.get("title") or "")[:180],
+                "verified_author": str(item.get("verified_author") or (item.get("lead_researchers") or [""])[0])[:120],
+                "verified_affiliation": str(item.get("verified_affiliation") or (item.get("institutions") or [""])[0])[:160],
+                "publication_date": item.get("publication_date") or item.get("publication_year"),
+                "content_scope": str(item.get("content_scope") or "unknown")[:32],
+                "materials": [str(value)[:80] for value in (item.get("materials") or [])[:5]],
+                "methods_and_instruments": [
+                    str(value)[:80]
+                    for value in (item.get("existing_methods_instruments") or item.get("methods") or [])[:5]
+                ],
+                "limitations": limitations,
+                "future_work": str(item.get("planned_future_work") or item.get("future_work") or "")[:180],
+                "external_facility_dependence": str(item.get("external_facility_dependence") or "")[:180],
+                "supporting_passages": passages,
+                "product_configuration_match": str(item.get("product_configuration_match") or match.get("product_configuration") or "")[:160],
+                "expected_experimental_improvement": str(item.get("expected_experimental_improvement") or match.get("expected_scientific_improvement") or "")[:160],
+                "alternatives": str(item.get("alternatives") or match.get("alternative_solutions") or "")[:120],
+            }
+        )
+    encoded = json.dumps(compact, ensure_ascii=False)
+    if len(encoded) <= max_chars:
+        return encoded
+    # Preserve all DOI/title/attribution headers; trim lower-priority narrative fields.
+    for row in compact:
+        row["supporting_passages"] = [str(passage)[:80] for passage in row["supporting_passages"][:1]]
+        row["limitations"] = [str(value)[:90] for value in row["limitations"][:1]]
+        row["future_work"] = str(row["future_work"])[:80]
+        row["external_facility_dependence"] = str(row["external_facility_dependence"])[:80]
+        row["methods_and_instruments"] = row["methods_and_instruments"][:3]
+    encoded = json.dumps(compact, ensure_ascii=False)
+    if len(encoded) <= max_chars:
+        return encoded
+    minimal = [
+        {key: row[key] for key in ("doi", "title", "verified_author", "verified_affiliation", "publication_date", "content_scope")}
+        for row in compact
+    ]
+    return json.dumps(minimal, ensure_ascii=False)
+
+
 def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
     """Wait for a child process and terminate its process group when its budget expires."""
     if timeout_s <= 0:
@@ -387,7 +487,7 @@ def _run_subprocess_workers(
                 strategy=seed.discovery_strategy,
                 initial_signal=seed.initial_signal or "None",
                 seed_urls=", ".join(seed.seed_urls[:4]) or "None",
-                scientific_context=json.dumps(seed.relevant_publications, ensure_ascii=False)[:4500] or "None",
+                scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
                 cutoff_note=cutoff_note,
             )
 
@@ -638,8 +738,7 @@ def _build_dossier(
         materials_and_objectives=str(inv_json.get("materials_and_objectives") or ""),
         existing_experimental_processes=str(inv_json.get("existing_experimental_processes") or ""),
         scientific_requirements_or_limitations=str(inv_json.get("scientific_requirements_or_limitations") or ""),
-        relevant_publications=list(seed.relevant_publications)
-        + list(inv_json.get("relevant_publications") or []),
+        relevant_publications=_publication_records(seed),
         proposed_manufacturer_configuration=str(inv_json.get("proposed_manufacturer_configuration") or ""),
         expected_experimental_benefits=str(inv_json.get("expected_experimental_benefits") or ""),
         alternative_approaches=str(inv_json.get("alternative_approaches") or ""),
@@ -847,7 +946,11 @@ def run_scientra_v1_pipeline(
         from app.research_harness.paper_intelligence import run_paper_intelligence
 
         ranked_ids = [row["opportunity_id"] for row in promotion_ranking[: min(4, len(promoted_seeds))]]
-        selected_for_papers = [seed for seed in promoted_seeds if seed.opportunity_id in ranked_ids and seed.researcher_name]
+        selected_for_papers = [
+            seed
+            for seed in promoted_seeds
+            if seed.opportunity_id in ranked_ids and seed.researcher_name and not seed.relevant_publications
+        ]
         if selected_for_papers:
             paper_dir = out_dir / "scientific_enrichment"
             queries = [paper_query_for_seed(seed) for seed in selected_for_papers]
@@ -864,6 +967,9 @@ def run_scientra_v1_pipeline(
                 paper_records = scientific_enrichment.get("records") or []
                 updated: list[OpportunitySeed] = []
                 for seed in promoted_seeds:
+                    if seed.relevant_publications:
+                        updated.append(seed)
+                        continue
                     matches: list[dict[str, Any]] = []
                     target_name = normalize_researcher(seed.researcher_name)
                     target_inst = normalize_institution(seed.institution)
@@ -905,6 +1011,13 @@ def run_scientra_v1_pipeline(
                 (out_dir / "scientific_enrichment_status.json").write_text(
                     json.dumps(scientific_enrichment, indent=2), encoding="utf-8"
                 )
+        else:
+            scientific_enrichment = {
+                "status": "reused_seed_publications",
+                "matched_opportunity_publications": {
+                    seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
+                },
+            }
 
     # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
     inv_results: dict[str, dict[str, Any]] = {}
@@ -944,13 +1057,14 @@ def run_scientra_v1_pipeline(
             f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
             for o in cand_obs[:10]
         ]
+        publication_context = _publication_evidence_context(_publication_records(seed))
         prior_summary = (
             f"Opportunity ID: {key} | Strategy: {seed.discovery_strategy}\n"
             f"Initial Signal: {seed.initial_signal}\n"
-            f"Investigation Summary:\n{inv_text[:2000]}\n\n"
-            f"Structured scientific evidence (preserve DOI, title, attribution, content scope and exact passages):\n"
-            f"{json.dumps(seed.relevant_publications + (inv_json.get('relevant_publications') or []), ensure_ascii=False)[:3000]}\n\n"
-            f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines)
+            f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
+            f"{publication_context}\n\n"
+            f"Investigation Summary:\n{inv_text[:900]}\n\n"
+            f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines[:4])
         )
 
         v_res = _run_validator_subprocess(
@@ -979,21 +1093,16 @@ def run_scientra_v1_pipeline(
         cand_obs = observations.by_opportunity.get(key, {}).get("observations", [])
         all_sources = {**web.sources, **_rehydrate_sources(out_dir / "journal")}
         if not isinstance(v_res.get("report"), dict):
-            timeout_report = parse_validation_report(
+            timeout_report = _incomplete_validation_report(
                 candidate_key=ckey,
                 name=name,
                 institution=seed.institution,
                 product_key=profile.product_key,
-                raw={},
-            )
-            timeout_report = timeout_report.model_copy(
-                update={
-                    "failure_reason": (
-                        "Independent validator exceeded its stage time limit; assessment remains incomplete."
-                        if v_res.get("process_status") == "timeout"
-                        else "Independent validator worker failed before producing a structured assessment."
-                    )
-                }
+                reason=(
+                    "Independent validator exceeded its stage time limit; assessment remains incomplete."
+                    if v_res.get("process_status") == "timeout"
+                    else "Independent validator worker failed before producing a structured assessment."
+                ),
             )
             v_res["report"] = timeout_report.model_dump(mode="json")
         vgw = v_res.get("gateway_stats") or {}

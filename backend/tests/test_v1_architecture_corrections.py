@@ -6,6 +6,9 @@ from pathlib import Path
 
 from app.research_harness.canonical_pipeline import (
     _build_dossier,
+    _incomplete_validation_report,
+    _publication_evidence_context,
+    _publication_records,
     _run_validator_subprocess,
     _run_subprocess_workers,
     paper_query_for_seed,
@@ -301,6 +304,48 @@ def test_validator_timeout_is_reported_with_unknown_usage(tmp_path: Path, monkey
     assert result["cancelled_calls"] == 1
     assert result["unknown_usage_calls"] == 1
     assert result["failed_calls"] == 1
+
+
+def test_incomplete_validator_cannot_create_a_positive_commercial_disposition():
+    report = _incomplete_validation_report(
+        candidate_key="candidate",
+        name="Dr Example",
+        institution="IIT Example",
+        product_key="prevac_mbe",
+        reason="validator timeout",
+    )
+    assert report.assessment_status == "incomplete"
+    assert report.commercial_disposition == "hold"
+    assert report.buying_potential_score is None
+    assert report.failure_reason == "validator timeout"
+
+
+def test_three_publications_keep_dois_attribution_and_passages_in_compact_context():
+    publications = [
+        {
+            "doi": f"10.1000/paper-{i}",
+            "title": f"MBE study {i}",
+            "verified_author": "Dr Example",
+            "verified_affiliation": "IIT Example",
+            "publication_year": 2025,
+            "content_scope": "full_text",
+            "materials": ["MoTe2"],
+            "existing_methods_instruments": ["molecular beam epitaxy"],
+            "pain_points": [{"description": "Growth window is narrow.", "verbatim_passage": "The growth window was narrow."}],
+        }
+        for i in range(1, 4)
+    ]
+    seed = _seed("three-papers", "MBE study")
+    seed = seed.model_copy(update={"relevant_publications": publications + [publications[0]]})
+    merged = _publication_records(seed)
+    context = json.loads(_publication_evidence_context(merged))
+    assert len(merged) == 3
+    assert [item["doi"] for item in context] == [item["doi"] for item in publications]
+    assert all(item["verified_author"] == "Dr Example" for item in context)
+    assert all(item["supporting_passages"] == ["The growth window was narrow."] for item in context)
+    assert len(_publication_evidence_context(merged)) <= 2400
+
+
 def test_planner_follow_up_direction_uses_observed_tool_result():
     calls: list[str] = []
 
