@@ -1,0 +1,187 @@
+{
+  "manifest_version": "scientra-v1-eval-only",
+  "usage_restriction": "EVALUATOR-ONLY. Never inject known buyer identities, tender IDs, or outcomes into discovery-agent prompts.",
+  "cases": [
+    {
+      "id": "MBE-01",
+      "product_key": "prevac_mbe",
+      "researcher": "Praveen Kumar",
+      "institution": "Plaksha University",
+      "procurement_reference_date": "2026-05-18",
+      "blind_cutoff_date": "2026-04-30",
+      "earlier_cutoff_date": "2026-04-01",
+      "scenario": "Technique-specific recruitment (2026-04-20) before MBE tender (2026-05-18)",
+      "evidence_grade": "verified_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "MBE-02",
+      "product_key": "prevac_mbe",
+      "researcher": "Santanu Manna",
+      "institution": "IIT Delhi",
+      "procurement_reference_date": "2026-09-28",
+      "blind_cutoff_date": "2026-06-01",
+      "scenario": "Funded National Quantum Mission epitaxial programme (MI03236G_SN, IITD/IRD/086/2026)",
+      "evidence_grade": "verified_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "MBE-03",
+      "product_key": "prevac_mbe",
+      "researcher": "Rajendra Singh",
+      "institution": "IIT Delhi",
+      "procurement_reference_date": "2018-10-29",
+      "blind_cutoff_date": "2018-09-01",
+      "scenario": "Explicit MBE research project",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "MBE-04",
+      "product_key": "prevac_mbe",
+      "researcher": "",
+      "institution": "INST Mohali",
+      "procurement_reference_date": "2022-03-09",
+      "blind_cutoff_date": "2022-01-15",
+      "scenario": "Funded quantum-materials research",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "MBE-05",
+      "product_key": "prevac_mbe",
+      "researcher": "",
+      "laboratory": "INOX Quantum Materials Laboratory",
+      "institution": "IISc Bangalore",
+      "procurement_reference_date": "2026-07-14",
+      "blind_cutoff_date": "2026-06-01",
+      "scenario": "Indigenous MBE development and upgrade control",
+      "evidence_grade": "verified_negative_control",
+      "expected_outcome": "negative_control_indigenous_build"
+    },
+    {
+      "id": "MBE-REF-IITB",
+      "product_key": "prevac_mbe",
+      "researcher": "",
+      "institution": "IIT Bombay",
+      "procurement_reference_date": "2017-01-01",
+      "reference_id": "201700615",
+      "scenario": "Historical MBE procurement specification reference",
+      "evidence_grade": "reference_specification",
+      "expected_outcome": "historical_reference"
+    },
+    {
+      "id": "SPUT-01",
+      "product_key": "prevac_sputtering",
+      "researcher": "Binoy Krishna Hazra",
+      "institution": "IIT Guwahati",
+      "procurement_reference_date": "2025-07-15",
+      "blind_cutoff_date": "2025-05-15",
+      "scenario": "Faculty development, partnership and research recruitment",
+      "evidence_grade": "verified_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "SPUT-02",
+      "product_key": "prevac_sputtering",
+      "researcher": "K. Senthilkumar",
+      "institution": "NIT Meghalaya",
+      "procurement_reference_date": "2021-11-02",
+      "blind_cutoff_date": "2021-09-01",
+      "scenario": "DST-FIST infrastructure funding",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "SPUT-03",
+      "product_key": "prevac_sputtering",
+      "researcher": "",
+      "institution": "Central University of Tamil Nadu",
+      "procurement_reference_date": "2024-12-17",
+      "blind_cutoff_date": "2024-10-15",
+      "scenario": "Funded experimental device research",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "SPUT-04",
+      "product_key": "prevac_sputtering",
+      "researcher": "",
+      "institution": "NIT Nagaland",
+      "programme": "ANRF-PAIR",
+      "procurement_reference_date": "2025-12-11",
+      "blind_cutoff_date": "2025-10-15",
+      "scenario": "Research consortium infrastructure (hub vs spoke)",
+      "evidence_grade": "verified_pre_procurement",
+      "expected_outcome": "positive_consortium_spoke"
+    },
+    {
+      "id": "SPUT-05",
+      "product_key": "prevac_sputtering",
+      "researcher": "",
+      "institution": "CSIR-CGCRI",
+      "procurement_reference_date": "2026-05-29",
+      "blind_cutoff_date": "2026-04-01",
+      "scenario": "Institutional equipment planning",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "HEX-01",
+      "product_key": "korvus",
+      "researcher": "Dhriti Sundar Ghosh",
+      "institution": "IIT Dharwad",
+      "previous_institution": "IIT Bhilai",
+      "procurement_reference_date": "2025-09-30",
+      "blind_cutoff_date": "2025-08-01",
+      "scenario": "Repeat demand following researcher relocation (IIT Bhilai -> IIT Dharwad)",
+      "evidence_grade": "verified_pre_procurement",
+      "expected_outcome": "positive_relocation_repeat_demand"
+    },
+    {
+      "id": "HEX-02",
+      "product_key": "korvus",
+      "researcher": "",
+      "institution": "Panjab University",
+      "programme": "ANRF-PAIR",
+      "procurement_reference_date": "2026-01-20",
+      "blind_cutoff_date": "2025-11-15",
+      "scenario": "Funded glovebox-integrated deposition workflow",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_consortium_opportunity"
+    },
+    {
+      "id": "HEX-03",
+      "product_key": "korvus",
+      "researcher": "",
+      "institution": "IIT Indore",
+      "procurement_reference_date": "2025-12-01",
+      "blind_cutoff_date": "2025-10-01",
+      "scenario": "Thermal and electron-beam evaporation",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "HEX-04",
+      "product_key": "korvus",
+      "researcher": "",
+      "institution": "IIT Bhilai",
+      "procurement_reference_date": "2026-01-20",
+      "blind_cutoff_date": "2025-11-15",
+      "scenario": "Experimental photovoltaics infrastructure",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    },
+    {
+      "id": "HEX-05",
+      "product_key": "korvus",
+      "researcher": "Vamsi Krishna Komarala",
+      "institution": "IIT Delhi",
+      "procurement_reference_date": "2020-07-09",
+      "blind_cutoff_date": "2020-05-01",
+      "scenario": "Integrated photovoltaic fabrication facility",
+      "evidence_grade": "partial_pre_procurement",
+      "expected_outcome": "positive_early_opportunity"
+    }
+  ]
+}

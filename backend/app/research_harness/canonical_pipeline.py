@@ -1,0 +1,730 @@
+"""Canonical Scientra V1 Hybrid Agentic Scientific & Commercial Intelligence Pipeline."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from app.commercial.adaptive_qualification import (
+    CommercialValidationReport,
+    parse_validation_report,
+    qualify_commercial_observations,
+)
+from app.research_harness.adaptive_planner import (
+    PlannerResult,
+    classify_institution_category,
+    run_adaptive_planner,
+)
+from app.research_harness.hermes_gateway import (
+    ObservationStore,
+    ScientraRetrievalGateway,
+    TaskStore,
+    _candidate_key,
+    register_scientra_tools,
+)
+from app.research_harness.hermes_runner import _build_runtime, _init_hermes, _rehydrate_sources
+from app.research_harness.hermes_validator import validate_candidate
+from app.research_harness.opportunity_models import (
+    ConsortiumRoles,
+    DecisionJournalStore,
+    DiscoveryStrategy,
+    OpportunityDossier,
+    OpportunitySeed,
+    OutreachPriorityBreakdown,
+    ResourceLedger,
+    TemporalEvidence,
+)
+from app.research_harness.product_profile import ProductCapabilityProfile, build_product_profile_from_brochure
+
+
+_V1_SCREEN_PROMPT = """Lightweight Stage-2 screening for **{manufacturer} {family}**:
+Product Profile:
+{profile_summary}
+
+Opportunity: **{name}** | Lab: **{laboratory}** | Institution: **{institution}**
+Programme: **{programme}** | Initial Signal: {initial_signal} | Seed URLs: {seed_urls}
+{cutoff_note}
+
+Run AT MOST 2 searches (`scientra_web_search` and/or `scientra_search_author_publications`).
+Distinguish AFFIRMATIVE mismatch from incomplete search:
+- Return `"verdict": "reject"` ONLY if affirmative evidence shows the target is purely computational/theory-only WITH NO experimental programme, a student/non-PI, or in an unrelated clinical/biological domain.
+- NOTE: Computational recruitment under an experimental PI or experimental quantum/materials programme is NOT a rejection!
+- Return `"verdict": "pass"` if experimental alignment is plausible or confirmed.
+- Return `"verdict": "uncertain"` if 2 searches do not surface enough evidence.
+
+Return ONLY a JSON object:
+{{"verdict": "pass" | "uncertain" | "reject", "reason": "<concise 1-sentence reason>"}}"""
+
+
+_V1_INVESTIGATE_PROMPT = """You are an experienced technical salesperson and scientific researcher investigating ONE opportunity for **{manufacturer} {family}**.
+Product Profile:
+{profile_summary}
+
+Opportunity ID: `{opportunity_id}`
+Researcher: **{name}** | Lab: **{laboratory}** | Institution: **{institution}**
+Programme: **{programme}** | Discovery Strategy: `{strategy}`
+Initial Signal: {initial_signal}
+Seed URLs: {seed_urls}
+{cutoff_note}
+
+### Mandatory Hypothesis-Driven Cross-Questioning Loop
+1. **Establish what is known** and form:
+   - Scientific hypothesis (materials, device/sample workflow, limitations)
+   - Product capability hypothesis (specific model/configuration from the profile above, NOT a generic catalog)
+   - Commercial acquisition hypothesis (why new/incremental equipment may be needed now)
+2. **Iterate with targeted follow-up questions (up to 10-12 tool calls):**
+   - Use `scientra_search_author_publications` (to disambiguate the researcher in OpenAlex and inspect their real papers without name collisions).
+   - Use `scientra_web_search` + `scientra_fetch_source` + `scientra_read_source` (with `keywords`) to inspect lab pages, recruitment ads, grants, consortium roles (funding hub vs spoke vs equipment destination), and relocation history (equipment at a previous institution does NOT satisfy new-lab demand).
+   - **Actively search for contradictory evidence:** existing equivalent lab equipment, indigenous in-house equipment building, already-awarded tenders, or adequate shared facilities.
+   - **Record your reasoning steps** using `scientra_record_decision` (`opportunity_id="{opportunity_id}"`) whenever a search reveals an uncertainty, changes your hypothesis, or resolves a question!
+3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `disqualifying_evidence`).
+4. **Stop** when new evidence no longer materially changes the opportunity or your budget is nearly reached, and return ONLY a JSON object:
+{{
+  "researcher_name": "...",
+  "researcher_role": "...",
+  "openalex_author_id": "...",
+  "contact_info": "...",
+  "laboratory": "...",
+  "institution": "...",
+  "previous_institution": "...",
+  "relocation_detected": false,
+  "consortium_roles": {{"funding_hub": "", "spoke_institution": "", "purchasing_organization": "", "equipment_destination": ""}},
+  "research_programme": "...",
+  "materials_and_objectives": "...",
+  "existing_experimental_processes": "...",
+  "scientific_requirements_or_limitations": "...",
+  "proposed_manufacturer_configuration": "...",
+  "expected_experimental_benefits": "...",
+  "alternative_approaches": "...",
+  "technical_qualification": "supported_match | plausible_hypothesis | insufficient_evidence | incompatible",
+  "emerging_demand_hypothesis": "...",
+  "existing_equipment_and_facility_access": "...",
+  "incremental_equipment_rationale": "...",
+  "funding_and_financial_pathway": "...",
+  "commercial_timing": "...",
+  "acquisition_strategy": "buy_turnkey | indigenous_build | upgrade_component | shared_facility | outsource | unknown",
+  "recommended_sales_action": "specific scientifically-informed next step"
+}}"""
+
+
+def _extract_json_obj(text: str) -> dict[str, Any]:
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    if not m:
+        return {}
+    try:
+        parsed = json.loads(m.group(0))
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _run_subprocess_workers(
+    *,
+    seeds: list[OpportunitySeed],
+    stage: str,
+    profile: ProductCapabilityProfile,
+    out_dir: Path,
+    tasks: TaskStore,
+    ledger: ResourceLedger,
+    before_date: str | None,
+    max_workers: int,
+    max_iters: int,
+    timeout_s: float,
+) -> dict[str, dict[str, Any]]:
+    """Run screening or hypothesis-driven investigation in isolated subprocess workers."""
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    runner_script = Path(__file__).resolve().parent / "hermes_runner.py"
+    profile_summary = profile.to_prompt_summary(max_chars=1600)
+    cutoff_note = (
+        f"HISTORICAL CUTOFF ({before_date}): Use ONLY evidence dated on or before {before_date}. "
+        f"Exclude any papers, grants, awards, or tenders dated after {before_date}."
+        if before_date
+        else ""
+    )
+
+    results: dict[str, dict[str, Any]] = {}
+    queue = list(seeds)
+    active: list[tuple[OpportunitySeed, str, subprocess.Popen[bytes], float, Path, Path]] = []
+
+    def _launch(seed: OpportunitySeed) -> None:
+        key = seed.opportunity_id
+        name = seed.researcher_name or seed.laboratory or seed.institution
+        if stage == "investigate":
+            existing = tasks.ensure_task(key, name, seed.institution)
+            if existing["status"] in ("completed", "screen_rejected"):
+                results[key] = {"skipped_resumed": True, "status": existing["status"]}
+                return
+            tasks.mark_running(key)
+        else:
+            existing = tasks.ensure_task(key, name, seed.institution)
+            if existing["status"] != "pending":
+                results[key] = {"verdict": "reject" if existing["status"] == "screen_rejected" else "pass", "resumed": True}
+                return
+
+        if stage == "screen":
+            prompt = _V1_SCREEN_PROMPT.format(
+                manufacturer=profile.manufacturer,
+                family=profile.product_family,
+                profile_summary=profile_summary,
+                name=name,
+                laboratory=seed.laboratory or "Unspecified",
+                institution=seed.institution,
+                programme=seed.project_or_programme or "Unspecified",
+                initial_signal=seed.initial_signal or "None",
+                seed_urls=", ".join(seed.seed_urls[:3]) or "None",
+                cutoff_note=cutoff_note,
+            )
+        else:
+            prompt = _V1_INVESTIGATE_PROMPT.format(
+                manufacturer=profile.manufacturer,
+                family=profile.product_family,
+                profile_summary=profile_summary,
+                opportunity_id=key,
+                name=name,
+                laboratory=seed.laboratory or "Unspecified",
+                institution=seed.institution,
+                programme=seed.project_or_programme or "Unspecified",
+                strategy=seed.discovery_strategy,
+                initial_signal=seed.initial_signal or "None",
+                seed_urls=", ".join(seed.seed_urls[:4]) or "None",
+                cutoff_note=cutoff_note,
+            )
+
+        spec_p = worker_dir / f"{key}.{stage}.spec.json"
+        prog_p = worker_dir / f"{key}.{stage}.progress.json"
+        res_p = worker_dir / f"{key}.{stage}.result.json"
+        for p in (prog_p, res_p):
+            if p.exists():
+                p.unlink()
+        spec_p.write_text(
+            json.dumps(
+                {
+                    "out_dir": str(out_dir),
+                    "stage": stage,
+                    "candidate": {
+                        "name": name,
+                        "institution": seed.institution,
+                        "seed_url": seed.seed_urls[0] if seed.seed_urls else "",
+                    },
+                    "product_key": profile.product_key,
+                    "product_summary": profile_summary,
+                    "custom_prompt": prompt,
+                    "before_date": before_date,
+                    "max_iters": max_iters,
+                    "progress_path": str(prog_p),
+                    "result_path": str(res_p),
+                }
+            ),
+            encoding="utf-8",
+        )
+        proc = subprocess.Popen(
+            [sys.executable, str(runner_script), "--worker-json", str(spec_p)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        active.append((seed, key, proc, time.monotonic(), prog_p, res_p))
+
+    while queue or active:
+        while queue and len(active) < max_workers:
+            _launch(queue.pop(0))
+        still_active = []
+        for seed, key, proc, started, prog_p, res_p in active:
+            rc = proc.poll()
+            elapsed = time.monotonic() - started
+            if rc is None and elapsed <= timeout_s:
+                still_active.append((seed, key, proc, started, prog_p, res_p))
+                continue
+            terminated_pid: int | None = None
+            if rc is None:
+                terminated_pid = proc.pid
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            res_data: dict[str, Any] = {}
+            if res_p.exists():
+                try:
+                    res_data = json.loads(res_p.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    pass
+            elif prog_p.exists():
+                try:
+                    res_data = json.loads(prog_p.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    pass
+
+            gw = res_data.get("gateway_stats") or {}
+            ledger.record(
+                stage=f"waterfall_{stage}",
+                strategy=seed.discovery_strategy,
+                opportunity_id=key,
+                metrics={
+                    "input_tokens": int(res_data.get("prompt_tokens") or 0),
+                    "output_tokens": int(res_data.get("completion_tokens") or 0),
+                    "total_tokens": int(res_data.get("total_tokens") or 0),
+                    "model_calls": int(res_data.get("api_calls") or 0),
+                    "parallel_search_calls": int(gw.get("parallel_search_calls") or 0),
+                    "parallel_extract_calls": int(gw.get("parallel_extract_calls") or 0),
+                    "exa_search_calls": int(gw.get("exa_search_calls") or 0),
+                    "openalex_calls": int(gw.get("openalex_search_calls") or 0),
+                    "direct_fetch_calls": int(gw.get("direct_fetch_calls") or 0),
+                    "cache_hits": int(gw.get("cache_hits") or 0),
+                    "failed_calls": int(gw.get("parallel_search_failures") or 0) + int(gw.get("openalex_failures") or 0) + int(gw.get("direct_fetch_failures") or 0),
+                    "cancelled_calls": 1 if terminated_pid is not None else 0,
+                    "execution_time_s": elapsed,
+                },
+            )
+            results[key] = res_data
+            if stage == "screen":
+                parsed = _extract_json_obj(str(res_data.get("final_response") or ""))
+                verdict = str(parsed.get("verdict") or "uncertain").lower()
+                reason = str(parsed.get("reason") or "")
+                results[key]["verdict"] = verdict
+                results[key]["reason"] = reason
+                if verdict == "reject":
+                    tasks.mark_finished(
+                        key,
+                        status="screen_rejected",
+                        api_calls=int(res_data.get("api_calls") or 0),
+                        total_tokens=int(res_data.get("total_tokens") or 0),
+                        prompt_tokens=int(res_data.get("prompt_tokens") or 0),
+                        completion_tokens=int(res_data.get("completion_tokens") or 0),
+                        elapsed_s=round(elapsed, 2),
+                        stop_reason="screen_rejected",
+                        error=reason[:200],
+                        terminated_pid=terminated_pid,
+                    )
+            else:
+                if terminated_pid is not None:
+                    st, sr = "incomplete", "worker_killed_timeout"
+                elif res_data.get("error"):
+                    st, sr = "failed", "exception"
+                elif res_data.get("completed"):
+                    st, sr = "completed", "completed"
+                else:
+                    st, sr = "incomplete", "max_iterations"
+                tasks.mark_finished(
+                    key,
+                    status=st,  # type: ignore[arg-type]
+                    api_calls=int(res_data.get("api_calls") or 0),
+                    total_tokens=int(res_data.get("total_tokens") or 0),
+                    prompt_tokens=int(res_data.get("prompt_tokens") or 0),
+                    completion_tokens=int(res_data.get("completion_tokens") or 0),
+                    elapsed_s=round(elapsed, 2),
+                    stop_reason=sr,
+                    error=res_data.get("error"),
+                    terminated_pid=terminated_pid,
+                )
+        active = still_active
+        if active:
+            time.sleep(0.3)
+    return results
+
+
+def _build_dossier(
+    *,
+    seed: OpportunitySeed,
+    profile: ProductCapabilityProfile,
+    inv_json: dict[str, Any],
+    inv_text: str,
+    val_report: CommercialValidationReport,
+    observations_list: list[dict[str, Any]],
+    decisions: list[Any],
+    sources: dict[str, dict[str, Any]],
+) -> OpportunityDossier:
+    """Assemble a complete customer-facing OpportunityDossier from all waterfall levels."""
+    ob = val_report.outreach_breakdown or {}
+    outreach_bd = OutreachPriorityBreakdown(
+        scientific_and_product_compatibility=int(ob.get("scientific_and_product_compatibility", 0)),
+        emerging_research_activity=int(ob.get("emerging_research_activity", 0)),
+        proposed_equipment_value=int(ob.get("proposed_equipment_value", 0)),
+        engagement_relevance_and_timing=int(ob.get("engagement_relevance_and_timing", 0)),
+    )
+    cr = inv_json.get("consortium_roles") or {}
+    consortium = ConsortiumRoles(
+        funding_hub=str(cr.get("funding_hub") or ""),
+        spoke_institution=str(cr.get("spoke_institution") or ""),
+        purchasing_organization=str(cr.get("purchasing_organization") or ""),
+        equipment_destination=str(cr.get("equipment_destination") or ""),
+    )
+
+    temp_ev: list[TemporalEvidence] = []
+    for obs in observations_list[:15]:
+        sid = str(obs.get("source_id") or "")
+        src = sources.get(sid) or {}
+        temp_ev.append(
+            TemporalEvidence(
+                source_id=sid,
+                source_url=str(obs.get("source_url") or src.get("url") or ""),
+                source_type=str(obs.get("source_route") or src.get("route") or ""),
+                supporting_passage=str(obs.get("quote") or ""),
+                researcher_attribution=seed.researcher_name,
+                institution_attribution=seed.institution,
+                document_date=obs.get("source_date"),
+                retrieval_date=str(obs.get("retrieved_at") or src.get("retrieved_at") or ""),
+                evidence_scope="partial_text" if sid else "snippet",
+                claim_kind="observed_fact",
+                confidence=val_report.evidence_confidence,
+            )
+        )
+
+    tq = str(inv_json.get("technical_qualification") or "insufficient_evidence")
+    if tq not in ("supported_match", "plausible_hypothesis", "insufficient_evidence", "incompatible"):
+        tq = "plausible_hypothesis" if val_report.breakdown.scientific_product_compatibility >= 12 else "insufficient_evidence"
+
+    elig = "eligible"
+    if val_report.procurement_stage in ("purchased_or_installed", "supplier_selected"):
+        elig = "ineligible_completed"
+    elif val_report.acquisition_strategy == "indigenous_build":
+        elig = "ineligible_indigenous"
+    elif val_report.procurement_stage == "formal_procurement":
+        elig = "late_stage_tender"
+    elif val_report.assessment_status == "incomplete":
+        elig = "unresolved"
+
+    return OpportunityDossier(
+        opportunity_id=seed.opportunity_id,
+        account_key=seed.account_key,
+        product_key=profile.product_key,
+        discovery_strategy=seed.discovery_strategy,
+        researcher_name=str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution),
+        researcher_role=str(inv_json.get("researcher_role") or "Principal Investigator"),
+        openalex_author_id=str(inv_json.get("openalex_author_id") or ""),
+        contact_info=str(inv_json.get("contact_info") or ""),
+        laboratory=str(inv_json.get("laboratory") or seed.laboratory or ""),
+        institution=str(inv_json.get("institution") or seed.institution),
+        institution_category=seed.institution_category or classify_institution_category(seed.institution),
+        consortium_roles=consortium,
+        previous_institution=str(inv_json.get("previous_institution") or ""),
+        relocation_detected=bool(inv_json.get("relocation_detected", False)),
+        research_programme=str(inv_json.get("research_programme") or seed.project_or_programme or ""),
+        materials_and_objectives=str(inv_json.get("materials_and_objectives") or ""),
+        existing_experimental_processes=str(inv_json.get("existing_experimental_processes") or ""),
+        scientific_requirements_or_limitations=str(inv_json.get("scientific_requirements_or_limitations") or ""),
+        proposed_manufacturer_configuration=str(inv_json.get("proposed_manufacturer_configuration") or ""),
+        expected_experimental_benefits=str(inv_json.get("expected_experimental_benefits") or ""),
+        alternative_approaches=str(inv_json.get("alternative_approaches") or ""),
+        technical_qualification=tq,  # type: ignore[arg-type]
+        emerging_demand_hypothesis=str(inv_json.get("emerging_demand_hypothesis") or seed.initial_signal),
+        existing_equipment_and_facility_access=str(inv_json.get("existing_equipment_and_facility_access") or ""),
+        incremental_equipment_rationale=str(inv_json.get("incremental_equipment_rationale") or ""),
+        funding_and_financial_pathway=str(inv_json.get("funding_and_financial_pathway") or ""),
+        commercial_timing=str(inv_json.get("commercial_timing") or ""),
+        acquisition_strategy=val_report.acquisition_strategy,  # type: ignore[arg-type]
+        procurement_stage=val_report.procurement_stage,  # type: ignore[arg-type]
+        outreach_priority_score=val_report.outreach_priority_score or outreach_bd.total,
+        outreach_priority_breakdown=outreach_bd,
+        buying_confidence_score=val_report.buying_potential_score,
+        buying_confidence_breakdown=val_report.breakdown,
+        applied_cap=val_report.applied_cap,
+        applied_cap_reasons=list(val_report.applied_cap_reasons),
+        evidence_confidence=val_report.evidence_confidence,
+        commercial_eligibility=elig,  # type: ignore[arg-type]
+        commercial_disposition=val_report.commercial_disposition,
+        supporting_evidence=list(val_report.supporting_evidence),
+        contradictory_evidence=list(val_report.contradictory_evidence),
+        remaining_uncertainties=list(val_report.outstanding_questions),
+        temporal_evidence=temp_ev,
+        decision_journal=decisions,
+        recommended_sales_action=str(inv_json.get("recommended_sales_action") or val_report.recommended_sales_action),
+    )
+
+
+def run_scientra_v1_pipeline(
+    *,
+    brochure_path: str | Path,
+    product_key: str,
+    out_dir: Path,
+    geography: str = "India",
+    before_date: str | None = None,
+    strategies: tuple[DiscoveryStrategy, ...] = (
+        "emerging_demand_first",
+        "researcher_first",
+        "funding_first",
+        "infrastructure_first",
+        "agent_generated",
+    ),
+    seeds_override: list[OpportunitySeed] | None = None,
+    exclude_candidates: set[str] | None = None,
+    max_candidates: int = 20,
+    max_workers: int = 3,
+    worker_timeout: float = 160.0,
+    skip_screen: bool = False,
+    allow_reinvestigate: bool = True,
+) -> dict[str, Any]:
+    """Canonical end-to-end Scientra V1 brochure-to-intelligence pipeline."""
+    t0 = time.time()
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ledger = ResourceLedger(out_dir / "resource_ledger.json")
+
+    # 1. Product Intelligence Layer
+    t_prof = time.time()
+    profile = build_product_profile_from_brochure(
+        brochure_path,
+        product_key=product_key,
+        cache_dir=out_dir / "product_profiles",
+        use_llm=True,
+    )
+    (out_dir / "product_profile.json").write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    ledger.record(stage="product_intelligence", metrics={"execution_time_s": time.time() - t_prof})
+
+    # Initialize Hermes & runtime
+    AIAgent, registry = _init_hermes()
+    endpoint, api_key, model, observations, tasks, provider, web, gateway = _build_runtime(
+        out_dir, before_date=before_date
+    )
+    register_scientra_tools(registry, gateway)
+    decision_journal = DecisionJournalStore(out_dir / "decision_journal.json")
+
+    try:
+        # 2. Level 1 — Adaptive Broad Hybrid Discovery
+        if seeds_override is not None:
+            seeds = list(seeds_override)
+            planner_res = PlannerResult(seeds=seeds, strategies_executed=["override"], strategy_yields={"override": len(seeds)})
+        else:
+            planner_res = run_adaptive_planner(
+                profile=profile,
+                gateway=gateway,
+                AIAgent=AIAgent,
+                endpoint=endpoint,
+                api_key=api_key,
+                model=model,
+                geography=geography,
+                before_date=before_date,
+                exclude_candidates=exclude_candidates,
+                strategies=strategies,
+                target_min_seeds=max(16, max_candidates),
+            )
+            seeds = planner_res.seeds
+            ledger.record(
+                stage="level_1_discovery",
+                metrics={
+                    "input_tokens": planner_res.prompt_tokens,
+                    "output_tokens": planner_res.completion_tokens,
+                    "total_tokens": planner_res.total_tokens,
+                    "model_calls": planner_res.api_calls,
+                    "execution_time_s": planner_res.elapsed_s,
+                },
+            )
+    finally:
+        provider.close()
+
+    (out_dir / "planner_result.json").write_text(planner_res.model_dump_json(indent=2), encoding="utf-8")
+    selected_seeds = seeds[:max_candidates]
+
+    # 3. Level 2 — Technical Screening
+    if not skip_screen and selected_seeds:
+        screen_res = _run_subprocess_workers(
+            seeds=selected_seeds,
+            stage="screen",
+            profile=profile,
+            out_dir=out_dir,
+            tasks=tasks,
+            ledger=ledger,
+            before_date=before_date,
+            max_workers=max_workers,
+            max_iters=4,
+            timeout_s=55.0,
+        )
+        promoted_seeds = [
+            s for s in selected_seeds
+            if screen_res.get(s.opportunity_id, {}).get("verdict") != "reject"
+        ]
+    else:
+        promoted_seeds = selected_seeds
+
+    # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
+    inv_results: dict[str, dict[str, Any]] = {}
+    if promoted_seeds:
+        inv_results = _run_subprocess_workers(
+            seeds=promoted_seeds,
+            stage="investigate",
+            profile=profile,
+            out_dir=out_dir,
+            tasks=tasks,
+            ledger=ledger,
+            before_date=before_date,
+            max_workers=max_workers,
+            max_iters=16,
+            timeout_s=worker_timeout,
+        )
+
+    # Reload persisted observations, decisions, and sources
+    observations._load()
+    decision_journal._load()
+    all_sources = {**web.sources, **_rehydrate_sources(out_dir / "journal")}
+
+    # 5. Level 5 — Independent Commercial Validation (with bounded backward reinvestigation)
+    dossiers: list[OpportunityDossier] = []
+    profile_summary = profile.to_prompt_summary(max_chars=1400)
+
+    for seed in promoted_seeds:
+        key = seed.opportunity_id
+        inv_raw = inv_results.get(key) or {}
+        inv_text = str(inv_raw.get("final_response") or "")
+        inv_json = _extract_json_obj(inv_text)
+        name = str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution)
+        ckey = _candidate_key(name, seed.institution)
+        cand_obs = observations.candidates.get(ckey, {}).get("observations", [])
+        if not cand_obs:
+            # Also check by opportunity key
+            cand_obs = observations.candidates.get(_candidate_key(seed.researcher_name or seed.laboratory or seed.institution, seed.institution), {}).get("observations", [])
+
+        obs_lines = [
+            f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
+            for o in cand_obs[:10]
+        ]
+        prior_summary = (
+            f"Opportunity ID: {key} | Strategy: {seed.discovery_strategy}\n"
+            f"Initial Signal: {seed.initial_signal}\n"
+            f"Investigation Summary:\n{inv_text[:2000]}\n\n"
+            f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines)
+        )
+
+        v_res = validate_candidate(
+            candidate_key=ckey,
+            name=name,
+            institution=seed.institution,
+            product_key=profile.product_key,
+            prior_summary=prior_summary,
+            out_dir=out_dir,
+            before_date=before_date,
+            allow_reinvestigate=allow_reinvestigate,
+            product_summary_override=profile_summary,
+            manufacturer_override=profile.manufacturer,
+            family_override=profile.product_family,
+        )
+        vgw = v_res.get("gateway_stats") or {}
+        ledger.record(
+            stage="level_5_validation",
+            strategy=seed.discovery_strategy,
+            opportunity_id=key,
+            metrics={
+                "total_tokens": int(v_res.get("total_tokens") or 0),
+                "model_calls": int(v_res.get("api_calls") or 0),
+                "parallel_search_calls": int(vgw.get("parallel_search_calls") or 0),
+                "openalex_calls": int(vgw.get("openalex_search_calls") or 0),
+                "direct_fetch_calls": int(vgw.get("direct_fetch_calls") or 0),
+                "execution_time_s": float(v_res.get("elapsed_s") or 0.0),
+            },
+        )
+        val_report = CommercialValidationReport.model_validate(v_res["report"])
+        decisions = decision_journal.for_opportunity(key)
+        dossier = _build_dossier(
+            seed=seed,
+            profile=profile,
+            inv_json=inv_json,
+            inv_text=inv_text,
+            val_report=val_report,
+            observations_list=cand_obs,
+            decisions=decisions,
+            sources=all_sources,
+        )
+        dossiers.append(dossier)
+
+    # 6. Level 6 — Final Categorization & Persistence
+    dossiers.sort(
+        key=lambda d: (d.buying_confidence_score or 0, d.outreach_priority_score),
+        reverse=True,
+    )
+    (out_dir / "dossiers.json").write_text(
+        json.dumps([d.model_dump(mode="json") for d in dossiers], indent=2),
+        encoding="utf-8",
+    )
+
+    excluded_count = 0
+    excl_path = out_dir / "excluded_sources.jsonl"
+    if excl_path.exists():
+        excluded_count = sum(1 for ln in excl_path.read_text(encoding="utf-8").splitlines() if ln.strip())
+
+    report = {
+        "product_key": profile.product_key,
+        "manufacturer": profile.manufacturer,
+        "product_family": profile.product_family,
+        "geography": geography,
+        "before_date": before_date,
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "strategies_executed": planner_res.strategies_executed,
+        "strategy_yields": planner_res.strategy_yields,
+        "institutional_coverage": planner_res.institutional_coverage,
+        "missing_institution_categories": planner_res.missing_institution_categories,
+        "raw_seeds": len(seeds),
+        "screened_in": len(promoted_seeds),
+        "dossiers_total": len(dossiers),
+        "high_outreach_priority": [
+            d.opportunity_id for d in dossiers
+            if d.outreach_priority_score >= 70 and d.commercial_eligibility == "eligible"
+        ],
+        "qualified_buying_80_plus": [
+            d.opportunity_id for d in dossiers
+            if (d.buying_confidence_score or 0) >= 80 and d.commercial_disposition == "pursue_now"
+        ],
+        "emerging_unconfirmed": [
+            d.opportunity_id for d in dossiers
+            if 50 <= (d.buying_confidence_score or 0) < 80 and d.commercial_eligibility == "eligible"
+        ],
+        "scientific_prospects": [
+            d.opportunity_id for d in dossiers if d.procurement_stage == "scientific_prospect"
+        ],
+        "watchlist_or_unresolved": [
+            d.opportunity_id for d in dossiers if d.procurement_stage == "watchlist_or_unresolved"
+        ],
+        "rejected_or_late_stage": [
+            d.opportunity_id for d in dossiers
+            if d.commercial_disposition == "disqualify"
+            or d.procurement_stage in ("formal_procurement", "supplier_selected", "purchased_or_installed", "commercially_inaccessible_or_incompatible")
+        ],
+        "post_cutoff_sources_excluded": excluded_count,
+        "decision_journal_entries": len(decision_journal.records),
+        "resource_ledger": ledger.data,
+        "dossiers": [d.model_dump(mode="json") for d in dossiers],
+    }
+    (out_dir / "pipeline_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Scientra V1 Canonical Research Pipeline")
+    parser.add_argument("--brochure", required=True, help="Path to manufacturer brochure PDF/HTML")
+    parser.add_argument("--product-key", required=True, help="Product key identifier (e.g. prevac_mbe)")
+    parser.add_argument("--out-dir", required=True, help="Output directory for artifacts and ledger")
+    parser.add_argument("--geography", default="India")
+    parser.add_argument("--before-date", default=None, help="Historical cutoff YYYY-MM-DD")
+    parser.add_argument("--max-candidates", type=int, default=16)
+    parser.add_argument("--max-workers", type=int, default=3)
+    parser.add_argument("--worker-timeout", type=float, default=160.0)
+    parser.add_argument("--skip-screen", action="store_true")
+    args = parser.parse_args()
+
+    rep = run_scientra_v1_pipeline(
+        brochure_path=args.brochure,
+        product_key=args.product_key,
+        out_dir=Path(args.out_dir),
+        geography=args.geography,
+        before_date=args.before_date,
+        max_candidates=args.max_candidates,
+        max_workers=args.max_workers,
+        worker_timeout=args.worker_timeout,
+        skip_screen=args.skip_screen,
+    )
+    print(
+        f"DONE product={rep['product_key']} elapsed={rep['elapsed_seconds']}s | "
+        f"seeds={rep['raw_seeds']} screened={rep['screened_in']} dossiers={rep['dossiers_total']} | "
+        f"qualified_80+={len(rep['qualified_buying_80_plus'])} outreach_70+={len(rep['high_outreach_priority'])} | "
+        f"tokens={rep['resource_ledger']['totals']['total_tokens']}"
+    )
+
+
+if __name__ == "__main__":
+    main()

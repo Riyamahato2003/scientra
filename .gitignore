@@ -27,6 +27,7 @@
 /evaluations/integrated_product/
 /evaluations/scientific_intelligence/
 /evaluations/adversarial_results/
+/evaluations/v1_runs/
 /work/
 /.playwright-cli/
 /frontend/.next.*/

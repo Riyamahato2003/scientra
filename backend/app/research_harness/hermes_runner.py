@@ -21,7 +21,6 @@ if _BACKEND_ROOT not in sys.path:
 _HERMES_ROOT = "/Users/devayushrout/.hermes/hermes-agent"
 if _HERMES_ROOT not in sys.path:
     sys.path.insert(0, _HERMES_ROOT)
-import hermes_bootstrap  # noqa: F401
 
 from app.commercial.adaptive_qualification import qualify_commercial_observations
 from app.cp5.evidence import Journal
@@ -36,6 +35,7 @@ from app.research_harness.hermes_gateway import (
     _candidate_key,
     register_scientra_tools,
 )
+from app.research_harness.opportunity_models import DecisionJournalStore
 from app.research_harness.web import HermesProvider, Limits, WebResearch, public_url
 
 PRODUCT_SPECS: dict[str, dict[str, str]] = {
@@ -146,11 +146,22 @@ def _load_env(path: str) -> dict[str, str]:
 
 
 def _init_hermes(progress_path: Path | None = None):
+    import glob
+    import socket
+    import types
+
     os.environ["HERMES_API_TIMEOUT"] = "45"
     hermes_root = Path("/Users/devayushrout/.hermes/hermes-agent")
     if str(hermes_root) not in sys.path:
         sys.path.insert(0, str(hermes_root))
-    import hermes_bootstrap  # noqa: F401
+    for sp in glob.glob("/Users/devayushrout/.hermes/installs/*/environments/*/venv/lib/python*/site-packages"):
+        if sp not in sys.path:
+            sys.path.append(sp)
+    if "hermes_bootstrap" not in sys.modules:
+        hb = types.ModuleType("hermes_bootstrap")
+        hb._happy_eyeballs_create_connection = socket.create_connection  # type: ignore[attr-defined]
+        hb.apply_windows_utf8_bootstrap = lambda: None  # type: ignore[attr-defined]
+        sys.modules["hermes_bootstrap"] = hb
     from run_agent import AIAgent
     from tools.registry import registry
 
@@ -256,6 +267,8 @@ def _build_runtime(out_dir: Path, *, before_date: str | None = None):
 
     observations = ObservationStore(out_dir / "observations.json")
     tasks = TaskStore(out_dir / "tasks.json")
+    decision_journal = DecisionJournalStore(out_dir / "decision_journal.json")
+    excluded_log_path = out_dir / "excluded_sources.jsonl"
     direct_budget = SharedCallBudget(400)
     parallel_budget = SharedCallBudget(300)
     parallel_client = ParallelClient(api_key=scientra_env["PARALLEL_API_KEY"], budget=parallel_budget)
@@ -268,7 +281,12 @@ def _build_runtime(out_dir: Path, *, before_date: str | None = None):
 
     direct = DirectFetcher(budget=direct_budget, max_bytes=8_000_000, max_redirects=3, transport=transport)
     search_budget = SharedSearchBudget(600, openalex_limit=250, provider_limit=350)
-    alex = OpenAlexClient(budget=search_budget, max_retries=1, timeout=15)
+    alex = OpenAlexClient(
+        budget=search_budget,
+        api_key=scientra_env.get("OPENALEX_API_KEY"),
+        max_retries=1,
+        timeout=15,
+    )
     web = WebResearch(
         provider,
         journal,
@@ -288,6 +306,9 @@ def _build_runtime(out_dir: Path, *, before_date: str | None = None):
         observations=observations,
         parallel_client=parallel_client,
         before_date=before_date,
+        openalex_client=alex,
+        decision_journal=decision_journal,
+        excluded_log_path=excluded_log_path,
     )
     return endpoint, api_key, model, observations, tasks, provider, web, gateway
 
@@ -306,16 +327,19 @@ def run_worker_subprocess(spec_path: Path) -> None:
     AIAgent, registry = _init_hermes(progress_path)
     endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(out_dir, before_date=before_date)
     register_scientra_tools(registry, gateway)
-    spec = PRODUCT_SPECS[product_key]
-    prompt_tmpl = SCREEN_PROMPT if stage == "screen" else INVESTIGATE_PROMPT
-    prompt = prompt_tmpl.format(
-        manufacturer=spec["manufacturer"],
-        family=spec["family"],
-        product_summary=spec["summary"],
-        name=cand["name"],
-        institution=cand["institution"],
-        seed_url=cand.get("seed_url", ""),
-    )
+    spec = PRODUCT_SPECS.get(product_key, {"manufacturer": product_key, "family": product_key, "summary": ""})
+    if cfg.get("custom_prompt"):
+        prompt = str(cfg["custom_prompt"])
+    else:
+        prompt_tmpl = SCREEN_PROMPT if stage == "screen" else INVESTIGATE_PROMPT
+        prompt = prompt_tmpl.format(
+            manufacturer=spec["manufacturer"],
+            family=spec["family"],
+            product_summary=cfg.get("product_summary") or spec["summary"],
+            name=cand["name"],
+            institution=cand["institution"],
+            seed_url=cand.get("seed_url", ""),
+        )
     if before_date and stage == "investigate":
         prompt += (
             f"\n\nHISTORICAL BENCHMARK CUTOFF ({before_date}): Use ONLY evidence dated on or before {before_date}. "

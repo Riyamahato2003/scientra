@@ -32,12 +32,12 @@ Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}
    - Existing equivalent equipment in the researcher's own lab without a credible expansion/replacement need (`existing_equivalent_without_expansion=true`, max 39/100). NOTE: Existing *shared* equipment is NOT automatically a disqualifier if there is evidence of a distinct capability, access, configuration, or capacity requirement. Absence of equipment from a website is NOT evidence that it does not exist.
    - Scientific relevance without a credible future buying rationale (`scientific_relevance_without_buying_rationale=true`, max 49/100).
    - Emerging need with uncertain financial capacity (`uncertain_financial_capacity=true`, max 69/100). NOTE: Distinguish confirmed line-item equipment allocation from credible financial capacity; a public line-item equipment budget is NOT mandatory for an early-stage prospect if strong verified evidence supports a realistic purchasing pathway and emerging need.
+   - Indigenous equipment development (`indigenous_equipment_development=true`, max 25/100 for turnkey purchase): if the lab explicitly states an acquisition strategy to build/assemble indigenous equipment in-house rather than buying a turnkey system, set `indigenous_equipment_development=true` and `acquisition_strategy="indigenous_build"`. Distinguish buying turnkey (`buy_turnkey`), building in-house (`indigenous_build`), upgrading/components (`upgrade_component`), shared facility (`shared_facility`), or outsourcing (`outsource`).
+   - Consortiums & Relocations: verify whether the researcher relocated (previous-institution equipment does NOT satisfy new-lab demand) and distinguish funding hub vs spoke/equipment-destination institution.
    - Apply caps ONLY when their conditions are supported. Distinguish missing information from negative evidence, technical compatibility from emerging equipment requirement, existing shared facilities from confirmed adequate access, and scientific improvement hypotheses from actual purchasing intent.
-3. **Score out of 100** (heuristic commercial priority score — NOT a statistical purchase probability; strong scientific fit or funding MUST NOT override unfavourable timing):
-   - `scientific_product_compatibility` (0–20)
-   - `emerging_equipment_requirement` (0–30)
-   - `future_buying_potential_and_timing` (0–35)
-   - `financial_institutional_capacity` (0–15)
+3. **Dual Commercial Scoring (0–100 each, independent):**
+   - **Buying Confidence (`breakdown`, 0–100):** `scientific_product_compatibility` (0–20), `emerging_equipment_requirement` (0–30), `future_buying_potential_and_timing` (0–35), `financial_institutional_capacity` (0–15).
+   - **Sales Outreach Priority (`outreach_breakdown`, 0–100):** `scientific_and_product_compatibility` (0–30), `emerging_research_activity` (0–25), `proposed_equipment_value` (0–25), `engagement_relevance_and_timing` (0–20). A researcher with strong scientific fit and emerging research can have high outreach priority even if equipment budget is still uncertain.
 4. Assess `evidence_confidence` (`high | medium | low`), `disqualifying_evidence_status` (`clean | partial_concern | disqualified | unresolved`), and `outstanding_questions` **separately**.
 5. Choose `commercial_disposition`:
    - `pursue_now`: Future pre-procurement high-priority prospect (`score >= 80`, `evidence_confidence != "low"`, no disqualifier/tender cap).
@@ -60,9 +60,17 @@ Budget: finish searches within 3–4 tool calls so you ALWAYS output the JSON ob
       "financial_institutional_capacity": "..."
     }}
   }},
+  "outreach_breakdown": {{
+    "scientific_and_product_compatibility": 0,
+    "emerging_research_activity": 0,
+    "proposed_equipment_value": 0,
+    "engagement_relevance_and_timing": 0
+  }},
+  "acquisition_strategy": "buy_turnkey" | "indigenous_build" | "upgrade_component" | "shared_facility" | "outsource" | "unknown",
   "opportunity_stage_flags": {{
     "equipment_already_purchased": false,
     "supplier_already_selected": false,
+    "indigenous_equipment_development": false,
     "formal_tender_published_or_underway": false,
     "existing_equivalent_without_expansion": false,
     "scientific_relevance_without_buying_rationale": false,
@@ -113,6 +121,9 @@ def validate_candidate(
     out_dir: Path,
     before_date: str | None = None,
     allow_reinvestigate: bool = True,
+    product_summary_override: str | None = None,
+    manufacturer_override: str | None = None,
+    family_override: str | None = None,
 ) -> dict[str, Any]:
     """Run independent Hermes Commercial Intelligence Validator (+ at most 1 bounded reinvestigation)."""
     AIAgent, registry = _init_hermes()
@@ -120,13 +131,16 @@ def validate_candidate(
         out_dir, before_date=before_date
     )
     register_scientra_tools(registry, gateway)
-    spec = PRODUCT_SPECS[product_key]
+    spec = PRODUCT_SPECS.get(product_key, {"manufacturer": manufacturer_override or product_key, "family": family_override or product_key, "summary": product_summary_override or ""})
+    mfg = manufacturer_override or spec["manufacturer"]
+    fam = family_override or spec["family"]
+    psum = product_summary_override or spec["summary"]
 
     def _run_validator(summary_text: str, *, reinvestigated: bool) -> tuple[CommercialValidationReport, dict[str, Any]]:
         prompt = VALIDATOR_PROMPT.format(
-            manufacturer=spec["manufacturer"],
-            family=spec["family"],
-            product_summary=spec["summary"],
+            manufacturer=mfg,
+            family=fam,
+            product_summary=psum,
             name=name,
             institution=institution,
             prior_summary=summary_text[:3500],
@@ -207,9 +221,9 @@ def validate_candidate(
             and report.reinvestigation_instructions
         ):
             reinv_prompt = REINVESTIGATE_PROMPT.format(
-                manufacturer=spec["manufacturer"],
-                family=spec["family"],
-                product_summary=spec["summary"],
+                manufacturer=mfg,
+                family=fam,
+                product_summary=psum,
                 name=name,
                 institution=institution,
                 instructions=report.reinvestigation_instructions,

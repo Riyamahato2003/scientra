@@ -613,6 +613,7 @@ def qualify_commercial_observations(
 _OPPORTUNITY_CAPS: tuple[tuple[str, int], ...] = (
     ("equipment_already_purchased", 20),
     ("supplier_already_selected", 25),
+    ("indigenous_equipment_development", 25),
     ("formal_tender_published_or_underway", 39),
     ("existing_equivalent_without_expansion", 39),
     ("scientific_relevance_without_buying_rationale", 49),
@@ -675,6 +676,10 @@ class CommercialValidationReport(BaseModel):
     recommended_sales_action: str
     reinvestigation_instructions: str | None = None
     reinvestigated: bool = False
+    outreach_priority_score: int | None = Field(default=None, ge=0, le=100)
+    outreach_breakdown: dict[str, Any] = Field(default_factory=dict)
+    acquisition_strategy: str = "unknown"
+    procurement_stage: str = "watchlist_or_unresolved"
 
 
 def parse_validation_report(
@@ -752,14 +757,67 @@ def parse_validation_report(
     score = min(raw_score, applied_cap) if applied_cap is not None else raw_score
 
     # Fail-closed commercial invariants
+    if bool(flags.get("indigenous_equipment_development")):
+        acq_strategy = "indigenous_build"
+    else:
+        acq_strategy = str(raw.get("acquisition_strategy") or "unknown").lower()
+        if acq_strategy not in ("buy_turnkey", "indigenous_build", "upgrade_component", "shared_facility", "outsource", "unknown"):
+            acq_strategy = "unknown"
+
     if disq_st == "disqualified" or bool(flags.get("equipment_already_purchased")) or bool(flags.get("supplier_already_selected")):
         disp = "disqualify"
+    elif acq_strategy == "indigenous_build":
+        disp = "hold" if disp in ("pursue_now", "qualify_further") else disp
     elif applied_cap is not None and applied_cap <= 39 and disp in ("pursue_now", "qualify_further"):
         disp = "hold"
     elif disp == "pursue_now" and (score < 80 or conf == "low" or disq_st == "unresolved"):
         disp = "reinvestigate" if (not reinvestigated and score >= 50) else "qualify_further" if score >= 50 else "hold"
     if disp == "reinvestigate" and reinvestigated:
         disp = "qualify_further" if score >= 50 and conf != "low" else "hold"
+
+    # Score A — Sales Outreach Priority (30/25/25/20 = 100)
+    ob_raw = raw.get("outreach_breakdown")
+    if isinstance(ob_raw, dict) and ob_raw:
+        ob_compat = max(0, min(30, int(ob_raw.get("scientific_and_product_compatibility", 0))))
+        ob_act = max(0, min(25, int(ob_raw.get("emerging_research_activity", 0))))
+        ob_val = max(0, min(25, int(ob_raw.get("proposed_equipment_value", 0))))
+        ob_rel = max(0, min(20, int(ob_raw.get("engagement_relevance_and_timing", 0))))
+    else:
+        ob_compat = min(30, round(breakdown.scientific_product_compatibility * 1.5))
+        ob_act = min(25, round(breakdown.emerging_equipment_need * 0.85))
+        ob_val = 20 if breakdown.scientific_product_compatibility >= 14 else 12 if breakdown.scientific_product_compatibility >= 8 else 5
+        ob_rel = min(20, round(breakdown.commercial_timing * 0.57))
+    outreach_score = ob_compat + ob_act + ob_val + ob_rel
+    if bool(flags.get("equipment_already_purchased")) or bool(flags.get("supplier_already_selected")):
+        outreach_score = min(outreach_score, 25)
+    elif acq_strategy == "indigenous_build":
+        outreach_score = min(outreach_score, 35)
+    outreach_bd = {
+        "scientific_and_product_compatibility": ob_compat,
+        "emerging_research_activity": ob_act,
+        "proposed_equipment_value": ob_val,
+        "engagement_relevance_and_timing": ob_rel,
+    }
+
+    # Explicit commercial acquisition stage (§21)
+    if bool(flags.get("equipment_already_purchased")):
+        stage = "purchased_or_installed"
+    elif bool(flags.get("supplier_already_selected")):
+        stage = "supplier_selected"
+    elif bool(flags.get("formal_tender_published_or_underway")):
+        stage = "formal_procurement"
+    elif acq_strategy == "indigenous_build" or breakdown.scientific_product_compatibility <= 4:
+        stage = "commercially_inaccessible_or_incompatible"
+    elif score >= 80 and conf != "low" and disp == "pursue_now":
+        stage = "qualified_future_buying_opportunity"
+    elif score >= 65 and breakdown.emerging_equipment_need >= 18:
+        stage = "capability_or_specification_planning"
+    elif score >= 45 or outreach_score >= 60:
+        stage = "emerging_sales_opportunity"
+    elif breakdown.scientific_product_compatibility >= 10:
+        stage = "scientific_prospect"
+    else:
+        stage = "watchlist_or_unresolved"
 
     reinv = str(raw.get("reinvestigation_instructions") or "").strip() or None
     return CommercialValidationReport(
@@ -787,4 +845,8 @@ def parse_validation_report(
         recommended_sales_action=str(raw.get("recommended_sales_action") or "").strip() or "Verify missing signals before outreach.",
         reinvestigation_instructions=reinv,
         reinvestigated=reinvestigated,
+        outreach_priority_score=outreach_score,
+        outreach_breakdown=outreach_bd,
+        acquisition_strategy=acq_strategy,
+        procurement_stage=stage,
     )

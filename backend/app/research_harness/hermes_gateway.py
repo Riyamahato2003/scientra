@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterator, Literal
 
 from app.cp5.evidence import Journal, exact_quote
+from app.research_harness.opportunity_models import DecisionJournalStore, ResearchDecisionRecord
 from app.research_harness.web import WebResearch, evidence_navigation_preview, public_url
 
 OBSERVATION_DIMENSIONS = frozenset(
@@ -262,12 +263,18 @@ class ScientraRetrievalGateway:
         observations: ObservationStore,
         parallel_client: Any = None,
         before_date: str | None = None,
+        openalex_client: Any = None,
+        decision_journal: DecisionJournalStore | None = None,
+        excluded_log_path: Path | None = None,
     ) -> None:
         self.web = web
         self.journal = journal
         self.observations = observations
         self.parallel_client = parallel_client
         self.before_date = before_date
+        self.openalex_client = openalex_client
+        self.decision_journal = decision_journal
+        self.excluded_log_path = excluded_log_path
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, int] = {
@@ -286,18 +293,68 @@ class ScientraRetrievalGateway:
             "read_calls": 0,
             "observations_recorded": 0,
             "observations_rejected": 0,
+            "decisions_recorded": 0,
+            "post_cutoff_excluded": 0,
         }
+
+    def _log_excluded(self, *, url_or_id: str, reason: str, title: str = "", date_seen: str = "") -> None:
+        with self._lock:
+            self.stats["post_cutoff_excluded"] += 1
+        if self.excluded_log_path is None:
+            return
+        try:
+            self.excluded_log_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.excluded_log_path, "a", encoding="utf-8") as fh:
+                fh.write(
+                    json.dumps(
+                        {
+                            "url_or_id": url_or_id,
+                            "reason": reason,
+                            "title": title[:160],
+                            "date_seen": date_seen,
+                            "before_date": self.before_date,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+        except OSError:
+            pass
 
     def _allows_date(self, text: str | None) -> bool:
         if not self.before_date or not text:
             return True
         cutoff_year = int(self.before_date[:4])
+        cutoff_ym = self.before_date[:7]
         for m in re.findall(r"\b(20\d{2})\b", text):
             if int(m) > cutoff_year:
                 return False
         m_full = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
         if m_full and m_full.group(1) > self.before_date:
             return False
+        m_ym = re.search(r"\b(20\d{2})-(\d{2})\b", text)
+        if m_ym and f"{m_ym.group(1)}-{m_ym.group(2)}" > cutoff_ym:
+            return False
+        # DD-MM-YYYY or DD/MM/YYYY
+        for d_m, m_m, y_m in re.findall(r"\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b", text):
+            if f"{y_m}-{int(m_m):02d}-{int(d_m):02d}" > self.before_date:
+                return False
+        # Month YYYY (e.g. "July 2026", "18 May 2026")
+        months = {
+            "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+            "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+            "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+            "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+        }
+        for mon_str, y_str in re.findall(
+            r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+            r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(?:of\s+)?(20\d{2})\b",
+            text,
+            flags=re.IGNORECASE,
+        ):
+            mon_num = months.get(mon_str.lower())
+            if mon_num and f"{y_str}-{mon_num:02d}" > cutoff_ym:
+                return False
         return True
 
     def web_search(self, query: str) -> dict[str, Any]:
@@ -323,7 +380,19 @@ class ScientraRetrievalGateway:
                             continue
                         title = (h.title or "")[:160]
                         snippet = " ".join(h.excerpts)[:180]
-                        if self.before_date and not (self._allows_date(u) and self._allows_date(title) and self._allows_date(snippet)):
+                        pub_at = str(getattr(h, "published_at", "") or "")
+                        if self.before_date and not (
+                            self._allows_date(u)
+                            and self._allows_date(title)
+                            and self._allows_date(snippet)
+                            and self._allows_date(pub_at)
+                        ):
+                            self._log_excluded(
+                                url_or_id=u,
+                                reason="post_cutoff_web_search_hit",
+                                title=title,
+                                date_seen=pub_at,
+                            )
                             continue
                         self.web.discovered.add(u)
                         hits.append(
@@ -331,6 +400,8 @@ class ScientraRetrievalGateway:
                                 "url": u,
                                 "title": title,
                                 "snippet": snippet,
+                                "published_at": pub_at or None,
+                                "result_type": "search_snippet",
                             }
                         )
                     out = {"status": "ok", "provider": "parallel_keyed", "query": query, "hits": hits}
@@ -357,18 +428,76 @@ class ScientraRetrievalGateway:
         if res.get("status") != "ok":
             with self._lock:
                 self.stats["exa_search_failures"] += 1
+            return res
+        if self.before_date and isinstance(res.get("hits"), list):
+            kept = []
+            for h in res["hits"]:
+                u = str(h.get("url") or "")
+                t = str(h.get("title") or "")
+                sn = str(h.get("snippet") or "")
+                pa = str(h.get("published_at") or "")
+                if not (self._allows_date(u) and self._allows_date(t) and self._allows_date(sn) and self._allows_date(pa)):
+                    self._log_excluded(
+                        url_or_id=u,
+                        reason="post_cutoff_fallback_search_hit",
+                        title=t,
+                        date_seen=pa,
+                    )
+                    continue
+                kept.append(h)
+            res = {**res, "hits": kept}
         return res
 
     def openalex_search(self, query: str) -> dict[str, Any]:
         with self._lock:
             self.stats["openalex_search_calls"] += 1
+        if self.before_date and self.openalex_client is not None:
+            try:
+                resp = self.openalex_client.search_works(
+                    {
+                        "search": query,
+                        "to_publication_date": self.before_date,
+                        "institution_country_code": "IN",
+                        "per_page": 10,
+                    }
+                )
+                works = []
+                for h in resp.hits:
+                    meta = h.provider_metadata or {}
+                    pub_date = str(h.published_at or "")
+                    if pub_date and pub_date > self.before_date:
+                        continue
+                    works.append(
+                        {
+                            "work_id": meta.get("work_id"),
+                            "doi": meta.get("doi"),
+                            "title": h.title,
+                            "publication_date": pub_date or None,
+                            "publication_year": meta.get("publication_year"),
+                            "url": h.url,
+                            "abstract_excerpt": " ".join(h.excerpts)[:500],
+                        }
+                    )
+                return {"status": "ok", "provider": "openalex_cutoff", "query": query, "works": works}
+            except Exception:
+                pass
         res = self.web.search_openalex(query)
         if self.before_date and isinstance(res, dict) and isinstance(res.get("works"), list):
             cutoff_year = int(self.before_date[:4])
-            res = {
-                **res,
-                "works": [w for w in res["works"] if (w.get("publication_year") or 0) <= cutoff_year],
-            }
+            kept_works = []
+            for w in res["works"]:
+                pub_date = str(w.get("publication_date") or "")
+                pub_year = int(w.get("publication_year") or 0)
+                if (pub_date and pub_date > self.before_date) or (pub_year > cutoff_year):
+                    self._log_excluded(
+                        url_or_id=str(w.get("work_id") or w.get("doi") or w.get("title") or ""),
+                        reason="post_cutoff_openalex_work",
+                        title=str(w.get("title") or ""),
+                        date_seen=pub_date or str(pub_year),
+                    )
+                    continue
+                kept_works.append(w)
+            res = {**res, "works": kept_works}
         if res.get("cached"):
             with self._lock:
                 self.stats["cache_hits"] += 1
@@ -376,6 +505,130 @@ class ScientraRetrievalGateway:
             with self._lock:
                 self.stats["openalex_failures"] += 1
         return res
+
+    def search_author_publications(
+        self,
+        author_name: str,
+        institution: str = "",
+        author_id: str = "",
+        query: str = "",
+        per_page: int = 10,
+    ) -> dict[str, Any]:
+        """Resolve an OpenAlex author ID (disambiguated by institution) and retrieve their works."""
+        from app.research_harness.bidirectional_enrichment import verify_openalex_author
+
+        if self.openalex_client is None:
+            return {"status": "unavailable", "reason": "openalex_client_not_configured", "works": []}
+        resolved_id = author_id.strip()
+        verification: dict[str, Any] = {}
+        if not resolved_id:
+            with self._lock:
+                self.stats["openalex_search_calls"] += 1
+            try:
+                cands = self.openalex_client.search_authors(author_name, per_page=10)
+            except Exception as exc:
+                with self._lock:
+                    self.stats["openalex_failures"] += 1
+                return {"status": "error", "error": f"{type(exc).__name__}: {exc}", "works": []}
+            verification = verify_openalex_author(
+                cands,
+                target_name=author_name,
+                target_institution=institution,
+            )
+            if verification.get("status") != "verified" or not verification.get("author"):
+                return {
+                    "status": "author_unresolved",
+                    "verification": verification,
+                    "works": [],
+                    "hint": "Author identity could not be verified at the target institution; do not attribute unrelated works.",
+                }
+            resolved_id = str(verification["author"].get("author_id") or "")
+
+        req: dict[str, Any] = {
+            "author_id": resolved_id,
+            "per_page": max(1, min(25, int(per_page))),
+        }
+        if query.strip():
+            req["search"] = query.strip()
+        if self.before_date:
+            req["to_publication_date"] = self.before_date
+        with self._lock:
+            self.stats["openalex_search_calls"] += 1
+        try:
+            resp = self.openalex_client.search_works(req)
+        except Exception as exc:
+            with self._lock:
+                self.stats["openalex_failures"] += 1
+            return {"status": "error", "author_id": resolved_id, "error": f"{type(exc).__name__}: {exc}", "works": []}
+
+        works = []
+        for h in resp.hits:
+            meta = h.provider_metadata or {}
+            pub_date = str(h.published_at or "")
+            if self.before_date and pub_date and pub_date > self.before_date:
+                self._log_excluded(
+                    url_or_id=str(meta.get("work_id") or h.url),
+                    reason="post_cutoff_author_work",
+                    title=h.title,
+                    date_seen=pub_date,
+                )
+                continue
+            works.append(
+                {
+                    "work_id": meta.get("work_id"),
+                    "doi": meta.get("doi"),
+                    "title": h.title,
+                    "publication_date": pub_date or None,
+                    "publication_year": meta.get("publication_year"),
+                    "url": h.url,
+                    "abstract_excerpt": " ".join(h.excerpts)[:600],
+                    "result_type": "scholarly_metadata_and_abstract",
+                }
+            )
+        return {
+            "status": "ok",
+            "author_id": resolved_id,
+            "verification_status": verification.get("status", "explicit_id"),
+            "works": works,
+        }
+
+    def record_decision(
+        self,
+        *,
+        opportunity_id: str,
+        step_index: int = 1,
+        evidence_obtained: str,
+        outstanding_uncertainty: str,
+        selected_follow_up_question: str,
+        tool_used: str,
+        search_objective: str,
+        source_references: list[str] | None = None,
+        outcome: Literal["supported", "contradicted", "unresolved"] = "unresolved",
+        resulting_decision: Literal[
+            "continue", "deepen", "switch_strategy", "deprioritize", "terminate", "promote"
+        ] = "continue",
+        rationale: str = "",
+    ) -> dict[str, Any]:
+        """Persist an inspectable research decision record for the hypothesis-driven loop."""
+        if self.decision_journal is None:
+            return {"status": "unavailable", "reason": "decision_journal_not_configured"}
+        rec = ResearchDecisionRecord(
+            opportunity_id=opportunity_id,
+            step_index=int(step_index),
+            evidence_obtained=evidence_obtained[:600],
+            outstanding_uncertainty=outstanding_uncertainty[:400],
+            selected_follow_up_question=selected_follow_up_question[:400],
+            tool_used=tool_used[:80],
+            search_objective=search_objective[:400],
+            source_references=[str(s)[:300] for s in (source_references or [])[:10]],
+            outcome=outcome,
+            resulting_decision=resulting_decision,
+            rationale=rationale[:500],
+        )
+        out = self.decision_journal.append(rec)
+        with self._lock:
+            self.stats["decisions_recorded"] += 1
+        return out
 
     def fetch_source(self, url: str, route: Literal["direct", "provider"] = "direct") -> dict[str, Any]:
         if route == "direct":
@@ -560,10 +813,16 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
         override=True,
         schema={
             "name": "scientra_web_search",
-            "description": "Search the general public web (official .ac.in/.res.in pages, grants, lab facilities, procurement disqualifiers). Never falls back to OpenAlex.",
+            "description": (
+                "Search the general public web (official .ac.in/.res.in pages, recruitment ads, grants, "
+                "lab facilities, consortiums, relocation notices, and procurement disqualifiers). "
+                "Returns search_snippet results (NOT primary full text) with URL, title, snippet, and published_at when known. "
+                "Follow up with scientra_fetch_source + scientra_read_source to inspect primary content. "
+                "On failure, returns status != 'ok' (never silently succeeds)."
+            ),
             "parameters": {
                 "type": "object",
-                "properties": {"query": {"type": "string", "description": "3-30 word search query."}},
+                "properties": {"query": {"type": "string", "description": "3-30 word targeted search query."}},
                 "required": ["query"],
             },
         },
@@ -575,7 +834,12 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
         override=True,
         schema={
             "name": "scientra_openalex_search",
-            "description": "Search OpenAlex scholarly publications (India) to discover recent experimental papers and authors.",
+            "description": (
+                "Search OpenAlex scholarly publications (India) by keyword to discover experimental papers and authors. "
+                "Returns scholarly metadata and abstract excerpts (NOT full text). "
+                "Absence of an instrument in an abstract does NOT prove incompatibility. "
+                "Use scientra_search_author_publications once a researcher is identified."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {"query": {"type": "string", "description": "Scholarly keyword query."}},
@@ -585,12 +849,42 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
         handler=_wrap(gateway.openalex_search),
     )
     registry.register(
+        name="scientra_search_author_publications",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_search_author_publications",
+            "description": (
+                "Disambiguate a researcher in OpenAlex by name + institution (or explicit author_id) and retrieve "
+                "ONLY that verified author's publications (filtered by historical cutoff if set). "
+                "Use this instead of free-text search when investigating a specific researcher to avoid name collisions."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "author_name": {"type": "string", "description": "Full researcher name."},
+                    "institution": {"type": "string", "description": "Target institution for disambiguation."},
+                    "author_id": {"type": "string", "default": "", "description": "Optional OpenAlex Author ID (e.g. A12345)."},
+                    "query": {"type": "string", "default": "", "description": "Optional topic filter within author's works."},
+                    "per_page": {"type": "integer", "default": 10},
+                },
+                "required": ["author_name"],
+            },
+        },
+        handler=_wrap(gateway.search_author_publications),
+    )
+    registry.register(
         name="scientra_fetch_source",
         toolset="scientra",
         override=True,
         schema={
             "name": "scientra_fetch_source",
-            "description": "Safely fetch and archive a public URL (HTML or PDF) via DirectFetcher. Never bypasses access restrictions.",
+            "description": (
+                "Safely fetch and archive primary content from a public URL (HTML or PDF) via DirectFetcher "
+                "(with optional provider extract fallback only for non-restricted empty JS pages). "
+                "Returns source_id, retrieved_at, length, and preview; or status='restricted_or_challenge'/'http_error'/'empty_source' on failure. "
+                "Never bypasses access restrictions or paywalls."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -608,19 +902,62 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
         override=True,
         schema={
             "name": "scientra_read_source",
-            "description": "Read a slice of an already-captured source by source_id.",
+            "description": (
+                "Read primary text from an already-captured source_id. Prefer passing comma-separated `keywords` "
+                "to extract focused excerpts cleanly; otherwise reads [start:start+length]."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "source_id": {"type": "string"},
                     "start": {"type": "integer", "default": 0},
                     "length": {"type": "integer", "default": 2000},
-                    "keywords": {"type": "string", "default": "", "description": "Optional comma-separated keywords to extract focused excerpts instead of raw offset."},
+                    "keywords": {"type": "string", "default": "", "description": "Optional comma-separated keywords to extract focused excerpts."},
                 },
                 "required": ["source_id"],
             },
         },
         handler=_wrap(gateway.read_source),
+    )
+    registry.register(
+        name="scientra_record_decision",
+        toolset="scientra",
+        override=True,
+        schema={
+            "name": "scientra_record_decision",
+            "description": (
+                "Record a concise hypothesis-driven research decision step into Scientra's persistent decision journal: "
+                "what evidence was obtained, what uncertainty remains, what follow-up question you chose, which tool you used, "
+                "whether the evidence supported/contradicted/failed to resolve the hypothesis, and your resulting decision."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "opportunity_id": {"type": "string"},
+                    "step_index": {"type": "integer", "default": 1},
+                    "evidence_obtained": {"type": "string"},
+                    "outstanding_uncertainty": {"type": "string"},
+                    "selected_follow_up_question": {"type": "string"},
+                    "tool_used": {"type": "string"},
+                    "search_objective": {"type": "string"},
+                    "source_references": {"type": "array", "items": {"type": "string"}},
+                    "outcome": {"type": "string", "enum": ["supported", "contradicted", "unresolved"]},
+                    "resulting_decision": {"type": "string", "enum": ["continue", "deepen", "switch_strategy", "deprioritize", "terminate", "promote"]},
+                    "rationale": {"type": "string", "default": ""},
+                },
+                "required": [
+                    "opportunity_id",
+                    "evidence_obtained",
+                    "outstanding_uncertainty",
+                    "selected_follow_up_question",
+                    "tool_used",
+                    "search_objective",
+                    "outcome",
+                    "resulting_decision",
+                ],
+            },
+        },
+        handler=_wrap(gateway.record_decision),
     )
     registry.register(
         name="scientra_record_observation",
