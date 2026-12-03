@@ -480,8 +480,8 @@ class KeenableTinyFishProvider:
         tinyfish_search_budget: SharedCallBudget | None = None,
         fetch_budget: SharedCallBudget | None = None,
     ):
-        if not keenable_key.strip() or not tinyfish_key.strip():
-            raise ValueError("Keenable and TinyFish API keys are required")
+        if not keenable_key.strip():
+            raise ValueError("Keenable API key is required")
         self.name = "keenable_tinyfish"
         self._keys = {"keenable": keenable_key, "tinyfish": tinyfish_key}
         self._timeout = timeout
@@ -653,6 +653,8 @@ class KeenableTinyFishProvider:
     def search(self, query: str, limit: int) -> dict:
         last_error: HermesProviderError | None = None
         for provider in ("keenable", "tinyfish"):
+            if not self._keys.get(provider, "").strip():
+                continue
             if self._circuit_open("search", provider):
                 last_error = HermesProviderError(
                     self._stopped[("search", provider)]["failure_class"]
@@ -718,6 +720,8 @@ class KeenableTinyFishProvider:
         last_error: HermesProviderError | None = None
         provider_error: str | None = None
         for provider in ("keenable", "tinyfish"):
+            if not self._keys.get(provider, "").strip():
+                continue
             if self._circuit_open("fetch", provider):
                 last_error = HermesProviderError(
                     self._stopped[("fetch", provider)]["failure_class"]

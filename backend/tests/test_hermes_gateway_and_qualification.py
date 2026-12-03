@@ -463,10 +463,12 @@ def test_gateway_batch_observations_and_task_store_persistence(tmp_path):
         completion_tokens=100,
         elapsed_s=12.5,
         stop_reason="completed",
+        finalization_status="already_completed",
     )
     reloaded = TaskStore(tmp_path / "tasks.json")
     assert reloaded.tasks["jk_iitj"]["status"] == "completed"
     assert reloaded.tasks["jk_iitj"]["total_tokens"] == 1000
+    assert reloaded.tasks["jk_iitj"]["finalization_status"] == "already_completed"
 
 
 def test_fetch_does_not_bypass_explicit_access_restriction(tmp_path):

@@ -23,6 +23,7 @@ from app.research_harness.canonical_pipeline import (
     run_bounded_process,
     select_deep_investigation_seeds,
     score_seed_for_promotion,
+    _screen_priority_score,
 )
 from app.research_harness.adaptive_planner import run_adaptive_planner
 from app.research_harness.hermes_gateway import (
@@ -35,8 +36,13 @@ from app.research_harness.hermes_gateway import (
 from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
+from app.research_harness.hermes_runner import (
+    _assessment_json_is_structured,
+    _finalize_when_needed,
+    _protected_finalization_prompt,
+    _run_protected_finalization,
+)
 from app.research_harness.canonical_pipeline import _validator_prior_summary
-from app.research_harness.hermes_runner import _assessment_json_is_structured, _finalize_when_needed, _run_protected_finalization
 from app.commercial.adaptive_qualification import parse_validation_report
 
 
@@ -114,11 +120,10 @@ def test_validator_packet_preserves_all_original_observation_quotes():
         assert f"verbatim quote {i}" in packet
 
 
-def test_missing_final_worker_result_uses_durable_timeout_state():
 def test_validator_packet_includes_all_observations_and_verified_publications():
     seed = _seed("packet-all", "oxide film workflow").model_copy(update={
         "relevant_publications": [{
-            "doi": "10.1234/example", "title": "Verified work", "verified_author": "Dr Example",
+            "doi": "10.1234/example", "work_id": "W123", "title": "Verified work", "verified_author": "Dr Example",
             "verified_author_id": "A123", "verified_affiliation": "IIT Example",
             "author_attribution_verified": True, "publication_time_affiliations": [{"display_name": "IIT Example"}],
             "publication_date": "2024-01-01", "content_scope": "abstract_only",
@@ -127,10 +132,12 @@ def test_validator_packet_includes_all_observations_and_verified_publications():
     })
     observations = [{"dimension": "equipment_compatibility", "status": "supported", "summary": str(i),
         "source_id": f"s{i}", "source_url": "https://example.org", "source_date": None,
-        "quote": f"quote {i}"} for i in range(12)]
+        "opportunity_id": seed.opportunity_id, "quote": f"quote {i}"} for i in range(12)]
     observations[-1]["status"] = "contradicted"
     packet = _validator_prior_summary(seed=seed, investigation_text="partial", observations=observations)
     assert '"doi": "10.1234/example"' in packet
+    assert '"work_id": "W123"' in packet and '"verified_author_id": "A123"' in packet
+    assert '"display_name": "IIT Example"' in packet
     assert "Original abstract passage." in packet
     assert "quote 11" in packet
     assert "all material contradictions included" in packet
@@ -143,6 +150,56 @@ def test_validator_packet_includes_all_observations_and_verified_publications():
     )
     assert dossier.relevant_publications[0]["verified_author_id"] == "A123"
     assert dossier.relevant_publications[0]["doi"] == "10.1234/example"
+
+
+def test_validator_packet_groups_repeated_claims_and_keeps_conflicting_evidence_and_scope():
+    seed = _seed("dedupe-packet", "MBE").model_copy(update={"opportunity_id": "opp-1"})
+    rows = [
+        {"opportunity_id": "opp-1", "dimension": "equipment_compatibility", "status": "supported",
+         "summary": "Existing system supports oxide deposition", "source_id": "s1", "source_url": "https://a.test",
+         "source_date": "2026-01-01", "quote": "Current chamber supports oxide deposition."},
+        {"opportunity_id": "opp-1", "dimension": "equipment_compatibility", "status": "supported",
+         "summary": "Existing system supports oxide deposition", "source_id": "s2", "source_url": "https://b.test",
+         "source_date": "2026-02-01", "quote": "The chamber is used for oxide deposition."},
+        {"opportunity_id": "opp-1", "dimension": "equipment_compatibility", "status": "contradicted",
+         "summary": "No dedicated oxide capability is reported", "source_id": "s3", "source_url": "https://c.test",
+         "source_date": "2026-03-01", "quote": "No dedicated oxide capability is reported."},
+        {"opportunity_id": "other-opportunity", "dimension": "funding", "status": "supported",
+         "summary": "Foreign grant", "source_id": "other", "source_url": "https://other.test",
+         "source_date": None, "quote": "Funding for unrelated work."},
+    ]
+    packet = _validator_prior_summary(seed=seed, investigation_text="partial", observations=rows)
+    assert packet.count("Existing system supports oxide deposition") == 1
+    assert "s1@https://a.test" in packet and "s2@https://b.test" in packet
+    assert '"Current chamber supports oxide deposition."' in packet
+    assert '"The chamber is used for oxide deposition."' in packet
+    assert packet.index("[equipment_compatibility|contradicted]") < packet.index("[equipment_compatibility|supported]")
+    assert "Foreign grant" not in packet
+
+
+def test_dossier_classifies_evidence_backed_emerging_equipment_demand():
+    seed = _seed("emerging", "new experimental programme")
+    validation = parse_validation_report(
+        candidate_key="candidate", name="Dr Example", institution="IIT Example", product_key="custom",
+        raw={
+            "breakdown": {"scientific_product_compatibility": 12, "emerging_equipment_need": 20,
+                          "commercial_timing": 15, "financial_institutional_capacity": 2},
+            "opportunity_stage_flags": {}, "evidence_confidence": "medium",
+            "disqualifying_evidence_status": "clean", "commercial_disposition": "qualify_further",
+            "why_pursue_or_not": "Evidence supports targeted follow-up.",
+            "recommended_sales_action": "Discuss the documented growth-capability gap.",
+        },
+    )
+    quote = "The laboratory is establishing a new oxide growth programme."
+    dossier = _build_dossier(
+        seed=seed, profile=ProductCapabilityProfile(product_key="custom", manufacturer="Maker", product_family="System"),
+        inv_json={"incremental_equipment_rationale": "A distinct oxide growth capability is documented."},
+        inv_text="", val_report=validation,
+        observations_list=[{"opportunity_id": seed.opportunity_id, "dimension": "unmet_need", "status": "supported",
+                            "source_id": "s1", "quote": quote}], decisions=[], sources={"s1": {"text": quote}},
+    )
+    assert dossier.commercial_opportunity_type == "emerging_equipment_demand"
+    assert dossier.buying_confidence_score == validation.buying_potential_score
 
 
 def test_investigation_prompt_derives_publication_objective_from_profile():
@@ -203,6 +260,13 @@ def test_protected_finalizer_has_one_iteration_and_no_tools():
     assert _assessment_json_is_structured(result["final_response"])
 
 
+def test_protected_finalizer_uses_dossier_top_level_contract():
+    prompt = _protected_finalization_prompt({"research_response": "partial", "verified_publications": []})
+    assert "researcher_name" in prompt and "relevant_publications" in prompt
+    assert "Do not wrap these fields inside researcher, assessment, opportunity_assessment" in prompt
+    assert "do not add methods or limitations absent" in prompt
+
+
 def test_completed_structured_investigation_skips_redundant_finalizer():
     class MustNotRun:
         def __init__(self, **kwargs):
@@ -232,6 +296,7 @@ def test_finalizer_failure_is_reported_without_replacing_partial_research():
     assert partial == "evidence collected before timeout"
 
 
+def test_missing_final_worker_result_uses_durable_timeout_state():
     assert _investigation_completion({}, {"status": "incomplete", "stop_reason": "worker_killed_timeout"}) == (
         "incomplete", "worker_killed_timeout"
     )
@@ -296,6 +361,38 @@ def test_screen_accepts_valid_structured_result_at_iteration_cap_but_fails_close
     assert _parse_screen_response({**valid_at_cap, "final_response": '{"verdict":"pass","reason":""}'}, terminated=False) is None
 
 
+def test_structured_screen_evidence_ranks_candidates_independent_of_input_order():
+    candidates = [
+        _seed("alpha", "active experimental programme"),
+        _seed("beta", "active experimental programme"),
+        _seed("gamma", "active experimental programme"),
+    ]
+    evidence = {
+        "alpha": {"scientific_fit": "strong", "research_recency": "current_2y", "new_programme": "verified",
+                  "lab_development": "verified", "financial_pathway": "awarded_funding", "source_quality": "primary",
+                  "investigation_value": "high"},
+        "beta": {"scientific_fit": "moderate", "research_recency": "stale", "existing_equipment": "adequate",
+                 "investigation_value": "low"},
+        "gamma": {"scientific_fit": "strong", "research_recency": "recent_5y", "existing_equipment": "documented_gap",
+                  "financial_pathway": "credible_pathway", "source_quality": "primary", "investigation_value": "high"},
+    }
+    screens = {key: {"priority_evidence": value} for key, value in evidence.items()}
+    first = rank_seeds_for_investigation(candidates, screens)
+    second = rank_seeds_for_investigation(list(reversed(candidates)), screens)
+    assert [row["opportunity_id"] for row in first] == [row["opportunity_id"] for row in second]
+    assert first[0]["opportunity_id"] == "alpha"
+    assert first[0]["score"] > first[1]["score"] > first[2]["score"]
+    assert any("new_programme: verified" in reason for reason in first[0]["reasons"])
+
+
+def test_screen_priority_penalizes_completed_purchase_and_adequate_equipment():
+    completed, reasons = _screen_priority_score({
+        "procurement_stage": "completed", "existing_equipment": "adequate", "investigation_value": "low"
+    })
+    assert completed < 0
+    assert any("procurement_stage: completed" in reason for reason in reasons)
+
+
 def test_deep_waterfall_caps_completed_screens_and_defers_incomplete_screens():
     weak = _seed("weak", "Broad researcher page with unspecified materials")
     strong = _seed(
@@ -352,10 +449,13 @@ def test_screen_prompt_receives_matched_scientific_evidence_and_keeps_commercial
     records = [
         {
             "doi": f"10.5555/example.{index}",
+            "work_id": f"https://openalex.org/W{index}",
             "title": f"Experimental thin-film paper {index}",
             "verified_author": "Dr Example",
+            "verified_author_id": "https://openalex.org/A123",
             "verified_affiliation": "IIT Example",
             "author_attribution_verified": True,
+            "publication_time_affiliations": [{"display_name": "IIT Example", "id": "I1", "country_code": "IN"}],
             "publication_year": 2025,
             "content_scope": "full_text",
             "materials": ["MoTe2", "WSe2"],
@@ -400,6 +500,9 @@ def test_screen_prompt_receives_matched_scientific_evidence_and_keeps_commercial
     for index in range(1, 4):
         assert f"10.5555/example.{index}" in bounded_context
     assert "MBE growth" in bounded_context
+    assert "https://openalex.org/W1" in bounded_context
+    assert "https://openalex.org/A123" in bounded_context
+    assert '"display_name": "IIT Example"' in bounded_context
     assert "Source-matched structured scientific paper evidence" in prompt
     assert "do not infer incremental equipment need or buying intent" in prompt
 

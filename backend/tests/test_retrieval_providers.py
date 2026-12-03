@@ -85,6 +85,21 @@ def test_malformed_json_is_protocol_error_and_network_error_is_transport(monkeyp
     assert transport.value.failure_class == "transport_error"
 
 
+def test_empty_tinyfish_key_disables_paid_fallback(monkeypatch):
+    provider = KeenableTinyFishProvider("k", "")
+    monkeypatch.setattr(
+        web_module.urllib.request,
+        "urlopen",
+        lambda *a, **k: (_ for _ in ()).throw(http_error(402)),
+    )
+    with pytest.raises(HermesProviderError) as exc:
+        provider.search("oxide thin films India", 10)
+    assert exc.value.failure_class == "payment_required"
+    assert provider.stats["keenable_search"]["calls"] == 1
+    assert provider.stats["tinyfish_search"]["calls"] == 0
+    assert provider.stats["tinyfish_fetch"]["calls"] == 0
+
+
 @pytest.mark.parametrize("operation", ["search", "fetch"])
 @pytest.mark.parametrize("name", ["keenable", "tinyfish"])
 def test_both_provider_circuits_cool_down_and_recover(operation, name):

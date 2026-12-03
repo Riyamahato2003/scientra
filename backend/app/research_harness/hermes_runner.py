@@ -108,6 +108,26 @@ def _run_protected_finalization(agent_class: Any, *, endpoint: str, api_key: str
     return finalizer.run_conversation(prompt)
 
 
+def _protected_finalization_prompt(evidence: dict[str, Any]) -> str:
+    """Require the same top-level investigator contract consumed by dossier assembly."""
+    return (
+        "Convert the supplied partial investigation and retained evidence into the investigator JSON object consumed by Scientra. "
+        "Do not search, browse, fetch, call tools, invent evidence, or claim that unfinished research is complete. "
+        "Return one JSON object only, with these exact top-level keys: researcher_name, researcher_role, openalex_author_id, "
+        "contact_info, laboratory, institution, previous_institution, relocation_detected, consortium_roles, research_programme, "
+        "relevant_publications, materials_and_objectives, existing_experimental_processes, scientific_requirements_or_limitations, "
+        "proposed_manufacturer_configuration, expected_experimental_benefits, alternative_approaches, technical_qualification, "
+        "emerging_demand_hypothesis, existing_equipment_and_facility_access, incremental_equipment_rationale, "
+        "funding_and_financial_pathway, commercial_timing, acquisition_strategy, recommended_sales_action. "
+        "Use strings for narrative fields, a boolean for relocation_detected, an object for consortium_roles, and a list for relevant_publications. "
+        "Do not wrap these fields inside researcher, assessment, opportunity_assessment, or another nested object. "
+        "Preserve the partial evidence and remaining uncertainties in the appropriate narrative fields. "
+        "Copy verified publication identity, DOI, author ID, affiliation, content_scope and passages only from verified_publications; "
+        "keep abstract-only records labeled abstract_only and do not add methods or limitations absent from the supplied evidence. "
+        "Evidence packet:\n" + json.dumps(evidence, ensure_ascii=False)
+    )
+
+
 def _finalize_when_needed(
     agent_class: Any,
     *,
@@ -365,7 +385,7 @@ def _build_runtime(
     )
     provider = KeenableTinyFishProvider(
         scientra_env["KEENABLE_API_KEY"],
-        scientra_env["TINYFISH_API_KEY"],
+        "" if os.environ.get("SCIENTRA_DISABLE_TINYFISH") == "1" else scientra_env.get("TINYFISH_API_KEY", ""),
         journal=journal,
         search_budget=search_budget,
         tinyfish_search_budget=tinyfish_search_budget,
@@ -486,13 +506,7 @@ def run_worker_subprocess(spec_path: Path) -> None:
                 "verified_publications": opportunity.get("scientific_publications", []),
                 "quote_backed_observations": opportunity.get("observations", []),
             }
-            synthesis_prompt = (
-                "Synthesize the supplied retained evidence into the investigator's required structured JSON assessment. "
-                "This is a protected finalization step: do not search, browse, fetch, call tools, invent evidence, or claim unresolved research is complete. "
-                "Preserve the research execution state separately: if evidence gathering stopped at its budget, describe the assessment as partial and state remaining questions. "
-                "Use verified_publications verbatim as the source of publication identity, DOI, affiliation and passages; do not add or alter publication records. "
-                "Return only the structured assessment JSON. Evidence packet:\n" + json.dumps(evidence, ensure_ascii=False)
-            )
+            synthesis_prompt = _protected_finalization_prompt(evidence)
             # Keep the investigator response and durable tool evidence available
             # even when the bounded synthesis call fails.
             synthesis, synthesis_error = _finalize_when_needed(
@@ -501,6 +515,13 @@ def run_worker_subprocess(spec_path: Path) -> None:
             )
         synthesized_assessment = _assessment_json_is_structured(str(synthesis.get("final_response") or ""))
         assessment_response = str(synthesis.get("final_response") or research_response)
+        finalization_status = (
+            "already_completed" if valid_completed_assessment
+            else "synthesized_partial" if synthesized_assessment and not research_completed
+            else "completed" if synthesized_assessment
+            else "structured_output_failure" if stage == "investigate"
+            else "not_applicable"
+        )
         out = {
             "completed": research_completed,
             "research_completed": research_completed,
@@ -513,6 +534,7 @@ def run_worker_subprocess(spec_path: Path) -> None:
                 else "not_applicable"
             ),
             "synthesis_error": synthesis_error,
+            "finalization_status": finalization_status,
             "research_final_response": str(res.get("final_response") or ""),
             "final_response": assessment_response,
             "api_calls": int(res.get("api_calls") or 0) + int(synthesis.get("api_calls") or 0),

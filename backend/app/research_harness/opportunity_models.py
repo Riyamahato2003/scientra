@@ -160,6 +160,9 @@ class OpportunityDossier(BaseModel):
     discovery_strategy: DiscoveryStrategy
     investigation_status: Literal["completed", "incomplete", "failed", "not_run"] = "not_run"
     investigation_stop_reason: str = ""
+    finalization_status: Literal[
+        "not_run", "already_completed", "synthesized_partial", "completed", "worker_timeout", "structured_output_failure"
+    ] = "not_run"
 
     # Account identity
     researcher_name: str
@@ -185,6 +188,13 @@ class OpportunityDossier(BaseModel):
     technical_qualification: TechnicalQualificationState = "insufficient_evidence"
 
     # Commercial intelligence
+    commercial_opportunity_type: Literal[
+        "emerging_equipment_demand",
+        "technical_engagement",
+        "replacement_upgrade_expansion",
+        "strategic_scientific_engagement",
+        "watchlist_unresolved_rejected",
+    ] = "watchlist_unresolved_rejected"
     emerging_demand_hypothesis: str = ""
     existing_equipment_and_facility_access: str = ""
     incremental_equipment_rationale: str = ""

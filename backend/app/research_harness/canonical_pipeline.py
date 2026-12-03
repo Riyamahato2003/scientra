@@ -24,6 +24,7 @@ from app.research_harness.adaptive_planner import (
     run_adaptive_planner,
 )
 from app.research_harness.hermes_gateway import (
+    ObservationStore,
     TaskStore,
     _candidate_key,
     register_scientra_tools,
@@ -62,8 +63,14 @@ Distinguish AFFIRMATIVE mismatch from incomplete search:
 - Return `"verdict": "pass"` if experimental alignment is plausible or confirmed.
 - Return `"verdict": "uncertain"` if 2 searches do not surface enough evidence.
 
+Also assess whether another bounded investigation is likely to produce useful commercial intelligence. Cite only sources actually inspected or supplied; use `unknown` when evidence is missing. Do not treat scientific relevance as buying intent, nor infer replacement from equipment age.
 Return ONLY a JSON object:
-{{"verdict": "pass" | "uncertain" | "reject", "reason": "<concise 1-sentence reason>"}}"""
+{{"verdict": "pass" | "uncertain" | "reject", "reason": "<concise reason>", "priority_evidence": {{
+"scientific_fit": "strong | moderate | weak | unknown", "research_recency": "current_2y | recent_5y | stale | unknown",
+"new_programme": "verified | suggested | none | unknown", "lab_development": "verified | suggested | none | unknown",
+"existing_equipment": "adequate | documented_gap | none_reported | unknown", "financial_pathway": "awarded_funding | credible_pathway | none_verified | unknown",
+"procurement_stage": "planned | formal | completed | none | unknown", "source_quality": "primary | secondary | snippet_only | unknown",
+"investigation_value": "high | medium | low", "evidence_note": "<brief evidence-backed explanation>", "source_urls": ["<inspected URL>"]}}}}"""
 
 
 _V1_INVESTIGATE_PROMPT = """You are an experienced technical salesperson and scientific researcher investigating ONE opportunity for **{manufacturer} {family}**.
@@ -120,6 +127,8 @@ Structured paper intelligence: {scientific_context}
   "funding_and_financial_pathway": "...",
   "commercial_timing": "...",
   "acquisition_strategy": "buy_turnkey | indigenous_build | upgrade_component | shared_facility | outsource | unknown",
+  "technical_engagement_rationale": "specific documented scientific problem a manufacturer discussion or demonstration could help clarify; empty if none",
+  "strategic_application_rationale": "specific application-development value supported by evidence; do not imply collaboration interest; empty if none",
   "recommended_sales_action": "specific scientifically-informed next step"
 }}"""
 
@@ -137,7 +146,7 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
 
 def _parse_screen_response(
     result: dict[str, Any], *, terminated: bool, worker_exit_code: int | None = None
-) -> dict[str, str] | None:
+) -> dict[str, Any] | None:
     """Accept a complete screen contract even if the agent hit its iteration cap.
 
     A valid final JSON contract is sufficient only when the worker exited normally
@@ -151,7 +160,11 @@ def _parse_screen_response(
     reason = parsed.get("reason")
     if verdict not in {"pass", "uncertain", "reject"} or not isinstance(reason, str) or not reason.strip():
         return None
-    return {"verdict": verdict, "reason": reason.strip()}
+    assessment = parsed.get("priority_evidence")
+    contract: dict[str, Any] = {"verdict": verdict, "reason": reason.strip()}
+    if isinstance(assessment, dict):
+        contract["priority_evidence"] = assessment
+    return contract
 
 
 def _investigation_completion(result: dict[str, Any], task: dict[str, Any]) -> tuple[str, str]:
@@ -210,9 +223,44 @@ def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
     return score, reasons
 
 
-def rank_seeds_for_investigation(seeds: list[OpportunitySeed]) -> list[dict[str, Any]]:
-    """Rank by signal evidence rather than discovery order, with stable ID tie-breaking."""
-    scored = [(score_seed_for_promotion(seed), seed) for seed in seeds]
+def _screen_priority_score(assessment: dict[str, Any]) -> tuple[int, list[str]]:
+    """Translate the compact existing screen assessment into explainable slot priority."""
+    score = 0
+    reasons: list[str] = []
+    weights = {
+        "scientific_fit": {"strong": 5, "moderate": 3},
+        "research_recency": {"current_2y": 4, "recent_5y": 2},
+        "new_programme": {"verified": 5, "suggested": 2},
+        "lab_development": {"verified": 4, "suggested": 2},
+        "existing_equipment": {"documented_gap": 5, "adequate": -4},
+        "financial_pathway": {"awarded_funding": 3, "credible_pathway": 1},
+        "procurement_stage": {"planned": 4, "formal": 2, "completed": -12},
+        "source_quality": {"primary": 3, "secondary": 1},
+        "investigation_value": {"high": 3, "medium": 1, "low": -2},
+    }
+    for field, values in weights.items():
+        value = str(assessment.get(field) or "unknown").casefold()
+        weight = values.get(value, 0)
+        score += weight
+        if weight > 0:
+            reasons.append(f"screen {field}: {value} (+{weight})")
+        elif weight < 0:
+            reasons.append(f"screen {field}: {value} ({weight})")
+    return score, reasons
+
+
+def rank_seeds_for_investigation(
+    seeds: list[OpportunitySeed], screen_results: dict[str, dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """Rank by seed and structured screen evidence; use opportunity ID only for true ties."""
+    screen_results = screen_results or {}
+    scored = []
+    for seed in seeds:
+        base_score, base_reasons = score_seed_for_promotion(seed)
+        screen_score, screen_reasons = _screen_priority_score(
+            (screen_results.get(seed.opportunity_id) or {}).get("priority_evidence") or {}
+        )
+        scored.append(((base_score + screen_score, base_reasons + screen_reasons), seed))
     scored.sort(key=lambda item: (-item[0][0], item[1].opportunity_id))
     return [
         {"rank": index, "opportunity_id": seed.opportunity_id, "score": score, "reasons": reasons}
@@ -305,6 +353,7 @@ def _publication_records(seed: OpportunitySeed) -> list[dict[str, Any]]:
             continue
         verified_author = str(item.get("verified_author") or "").strip()
         verified_affiliation = str(item.get("verified_affiliation") or "").strip()
+        author_id = str(item.get("verified_author_id") or "")
         if (
             not verified_author
             or normalize_researcher(verified_author) != normalize_researcher(seed.researcher_name)
@@ -338,7 +387,7 @@ def _publication_evidence_context(
             str(point.get("verbatim_passage") or "")[:170]
             for point in points[:2]
             if isinstance(point, dict) and point.get("verbatim_passage")
-        ]
+        ])
         limitations = [
             {
                 "description": str(point.get("description") if isinstance(point, dict) else point)[:150],
@@ -348,18 +397,35 @@ def _publication_evidence_context(
                 if isinstance(point, dict) else "",
             }
             for point in points[:2]
-        ])
+        ]
         match = item.get("product_match") or {}
         if not isinstance(match, dict):
             match = {}
+        publication_affiliations = (
+            item.get("publication_time_affiliations")
+            or item.get("author_affiliations_at_publication")
+            or []
+        )
+        if not isinstance(publication_affiliations, list):
+            publication_affiliations = []
+        publication_affiliations = [
+            {
+                key: affiliation.get(key)
+                for key in ("display_name", "id", "country_code")
+                if affiliation.get(key) not in (None, "")
+            }
+            for affiliation in publication_affiliations[:2]
+            if isinstance(affiliation, dict)
+        ]
         compact.append(
-        author_id = str(item.get("verified_author_id") or "")
-        pub_affiliations = item.get("publication_time_affiliations") or item.get("author_affiliations_at_publication") or []
             {
                 "doi": str(item.get("doi") or "")[:120],
+                "work_id": str(item.get("work_id") or "")[:120],
+                "verified_author_id": str(item.get("verified_author_id") or "")[:120],
                 "title": str(item.get("title") or "")[:150],
                 "verified_author": str(item.get("verified_author") or (item.get("lead_researchers") or [""])[0])[:80],
                 "verified_affiliation": str(item.get("verified_affiliation") or (item.get("institutions") or [""])[0])[:100],
+                "publication_time_affiliations": publication_affiliations,
                 "publication_date": item.get("publication_date") or item.get("publication_year"),
                 "content_scope": str(item.get("content_scope") or "unknown")[:32],
                 "materials": [str(value)[:60] for value in (item.get("materials") or [])[:4]],
@@ -384,9 +450,14 @@ def _publication_evidence_context(
     if len(encoded) <= max_chars:
         return encoded
 
-    identity_keys = {"doi", "verified_author", "verified_affiliation", "publication_date", "content_scope"}
+    identity_keys = {
+        "doi", "work_id", "verified_author_id", "verified_author", "verified_affiliation",
+        "publication_time_affiliations", "publication_date", "content_scope",
+    }
 
     def shorten(value: Any, ratio: float, key_name: str = "") -> Any:
+        if key_name in identity_keys:
+            return value
         if isinstance(value, dict):
             return {key: shorten(item, ratio, key) for key, item in value.items()}
         if isinstance(value, list):
@@ -407,24 +478,28 @@ def _publication_evidence_context(
     # Tight budgets retain all record identities, the core experimental method,
     # and the product conclusion before dropping secondary narrative.
     for row in compact:
-        row["title"] = row["title"][:90]
-        row["materials"] = row["materials"][:2]
-        row["methods_and_instruments"] = row["methods_and_instruments"][:2]
-        row["experimental_objective"] = row["experimental_objective"][:90]
-        row["key_results"] = row["key_results"][:80]
-        row["product_configuration_match"] = row["product_configuration_match"][:80]
-        row["expected_experimental_improvement"] = row["expected_experimental_improvement"][:60]
-        row["alternatives"] = row["alternatives"][:45]
-        row["limitations"] = row["limitations"][:1]
-        row["supporting_passages"] = row["supporting_passages"][:1]
-        row["future_work"] = ""
-        row["external_facility_dependence"] = ""
-        row["funding_acknowledgments"] = []
-        row["processing_conditions"] = ""
-        if not row["limitations"]:
-            row.pop("limitations")
-        if not row["supporting_passages"]:
-            row.pop("supporting_passages")
+        keep = {
+            key: row[key]
+            for key in (
+                "doi", "work_id", "verified_author_id", "verified_author",
+                "verified_affiliation", "publication_time_affiliations", "publication_date",
+                "content_scope", "title", "methods_and_instruments", "experimental_objective",
+                "limitations", "supporting_passages", "product_configuration_match",
+                "expected_experimental_improvement",
+            )
+            if key in row
+        }
+        keep["title"] = keep["title"][:60]
+        keep["methods_and_instruments"] = keep["methods_and_instruments"][:1]
+        keep["experimental_objective"] = keep["experimental_objective"][:65]
+        keep["limitations"] = keep["limitations"][:1]
+        keep["supporting_passages"] = keep["supporting_passages"][:1]
+        keep["product_configuration_match"] = keep["product_configuration_match"][:55]
+        keep["expected_experimental_improvement"] = keep["expected_experimental_improvement"][:45]
+        if keep["limitations"] and keep["limitations"][0].get("supporting_passage"):
+            keep["limitations"][0]["supporting_passage"] = keep["limitations"][0]["supporting_passage"][:75]
+        row.clear()
+        row.update(keep)
     encoded = json.dumps(compact, ensure_ascii=False)
     if len(encoded) <= max_chars:
         return encoded
@@ -468,6 +543,7 @@ def _investigation_prompt_for_seed(
         initial_signal=seed.initial_signal or "None",
         seed_urls=", ".join(seed.seed_urls[:4]) or "None",
         scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
+        publication_objective=(f"{profile.product_family}; {profile.to_prompt_summary(max_chars=500)}")[:650],
         cutoff_note=cutoff_note,
     )
 
@@ -475,11 +551,31 @@ def _investigation_prompt_for_seed(
 def _validator_prior_summary(
     *, seed: OpportunitySeed, investigation_text: str, observations: list[dict[str, Any]]
 ) -> str:
-    """Pack the complete matched scientific evidence and scoped observations for independent validation."""
-    obs_lines = [
-        f"- [{o['dimension']}|{o['status']}] {o['summary'][:240]} (src:{o['source_id']}, url:{str(o.get('source_url') or '')[:160]}, date:{o.get('source_date')}) quote: \"{o['quote'][:200]}\""
-        for o in observations
-    ]
+    """Pack all unique scoped claims, grouping repeats while retaining their sources and quotes."""
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for observation in observations:
+        if str(observation.get("opportunity_id") or "") != seed.opportunity_id:
+            continue
+        dimension = str(observation.get("dimension") or "unknown")
+        status = str(observation.get("status") or "unresolved")
+        summary = " ".join(str(observation.get("summary") or "").split())[:240]
+        claim_key = (dimension, status, re.sub(r"[^a-z0-9]+", " ", summary.casefold()).strip())
+        grouped.setdefault(claim_key, []).append(observation)
+    status_order = {"contradicted": 0, "disqualified": 0, "unresolved": 1, "partial": 2, "supported": 3}
+    obs_lines: list[str] = []
+    for (dimension, status, _), rows in sorted(
+        grouped.items(), key=lambda item: (status_order.get(item[0][1], 2), item[0][0], item[0][2])
+    ):
+        sources = sorted({
+            f"{row.get('source_id') or 'no-id'}@{str(row.get('source_url') or '')[:160]} date:{row.get('source_date')}"
+            for row in rows
+        })
+        quotes = list(dict.fromkeys(str(row.get("quote") or "")[:200] for row in rows if row.get("quote")))
+        summary = " ".join(str(rows[0].get("summary") or "").split())[:240]
+        obs_lines.append(
+            f"- [{dimension}|{status}] {summary} (sources: {'; '.join(sources)}) "
+            f"exact quotes: {' | '.join(chr(34) + quote + chr(34) for quote in quotes)}"
+        )
     publications = _publication_records(seed)
     scientific_context = _publication_evidence_context(publications, max_records=len(publications))
     return (
@@ -492,54 +588,6 @@ def _validator_prior_summary(
     )
 
 
-def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
-    """Wait for a child process and terminate its process group when its budget expires."""
-    if timeout_s <= 0:
-        raise ValueError("timeout_s must be positive")
-    started = time.monotonic()
-    proc = subprocess.Popen(
-        command,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
-    timed_out = False
-    try:
-        proc.wait(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
-            proc.terminate()
-        try:
-            proc.wait(timeout=2.0)
-        except subprocess.TimeoutExpired:
-            try:
-        publication_objective=(f"{profile.product_family}; {profile.to_prompt_summary(max_chars=500)}")[:650],
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                proc.kill()
-            proc.wait()
-    return proc.returncode, timed_out, round(time.monotonic() - started, 3)
-
-
-def _run_validator_subprocess(
-    *,
-    validation_args: dict[str, Any],
-    out_dir: Path,
-    opportunity_id: str,
-    timeout_s: float,
-) -> dict[str, Any]:
-    worker_dir = out_dir / "workers"
-    worker_dir.mkdir(parents=True, exist_ok=True)
-    key = re.sub(r"[^a-z0-9_-]+", "_", opportunity_id.casefold())[:120] or "unknown"
-    spec_path = worker_dir / f"{key}.validate.spec.json"
-    result_path = worker_dir / f"{key}.validate.result.json"
-    spec_path.write_text(
-        json.dumps(
-            {
-                "validation_args": {
 def _retrieve_known_author_publications(
     seeds: list[OpportunitySeed], *, gateway: Any | None, observations: ObservationStore, profile: ProductCapabilityProfile
 ) -> list[OpportunitySeed]:
@@ -570,6 +618,53 @@ def _retrieve_known_author_publications(
     return enriched
 
 
+def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | None, bool, float]:
+    """Wait for a child process and terminate its process group when its budget expires."""
+    if timeout_s <= 0:
+        raise ValueError("timeout_s must be positive")
+    started = time.monotonic()
+    proc = subprocess.Popen(
+        command,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    timed_out = False
+    try:
+        proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            proc.terminate()
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                proc.kill()
+            proc.wait()
+    return proc.returncode, timed_out, round(time.monotonic() - started, 3)
+
+
+def _run_validator_subprocess(
+    *,
+    validation_args: dict[str, Any],
+    out_dir: Path,
+    opportunity_id: str,
+    timeout_s: float,
+) -> dict[str, Any]:
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True, exist_ok=True)
+    key = re.sub(r"[^a-z0-9_-]+", "_", opportunity_id.casefold())[:120] or "unknown"
+    spec_path = worker_dir / f"{key}.validate.spec.json"
+    result_path = worker_dir / f"{key}.validate.result.json"
+    spec_path.write_text(
+        json.dumps(
+            {
+                "validation_args": {
                     **validation_args,
                     "out_dir": str(validation_args["out_dir"]),
                 },
@@ -836,6 +931,8 @@ def _run_subprocess_workers(
                 reason = parsed["reason"] if parsed else str(res_data.get("error") or "Screen worker did not return a valid structured verdict.")
                 results[key]["verdict"] = verdict
                 results[key]["reason"] = reason
+                if parsed and parsed.get("priority_evidence"):
+                    results[key]["priority_evidence"] = parsed["priority_evidence"]
                 results[key]["structured_response_valid"] = parsed is not None
                 results[key]["worker_completed"] = bool(res_data.get("completed"))
                 screen_status = (
@@ -882,6 +979,10 @@ def _run_subprocess_workers(
                     stop_reason=sr,
                     error=res_data.get("error"),
                     terminated_pid=terminated_pid,
+                    finalization_status=(
+                        "worker_timeout" if terminated_pid is not None
+                        else str(res_data.get("finalization_status") or "structured_output_failure")
+                    ),
                 )
         active = still_active
         if active:
@@ -901,6 +1002,7 @@ def _build_dossier(
     sources: dict[str, dict[str, Any]],
     investigation_status: str = "not_run",
     investigation_stop_reason: str = "",
+    finalization_status: str = "not_run",
 ) -> OpportunityDossier:
     """Assemble a complete customer-facing OpportunityDossier from all waterfall levels."""
     ob = val_report.outreach_breakdown or {}
@@ -992,6 +1094,41 @@ def _build_dossier(
         else ""
     )
 
+    def supported_claim(dimension: str) -> bool:
+        return any(
+            obs.get("dimension") == dimension
+            and obs.get("status") == "supported"
+            and obs.get("source_id")
+            and obs.get("quote")
+            and exact_quote(str(obs.get("quote")), str((sources.get(str(obs.get("source_id"))) or {}).get("text") or ""))
+            for obs in scoped_observations
+        )
+
+    opportunity_type = "watchlist_unresolved_rejected"
+    completed_purchase = val_report.procurement_stage in {"purchased_or_installed", "supplier_selected"}
+    if not completed_purchase and (
+        val_report.breakdown.emerging_equipment_need >= 18
+        and val_report.breakdown.commercial_timing >= 12
+        and supported_claim("unmet_need")
+    ):
+        has_existing = bool(str(inv_json.get("existing_equipment_and_facility_access") or "").strip())
+        has_incremental_reason = bool(str(inv_json.get("incremental_equipment_rationale") or "").strip())
+        opportunity_type = (
+            "replacement_upgrade_expansion" if has_existing and has_incremental_reason
+            else "emerging_equipment_demand"
+        )
+    elif (
+        val_report.breakdown.scientific_product_compatibility >= 10
+        and bool(str(inv_json.get("technical_engagement_rationale") or "").strip())
+        and supported_claim("unmet_need")
+    ):
+        opportunity_type = "technical_engagement"
+    elif (
+        bool(str(inv_json.get("strategic_application_rationale") or "").strip())
+        and supported_claim("scientific_fit")
+    ):
+        opportunity_type = "strategic_scientific_engagement"
+
     return OpportunityDossier(
         opportunity_id=seed.opportunity_id,
         account_key=seed.account_key,
@@ -999,6 +1136,9 @@ def _build_dossier(
         discovery_strategy=seed.discovery_strategy,
         investigation_status=(investigation_status if investigation_status in {"completed", "incomplete", "failed", "not_run"} else "incomplete"),
         investigation_stop_reason=investigation_stop_reason[:240],
+        finalization_status=(finalization_status if finalization_status in {
+            "not_run", "already_completed", "synthesized_partial", "completed", "worker_timeout", "structured_output_failure"
+        } else "structured_output_failure"),
         researcher_name=str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution),
         researcher_role=str(inv_json.get("researcher_role") or "Principal Investigator"),
         openalex_author_id=str(
@@ -1021,6 +1161,7 @@ def _build_dossier(
         expected_experimental_benefits=str(inv_json.get("expected_experimental_benefits") or ""),
         alternative_approaches=str(inv_json.get("alternative_approaches") or ""),
         technical_qualification=tq,  # type: ignore[arg-type]
+        commercial_opportunity_type=opportunity_type,  # type: ignore[arg-type]
         emerging_demand_hypothesis=str(inv_json.get("emerging_demand_hypothesis") or seed.initial_signal),
         existing_equipment_and_facility_access=str(inv_json.get("existing_equipment_and_facility_access") or ""),
         incremental_equipment_rationale=str(inv_json.get("incremental_equipment_rationale") or ""),
@@ -1166,9 +1307,9 @@ def run_scientra_v1_pipeline(
         provider.close()
 
     (out_dir / "planner_result.json").write_text(planner_res.model_dump_json(indent=2), encoding="utf-8")
-    promotion_ranking = rank_seeds_for_investigation(seeds)
+    candidate_prefilter_ranking = rank_seeds_for_investigation(seeds)
     seed_by_id = {seed.opportunity_id: seed for seed in seeds}
-    selected_seeds = [seed_by_id[row["opportunity_id"]] for row in promotion_ranking[:max_candidates]]
+    selected_seeds = [seed_by_id[row["opportunity_id"]] for row in candidate_prefilter_ranking[:max_candidates]]
 
     # 3. Level 2 — Technical Screening
     screen_res: dict[str, dict[str, Any]] = {}
@@ -1187,6 +1328,22 @@ def run_scientra_v1_pipeline(
         )
     else:
         screen_res = {seed.opportunity_id: {"verdict": "pass", "screen_status": "skipped"} for seed in selected_seeds}
+
+    # The existing shallow technical screen supplies a compact evidence assessment
+    # before the expensive investigation slots are allocated.
+    selected_seeds = [
+        seed_by_id[row["opportunity_id"]]
+        for row in rank_seeds_for_investigation(selected_seeds, screen_res)
+    ]
+    promotion_ranking = rank_seeds_for_investigation(selected_seeds, screen_res)
+    selected_ids = {seed.opportunity_id for seed in selected_seeds}
+    deferred_ranking = rank_seeds_for_investigation(
+        [seed for seed in seeds if seed.opportunity_id not in selected_ids]
+    )
+    promotion_ranking.extend(
+        {**row, "rank": len(promotion_ranking) + index}
+        for index, row in enumerate(deferred_ranking, start=1)
+    )
 
     promoted_seeds, promotion_status = select_deep_investigation_seeds(
         selected_seeds,
@@ -1300,6 +1457,27 @@ def run_scientra_v1_pipeline(
             "reason": "Controlled known-researcher evaluation uses verified author-specific OpenAlex retrieval in the investigator; broad topic enrichment remains for identities not yet known.",
         }
 
+    # Resolve known researchers by author ID after topic-first discovery has had
+    # its opportunity to surface publications/authors. Persist tool records, not
+    # model-authored publication summaries.
+    if promoted_seeds and not before_date:
+        author_calls_before = int(gateway.stats.get("openalex_search_calls", 0))
+        author_failures_before = int(gateway.stats.get("openalex_failures", 0))
+        promoted_seeds = _retrieve_known_author_publications(
+            promoted_seeds, gateway=gateway, observations=observations, profile=profile
+        )
+        scientific_enrichment["author_specific_publications"] = {
+            seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
+        }
+        author_calls = int(gateway.stats.get("openalex_search_calls", 0)) - author_calls_before
+        ledger.record(
+            stage="author_specific_publication_enrichment",
+            metrics={
+                "openalex_calls": author_calls,
+                "openalex_failures": int(gateway.stats.get("openalex_failures", 0)) - author_failures_before,
+            },
+        )
+
     # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
     inv_results: dict[str, dict[str, Any]] = {}
     if promoted_seeds:
@@ -1405,27 +1583,6 @@ def run_scientra_v1_pipeline(
                 "direct_fetch_calls": int(vgw.get("direct_fetch_calls") or 0),
                 "direct_fetch_failures": int(vgw.get("direct_fetch_failures") or 0),
                 "retry_attempts": int(vgw.get("rate_limit_errors") or 0),
-    # Resolve known researchers by author ID after topic-first discovery has had
-    # its opportunity to surface publications/authors. Persist tool records, not
-    # model-authored publication summaries.
-    if promoted_seeds and not before_date:
-        author_calls_before = int(gateway.stats.get("openalex_search_calls", 0))
-        author_failures_before = int(gateway.stats.get("openalex_failures", 0))
-        promoted_seeds = _retrieve_known_author_publications(
-            promoted_seeds, gateway=gateway, observations=observations, profile=profile
-        )
-        scientific_enrichment["author_specific_publications"] = {
-            seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
-        }
-        author_calls = int(gateway.stats.get("openalex_search_calls", 0)) - author_calls_before
-        ledger.record(
-            stage="author_specific_publication_enrichment",
-            metrics={
-                "openalex_calls": author_calls,
-                "openalex_failures": int(gateway.stats.get("openalex_failures", 0)) - author_failures_before,
-            },
-        )
-
                 "cache_hits": int(vgw.get("cache_hits") or 0),
                 "access_restricted_denials": int(vgw.get("access_restricted_denials") or 0),
                 "provider_usage": v_res.get("provider_stats") or {},
@@ -1458,6 +1615,7 @@ def run_scientra_v1_pipeline(
             sources=all_sources,
             investigation_status=investigation_status,
             investigation_stop_reason=investigation_stop_reason,
+            finalization_status=str(inv_raw.get("finalization_status") or (tasks.tasks.get(key) or {}).get("finalization_status") or "not_run"),
         )
         dossiers.append(dossier)
 

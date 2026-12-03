@@ -195,6 +195,7 @@ class TaskStore:
         error: str | None = None,
         terminated_pid: int | None = None,
         stage: str = "investigate",
+        finalization_status: str | None = None,
     ) -> None:
         with self._locked():
             t = self.tasks[candidate_key]
@@ -211,6 +212,12 @@ class TaskStore:
             t["elapsed_s"] = round(t["elapsed_s"] + elapsed_s, 2)
             t["stop_reason"] = stop_reason
             t["error"] = error
+            if stage == "investigate":
+                t["finalization_status"] = finalization_status or (
+                    "worker_timeout" if terminated_pid is not None
+                    else "structured_output_failure" if status == "failed"
+                    else "not_run"
+                )
             if terminated_pid is not None:
                 t["terminated_pid"] = terminated_pid
             t["completed_at"] = datetime.now(timezone.utc).isoformat()
