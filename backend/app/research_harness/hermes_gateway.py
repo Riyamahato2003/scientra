@@ -437,6 +437,29 @@ class ScientraRetrievalGateway:
             return True
         return source_date.isoformat() <= cutoff
 
+    @staticmethod
+    def _publication_date_is_cutoff_safe(
+        publication_date: str | None, publication_year: int | str | None, cutoff: str
+    ) -> bool:
+        """Accept exact pre-cutoff dates or a year wholly before the cutoff year.
+
+        A missing year, malformed date, or year-only date in the cutoff year cannot
+        establish that a work was public by the historical cutoff.
+        """
+        if publication_date:
+            value = publication_date.strip()
+            try:
+                published = date.fromisoformat(value[:10])
+            except (TypeError, ValueError):
+                return False
+            return published.isoformat() <= cutoff
+        try:
+            year = int(publication_year or 0)
+            cutoff_year = int(cutoff[:4])
+        except (TypeError, ValueError):
+            return False
+        return 0 < year < cutoff_year
+
     def web_search(self, query: str) -> dict[str, Any]:
         norm = " ".join(query.split()).casefold()
         parallel_error_class: str | None = None
@@ -573,8 +596,9 @@ class ScientraRetrievalGateway:
                     meta = h.provider_metadata or {}
                     pub_date = str(h.published_at or "")
                     pub_year = int(meta.get("publication_year") or 0)
-                    date_unknown_at_cutoff_precision = not pub_date and pub_year == int(self.before_date[:4])
-                    if (pub_date and not self._allows_date(pub_date)) or pub_year > int(self.before_date[:4]) or date_unknown_at_cutoff_precision:
+                    if not self._publication_date_is_cutoff_safe(
+                        pub_date, pub_year, self.before_date
+                    ):
                         self._log_excluded(
                             url_or_id=str(meta.get("work_id") or h.url),
                             reason="post_cutoff_or_date_precision_unknown_openalex_work",
@@ -598,13 +622,13 @@ class ScientraRetrievalGateway:
                 pass
         res = self.web.search_openalex(query)
         if self.before_date and isinstance(res, dict) and isinstance(res.get("works"), list):
-            cutoff_year = int(self.before_date[:4])
             kept_works = []
             for w in res["works"]:
                 pub_date = str(w.get("publication_date") or "")
                 pub_year = int(w.get("publication_year") or 0)
-                date_unknown_at_cutoff_precision = not pub_date and pub_year == cutoff_year
-                if (pub_date and not self._allows_date(pub_date)) or (pub_year > cutoff_year) or date_unknown_at_cutoff_precision:
+                if not self._publication_date_is_cutoff_safe(
+                    pub_date, pub_year, self.before_date
+                ):
                     self._log_excluded(
                         url_or_id=str(w.get("work_id") or w.get("doi") or w.get("title") or ""),
                         reason="post_cutoff_openalex_work",
@@ -683,8 +707,9 @@ class ScientraRetrievalGateway:
             meta = h.provider_metadata or {}
             pub_date = str(h.published_at or "")
             pub_year = int(meta.get("publication_year") or 0)
-            date_unknown_at_cutoff_precision = bool(self.before_date and not pub_date and pub_year == int(self.before_date[:4]))
-            if self.before_date and ((pub_date and not self._allows_date(pub_date)) or pub_year > int(self.before_date[:4]) or date_unknown_at_cutoff_precision):
+            if self.before_date and not self._publication_date_is_cutoff_safe(
+                pub_date, pub_year, self.before_date
+            ):
                 self._log_excluded(
                     url_or_id=str(meta.get("work_id") or h.url),
                     reason="post_cutoff_author_work",

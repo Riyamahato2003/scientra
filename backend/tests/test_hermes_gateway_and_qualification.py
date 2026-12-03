@@ -68,6 +68,85 @@ def test_gateway_keeps_web_and_openalex_separate_and_retries_transient(tmp_path)
     assert calls["alex"] == 1
 
 
+def test_historical_openalex_quarantines_records_without_cutoff_safe_publication_date(tmp_path):
+    def alex_search(request):
+        rows = [
+            ("exact_pre_cutoff", "2026-04-15", 2026),
+            ("exact_post_cutoff", "2026-05-01", 2026),
+            ("prior_year_only", "", 2025),
+            ("cutoff_year_only", "", 2026),
+            ("missing_date_and_year", "", 0),
+        ]
+        return ProviderResponse(
+            provider="openalex",
+            request_fingerprint="historical-fp",
+            status_code=200,
+            hits=tuple(
+                SearchHit(
+                    url=f"https://openalex.org/{name}",
+                    title=name,
+                    excerpts=("abstract",),
+                    published_at=published_at or None,
+                    provider_metadata={"publication_year": year, "work_id": name},
+                )
+                for name, published_at, year in rows
+            ),
+        )
+
+    gateway = _make_gateway(tmp_path)
+    gateway.before_date = "2026-04-30"
+    gateway.openalex_client = SimpleNamespace(search_works=alex_search)
+    result = gateway.openalex_search("historical materials research")
+
+    assert result["status"] == "ok"
+    assert [work["work_id"] for work in result["works"]] == [
+        "exact_pre_cutoff",
+        "prior_year_only",
+    ]
+
+    fallback_gateway = _make_gateway(tmp_path / "fallback")
+    fallback_gateway.before_date = "2026-04-30"
+    fallback_gateway.web.search_openalex = lambda query: {
+        "status": "ok",
+        "works": [
+            {"work_id": "safe_prior_year", "publication_year": 2025},
+            {"work_id": "unknown_publication_year"},
+        ],
+    }
+    fallback_result = fallback_gateway.openalex_search("historical materials research")
+    assert [work["work_id"] for work in fallback_result["works"]] == [
+        "safe_prior_year"
+    ]
+
+    author_gateway = _make_gateway(tmp_path / "author")
+    author_gateway.before_date = "2026-04-30"
+    author_gateway.openalex_client = SimpleNamespace(
+        search_works=lambda request: ProviderResponse(
+            provider="openalex",
+            request_fingerprint="author-fp",
+            status_code=200,
+            hits=(
+                SearchHit(
+                    url="https://openalex.org/safe",
+                    title="safe prior-year work",
+                    provider_metadata={"publication_year": 2025, "work_id": "safe"},
+                ),
+                SearchHit(
+                    url="https://openalex.org/unknown",
+                    title="unknown-date work",
+                    provider_metadata={"work_id": "unknown"},
+                ),
+            ),
+        )
+    )
+    author_result = author_gateway.search_author_publications(
+        author_name="Dr Example",
+        institution="IIT Example",
+        author_id="verified-author-id",
+    )
+    assert [work["work_id"] for work in author_result["works"]] == ["safe"]
+
+
 def test_gateway_returns_safe_class_for_failed_parallel_fallback(tmp_path):
     class RateLimitedParallel:
         def search(self, request):

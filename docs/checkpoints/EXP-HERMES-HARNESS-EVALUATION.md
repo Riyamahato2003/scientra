@@ -26,6 +26,7 @@ The retained baseline artifacts in `evaluations/v1_runs/` show:
 - Candidate promotion now uses a deterministic evidence ranking and writes a waterfall record rather than promoting by list position.
 - Observations and account evidence are scoped to an opportunity ID, preventing one product opportunity's evidence from silently being reused for another. Opportunity IDs are threaded through workers and validators.
 - Historical evidence requires structured availability and verified pre-cutoff archival snapshots. A publication date or an event date mentioned in prose is not enough. Unverified/current pages are quarantined; post-cutoff material is excluded.
+- Historical OpenAlex retrieval now quarantines records without a valid exact publication date or usable publication year, and cutoff-year records with only year precision. A year-only record is admissible only if the entire publication year precedes the cutoff year. This rule is applied to general OpenAlex discovery, fallback results, and author-publication results; regression tests cover all three retrieval paths.
 - Final dossier temporal records now keep document date, event date, public availability date, archive snapshot date and verification, and retrieval date in distinct fields. A post-cutoff retrieval can remain admissible only when the availability and verified content snapshot are pre-cutoff; the dossier contract test covers this distinction.
 - Paper intelligence is integrated into the canonical run for a bounded set of top candidates, with exact author/institution matching before attachment. Historical runs skip current affiliation snapshots.
 - Provider failure/access denial metrics and enrichment usage are surfaced in run ledgers. Outreach scores are capped when existing equivalent equipment lacks expansion evidence (39) or scientific relevance lacks buying rationale (49), and score breakdowns are rescaled consistently.
@@ -78,13 +79,13 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 551 passed, 64 skipped, 5 warnings, 4 subtests passed (8.27s) after the commercial-stage evidence threshold correction. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 552 passed, 64 skipped, 5 warnings, 4 subtests passed (8.34s) after the commercial-stage threshold and historical publication-date gate corrections. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
 | `.venv/bin/ruff format --check .` | Failed: 21 files would be reformatted; no mass-formatting was applied. |
 
-After the latest provider classification/progress-ledger and validator-usage changes, the full suite passed with 541 passed, 64 skipped, and 4 subtests. Focused Ruff (`--select F,E9`) and `compileall` passed for this revision.
+After the historical publication-date gate correction, the full suite passed with 552 passed, 64 skipped, 5 warnings, and 4 subtests. Focused Ruff (`--select F,E9`) and `compileall` passed for the changed gateway and research harness.
 
 The deep-investigation capacity correction has targeted coverage for evidence-ranked promotion, incomplete screen deferral, and `skip_screen` behavior; its focused tests passed (19 tests including the existing architecture correction module). The current full-suite result above includes these changes.
 
