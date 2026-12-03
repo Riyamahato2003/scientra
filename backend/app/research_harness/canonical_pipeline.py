@@ -578,6 +578,8 @@ def _run_subprocess_workers(
                     "exa_search_failures": int(gw.get("exa_search_failures") or 0),
                     "openalex_calls": int(gw.get("openalex_search_calls") or 0),
                     "openalex_failures": int(gw.get("openalex_failures") or 0),
+                    "archive_lookup_calls": int(gw.get("archive_lookup_calls") or 0),
+                    "archive_lookup_failures": int(gw.get("archive_lookup_failures") or 0),
                     "direct_fetch_calls": int(gw.get("direct_fetch_calls") or 0),
                     "direct_fetch_failures": int(gw.get("direct_fetch_failures") or 0),
                     "retry_attempts": int(gw.get("rate_limit_errors") or 0),
@@ -587,6 +589,7 @@ def _run_subprocess_workers(
                         int(gw.get("parallel_search_failures") or 0)
                         + int(gw.get("exa_search_failures") or 0)
                         + int(gw.get("openalex_failures") or 0)
+                        + int(gw.get("archive_lookup_failures") or 0)
                         + int(gw.get("direct_fetch_failures") or 0)
                     ),
                     "cancelled_calls": 1 if terminated_pid is not None else 0,
@@ -867,12 +870,15 @@ def run_scientra_v1_pipeline(
                     "exa_search_calls": planner_res.provider_stats.get("exa_search_calls", 0),
                     "exa_search_failures": planner_res.provider_stats.get("exa_search_failures", 0),
                     "openalex_calls": planner_res.provider_stats.get("openalex_search_calls", 0),
+                    "archive_lookup_calls": planner_res.provider_stats.get("archive_lookup_calls", 0),
+                    "archive_lookup_failures": planner_res.provider_stats.get("archive_lookup_failures", 0),
                     "direct_fetch_calls": planner_res.provider_stats.get("direct_fetch_calls", 0),
                     "retry_attempts": planner_res.provider_stats.get("rate_limit_errors", 0),
                     "failed_calls": (
                         planner_res.provider_stats.get("parallel_search_failures", 0)
                         + planner_res.provider_stats.get("exa_search_failures", 0)
                         + planner_res.provider_stats.get("openalex_failures", 0)
+                        + planner_res.provider_stats.get("archive_lookup_failures", 0)
                         + planner_res.provider_stats.get("direct_fetch_failures", 0)
                     ),
                     "cache_hits": planner_res.provider_stats.get("cache_hits", 0),
@@ -1123,6 +1129,8 @@ def run_scientra_v1_pipeline(
                 "exa_search_failures": int(vgw.get("exa_search_failures") or 0),
                 "openalex_calls": int(vgw.get("openalex_search_calls") or 0),
                 "openalex_failures": int(vgw.get("openalex_failures") or 0),
+                "archive_lookup_calls": int(vgw.get("archive_lookup_calls") or 0),
+                "archive_lookup_failures": int(vgw.get("archive_lookup_failures") or 0),
                 "direct_fetch_calls": int(vgw.get("direct_fetch_calls") or 0),
                 "direct_fetch_failures": int(vgw.get("direct_fetch_failures") or 0),
                 "retry_attempts": int(vgw.get("rate_limit_errors") or 0),
@@ -1132,6 +1140,7 @@ def run_scientra_v1_pipeline(
                     int(vgw.get("parallel_search_failures") or 0)
                     + int(vgw.get("exa_search_failures") or 0)
                     + int(vgw.get("openalex_failures") or 0)
+                    + int(vgw.get("archive_lookup_failures") or 0)
                     + int(vgw.get("direct_fetch_failures") or 0)
                     + int(v_res.get("failed_calls") or 0)
                 ),

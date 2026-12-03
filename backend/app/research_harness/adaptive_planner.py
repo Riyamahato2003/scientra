@@ -200,7 +200,10 @@ def run_adaptive_planner(
     t0 = time.time()
     norm_excludes = {normalize_researcher(x) for x in (exclude_candidates or set()) if normalize_researcher(x)}
     cutoff_note = (
-        f"STRICT HISTORICAL CUTOFF: {before_date}. Do NOT use or return any source/event dated after {before_date}."
+        f"STRICT HISTORICAL CUTOFF: {before_date}. Do NOT use or return any source/event dated after {before_date}. "
+        "Historical search returns archived snapshot URLs only; it deliberately withholds current search-index titles, "
+        "excerpts, and dates. Fetch and read an archived snapshot before using it to form a candidate or factual claim. "
+        "Do not infer source contents from its URL, model memory, or current search results."
         if before_date
         else ""
     )

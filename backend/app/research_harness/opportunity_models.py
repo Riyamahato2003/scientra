@@ -303,6 +303,8 @@ class ResourceLedger:
             "document_extraction_calls": 0,
             "openalex_calls": 0,
             "openalex_failures": 0,
+            "archive_lookup_calls": 0,
+            "archive_lookup_failures": 0,
             "direct_fetch_calls": 0,
             "direct_fetch_failures": 0,
             "retry_attempts": 0,

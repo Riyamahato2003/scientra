@@ -22,6 +22,7 @@ from app.research_harness.hermes_gateway import (
     ObservationStore,
     ScientraRetrievalGateway,
     TaskStore,
+    _archive_snapshot_date,
     historical_evidence_status,
 )
 from app.research_harness.hermes_worker import _safe_failure_class
@@ -163,6 +164,12 @@ def test_historical_date_parser_ignores_event_dates_in_prose():
     assert gateway._allows_date("2026-04-20")  # one structured date among multiple prose dates
     assert not gateway._allows_date("2026-09-01")  # future tender publication date
     assert gateway._allows_date("historical cached content retrieved 2026-07-01")
+    assert _archive_snapshot_date(
+        "https://web.archive.org/web/20260420120000id_/https://example.org/lab"
+    ) == "2026-04-20"
+    assert _archive_snapshot_date(
+        "https://web.archive.org/web/20260420id_/https://example.org/lab"
+    ) == "2026-04-20"
 
 
 def test_historical_gate_mandatory_temporal_cases():
@@ -498,6 +505,8 @@ def test_worker_timeout_ledger_recovers_gateway_stats_from_progress(tmp_path: Pa
                     "exa_search_failures": 2,
                     "openalex_search_calls": 1,
                     "openalex_failures": 0,
+                    "archive_lookup_calls": 3,
+                    "archive_lookup_failures": 1,
                     "direct_fetch_calls": 1,
                     "direct_fetch_failures": 1,
                     "rate_limit_errors": 1,
@@ -527,7 +536,9 @@ def test_worker_timeout_ledger_recovers_gateway_stats_from_progress(tmp_path: Pa
     assert totals["parallel_search_failures"] == 1
     assert totals["exa_search_failures"] == 2
     assert totals["direct_fetch_failures"] == 1
-    assert totals["failed_calls"] == 4
+    assert totals["archive_lookup_calls"] == 3
+    assert totals["archive_lookup_failures"] == 1
+    assert totals["failed_calls"] == 5
     assert totals["total_tokens"] == 90
 
 

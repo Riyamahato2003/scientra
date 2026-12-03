@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
+import app.research_harness.hermes_gateway as hermes_gateway
 from app.commercial.adaptive_qualification import qualify_commercial_observations
 from app.cp5.evidence import Journal
 from app.discovery.models import ProviderResponse, SearchHit
@@ -145,6 +148,138 @@ def test_historical_openalex_quarantines_records_without_cutoff_safe_publication
         author_id="verified-author-id",
     )
     assert [work["work_id"] for work in author_result["works"]] == ["safe"]
+
+
+def test_historical_web_search_resolves_latest_pre_cutoff_snapshot(tmp_path, monkeypatch):
+    captured_request = {}
+
+    class Response(BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.close()
+
+    def fake_urlopen(request, timeout):
+        captured_request["url"] = request.full_url
+        captured_request["timeout"] = timeout
+        return Response(
+            b'[["timestamp","original","mimetype","statuscode"],'
+            b'["20260420120000","https://example.org/lab","text/html","200"]]'
+        )
+
+    monkeypatch.setattr(hermes_gateway, "urlopen", fake_urlopen)
+    gateway = _make_gateway(
+        tmp_path,
+        search_fn=lambda query, limit: {
+            "success": True,
+            "data": {"web": [{"url": "https://example.org/lab", "title": "Lab"}]},
+        },
+    )
+    gateway.before_date = "2026-04-30"
+    result = gateway.web_search("example lab MBE facility")
+
+    assert result["status"] == "ok"
+    assert result["hits"][0]["url"] == (
+        "https://web.archive.org/web/20260420120000id_/https://example.org/lab"
+    )
+    assert result["hits"][0]["title"] == ""
+    assert result["hits"][0]["snippet"] == ""
+    assert result["hits"][0]["published_at"] is None
+    assert result["hits"][0]["result_type"] == "archived_snapshot_url_only"
+    params = parse_qs(urlsplit(captured_request["url"]).query)
+    assert params["url"] == ["https://example.org/lab"]
+    assert params["to"] == ["20260430235959"]
+    assert params["filter"] == ["statuscode:200"]
+    assert captured_request["timeout"] == 10.0
+    assert gateway.stats["archive_lookup_calls"] == 1
+
+
+def test_historical_archive_budget_is_shared_across_gateway_instances(tmp_path, monkeypatch):
+    calls = []
+
+    class Response(BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.close()
+
+    def fake_urlopen(request, timeout):
+        calls.append(request.full_url)
+        return Response(
+            b'[["timestamp","original","mimetype","statuscode"],'
+            b'["20260420120000","https://example.org/first","text/html","200"]]'
+        )
+
+    monkeypatch.setattr(hermes_gateway, "urlopen", fake_urlopen)
+    budget_path = tmp_path / "archive_lookup_budget.json"
+    first = _make_gateway(
+        tmp_path / "worker-1",
+        search_fn=lambda query, limit: {
+            "success": True,
+            "data": {"web": [{"url": "https://example.org/first", "title": "First"}]},
+        },
+    )
+    second = _make_gateway(
+        tmp_path / "worker-2",
+        search_fn=lambda query, limit: {
+            "success": True,
+            "data": {"web": [{"url": "https://example.org/second", "title": "Second"}]},
+        },
+    )
+    for gateway in (first, second):
+        gateway.before_date = "2026-04-30"
+        gateway.archive_budget_path = budget_path
+        gateway.archive_lookup_limit = 1
+
+    first_result = first.web_search("first MBE facility")
+    second_result = second.web_search("second MBE facility")
+
+    assert first_result["hits"][0]["url"].startswith("https://web.archive.org/web/")
+    assert second_result["hits"] == []
+    assert len(calls) == 1
+    assert first.stats["archive_lookup_calls"] == 1
+    assert second.stats["archive_lookup_calls"] == 0
+    assert json.loads(budget_path.read_text(encoding="utf-8")) == {"reserved": 1, "limit": 1}
+
+
+def test_parallel_payment_failure_opens_shared_per_run_circuit(tmp_path):
+    class PaymentRequired:
+        def __init__(self):
+            self.calls = 0
+
+        def search(self, request):
+            self.calls += 1
+            raise RuntimeError("HTTP 402: payment required")
+
+    first_parallel = PaymentRequired()
+    second_parallel = PaymentRequired()
+    circuit_path = tmp_path / "provider_circuit_state.json"
+    first = _make_gateway(
+        tmp_path / "worker-1",
+        search_fn=lambda query, limit: {"success": True, "data": {"web": []}},
+        parallel_client=first_parallel,
+    )
+    second = _make_gateway(
+        tmp_path / "worker-2",
+        search_fn=lambda query, limit: {"success": True, "data": {"web": []}},
+        parallel_client=second_parallel,
+    )
+    first.parallel_circuit_path = circuit_path
+    second.parallel_circuit_path = circuit_path
+
+    first_result = first.web_search("Indian MBE laboratory researchers")
+    second_result = second.web_search("Indian MBE equipment facilities")
+
+    assert first_result["parallel_error_class"] == "payment_required"
+    assert second_result["parallel_error_class"] == "payment_required"
+    assert first_parallel.calls == 1
+    assert second_parallel.calls == 0
+    assert second.stats["parallel_search_calls"] == 0
+    assert json.loads(circuit_path.read_text(encoding="utf-8"))["disabled_reason"] == "payment_required"
 
 
 def test_gateway_returns_safe_class_for_failed_parallel_fallback(tmp_path):
@@ -369,7 +504,7 @@ def test_historical_source_requires_cutoff_safe_archived_snapshot(tmp_path):
     }
 
     archived = gw.web._capture(
-        "https://web.archive.org/web/20260420id_/https://example.ac.in/lab",
+        "https://web.archive.org/web/20260420120000id_/https://example.ac.in/lab",
         "The laboratory planned experiments through 2031.",
         "direct_public_source",
         locator="HTML",

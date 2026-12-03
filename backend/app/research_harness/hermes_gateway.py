@@ -12,6 +12,9 @@ import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Literal
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 from app.cp5.evidence import Journal, exact_quote
 from app.research_harness.hermes_worker import _safe_failure_class
@@ -39,7 +42,7 @@ def _candidate_key(name: str, institution: str) -> str:
 
 def _archive_snapshot_date(url: str) -> str | None:
     match = re.search(
-        r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:[a-z_]*?/)",
+        r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:\d{6})?(?:[a-z_]*?/)",
         url,
         flags=re.IGNORECASE,
     )
@@ -342,6 +345,8 @@ class ScientraRetrievalGateway:
         excluded_log_path: Path | None = None,
         current_opportunity_id: str = "",
         progress_path: Path | None = None,
+        archive_budget_path: Path | None = None,
+        parallel_circuit_path: Path | None = None,
     ) -> None:
         self.web = web
         self.journal = journal
@@ -353,8 +358,14 @@ class ScientraRetrievalGateway:
         self.excluded_log_path = excluded_log_path
         self.current_opportunity_id = current_opportunity_id
         self.progress_path = progress_path
+        self.archive_budget_path = archive_budget_path
+        self.parallel_circuit_path = parallel_circuit_path
+        self._parallel_disabled_reason: str | None = None
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
+        self._archive_cache: dict[str, dict[str, str] | None] = {}
+        self.archive_lookup_limit = 100
+        self._archive_lookup_reserved = 0
         self.stats: dict[str, int] = {
             "parallel_search_calls": 0,
             "parallel_search_failures": 0,
@@ -373,6 +384,8 @@ class ScientraRetrievalGateway:
             "observations_rejected": 0,
             "decisions_recorded": 0,
             "post_cutoff_excluded": 0,
+            "archive_lookup_calls": 0,
+            "archive_lookup_failures": 0,
         }
 
     def _persist_progress(self) -> None:
@@ -425,6 +438,169 @@ class ScientraRetrievalGateway:
         # legitimately mention years after the historical cutoff.
         return self._date_is_on_or_before(text.strip(), self.before_date)
 
+    def _historical_snapshot(self, url: str) -> tuple[str | None, str]:
+        """Resolve a search URL to the latest verified Wayback capture on/before cutoff."""
+        if not self.before_date:
+            return url, ""
+        existing_date = _archive_snapshot_date(url)
+        if existing_date:
+            if self._allows_date(existing_date):
+                return url, ""
+            return None, "post_cutoff_archived_snapshot"
+        if url in self._archive_cache:
+            cached = self._archive_cache[url]
+            return (cached["url"], "") if cached else (None, "no_cutoff_safe_archived_snapshot")
+        if not self._reserve_archive_lookup():
+            return None, "archive_lookup_budget_exhausted"
+        with self._lock:
+            self.stats["archive_lookup_calls"] += 1
+        self._persist_progress()
+
+        params = urlencode(
+            {
+                "url": url,
+                "output": "json",
+                "fl": "timestamp,original,mimetype,statuscode",
+                "filter": "statuscode:200",
+                "to": f"{self.before_date.replace('-', '')}235959",
+                "fastLatest": "true",
+                "limit": "-1",
+            }
+        )
+        request = Request(
+            f"https://web.archive.org/cdx/search/cdx?{params}",
+            headers={"User-Agent": "Scientra-HistoricalResearch/1.0"},
+        )
+        try:
+            with urlopen(request, timeout=10.0) as response:
+                rows = json.loads(response.read(200_000).decode("utf-8"))
+        except Exception as exc:
+            with self._lock:
+                self.stats["archive_lookup_failures"] += 1
+            failure_class = _safe_failure_class(exc)
+            if isinstance(exc, json.JSONDecodeError):
+                failure_class = "protocol_error"
+            elif isinstance(exc, HTTPError):
+                failure_class = "rate_limited" if exc.code == 429 else f"http_{exc.code}"
+            elif isinstance(exc, URLError):
+                failure_class = "transport_error"
+            self._archive_cache[url] = None
+            self.journal.event(
+                "archive_snapshot_lookup_failed",
+                {"failure_class": failure_class, "failure_type": type(exc).__name__},
+            )
+            self._persist_progress()
+            return None, "archive_snapshot_lookup_failed"
+
+        if not isinstance(rows, list) or len(rows) < 2 or not isinstance(rows[0], list):
+            self._archive_cache[url] = None
+            self._persist_progress()
+            return None, "no_cutoff_safe_archived_snapshot"
+        columns = {str(name): index for index, name in enumerate(rows[0])}
+        for row in rows[1:]:
+            if not isinstance(row, list):
+                continue
+            try:
+                timestamp = str(row[columns["timestamp"]])
+                original = str(row[columns["original"]])
+                status_code = str(row[columns["statuscode"]])
+                mimetype = str(row[columns["mimetype"]]).casefold()
+            except (KeyError, IndexError):
+                continue
+            if (
+                not re.fullmatch(r"\d{14}", timestamp)
+                or status_code != "200"
+                or mimetype not in {"text/html", "application/xhtml+xml", "text/plain", "application/pdf"}
+                or not self._allows_date(f"{timestamp[:4]}-{timestamp[4:6]}-{timestamp[6:8]}")
+            ):
+                continue
+            try:
+                requested = public_url(url)
+                captured = public_url(original)
+            except (ValueError, TypeError):
+                continue
+            if urlsplit(requested).hostname != urlsplit(captured).hostname:
+                continue
+            snapshot_url = f"https://web.archive.org/web/{timestamp}id_/{captured}"
+            self._archive_cache[url] = {"url": snapshot_url, "date": timestamp[:8]}
+            self._persist_progress()
+            return snapshot_url, ""
+
+        self._archive_cache[url] = None
+        self._persist_progress()
+        return None, "no_cutoff_safe_archived_snapshot"
+
+    def _reserve_archive_lookup(self) -> bool:
+        """Reserve from the shared per-run budget before making a CDX request."""
+        if self.archive_budget_path is None:
+            with self._lock:
+                if self._archive_lookup_reserved >= self.archive_lookup_limit:
+                    return False
+                self._archive_lookup_reserved += 1
+                return True
+        path = self.archive_budget_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path.with_suffix(path.suffix + ".lock"), "a+", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                try:
+                    state = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    state = {"reserved": 0}
+                try:
+                    reserved = int(state.get("reserved") or 0) if isinstance(state, dict) else 0
+                except (TypeError, ValueError):
+                    reserved = 0
+                if reserved >= self.archive_lookup_limit:
+                    return False
+                state = {"reserved": reserved + 1, "limit": self.archive_lookup_limit}
+                tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+                tmp.write_text(json.dumps(state), encoding="utf-8")
+                tmp.replace(path)
+                with self._lock:
+                    self._archive_lookup_reserved += 1
+                return True
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+    def _parallel_circuit_reason(self) -> str | None:
+        if self._parallel_disabled_reason:
+            return self._parallel_disabled_reason
+        if self.parallel_circuit_path is None:
+            return None
+        path = self.parallel_circuit_path
+        try:
+            with open(path.with_suffix(path.suffix + ".lock"), "a+", encoding="utf-8") as lock_file:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+                try:
+                    state = json.loads(path.read_text(encoding="utf-8"))
+                finally:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            reason = state.get("disabled_reason") if isinstance(state, dict) else None
+            if reason in {"payment_required", "authentication_error", "configuration_error"}:
+                self._parallel_disabled_reason = reason
+        except (OSError, json.JSONDecodeError):
+            return None
+        return self._parallel_disabled_reason
+
+    def _open_parallel_circuit(self, reason: str) -> None:
+        if reason not in {"payment_required", "authentication_error", "configuration_error"}:
+            return
+        self._parallel_disabled_reason = reason
+        if self.parallel_circuit_path is None:
+            return
+        path = self.parallel_circuit_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path.with_suffix(path.suffix + ".lock"), "a+", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                payload = {"disabled_reason": reason, "opened_at": time.time()}
+                tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+                tmp.write_text(json.dumps(payload), encoding="utf-8")
+                tmp.replace(path)
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
     @staticmethod
     def _date_is_on_or_before(value: str, cutoff: str) -> bool:
         try:
@@ -462,8 +638,8 @@ class ScientraRetrievalGateway:
 
     def web_search(self, query: str) -> dict[str, Any]:
         norm = " ".join(query.split()).casefold()
-        parallel_error_class: str | None = None
-        if self.parallel_client is not None:
+        parallel_error_class = self._parallel_circuit_reason()
+        if self.parallel_client is not None and parallel_error_class is None:
             with self._lock:
                 if norm in self._parallel_cache:
                     self.stats["cache_hits"] += 1
@@ -487,21 +663,20 @@ class ScientraRetrievalGateway:
                         title = (h.title or "")[:160]
                         snippet = " ".join(h.excerpts)[:180]
                         pub_at = str(getattr(h, "published_at", "") or "")
-                        archive_date = _archive_snapshot_date(u)
-                        if self.before_date and (
-                            not archive_date or not self._allows_date(archive_date)
-                        ):
+                        snapshot_url, temporal_failure = self._historical_snapshot(u)
+                        if self.before_date and not snapshot_url:
                             self._log_excluded(
                                 url_or_id=u,
-                                reason=(
-                                    "post_cutoff_archived_snapshot"
-                                    if archive_date
-                                    else "no_cutoff_safe_archived_snapshot"
-                                ),
-                                title=title,
-                                date_seen=pub_at,
+                                reason=temporal_failure,
+                                title="",
+                                date_seen="",
                             )
                             continue
+                        if self.before_date:
+                            # Search indexes may expose post-cutoff page text even
+                            # when CDX finds an older capture of the same URL.
+                            title, snippet, pub_at = "", "", ""
+                        u = snapshot_url or u
                         self.web.discovered.add(u)
                         hits.append(
                             {
@@ -509,7 +684,9 @@ class ScientraRetrievalGateway:
                                 "title": title,
                                 "snippet": snippet,
                                 "published_at": pub_at or None,
-                                "result_type": "search_snippet",
+                                "result_type": (
+                                    "archived_snapshot_url_only" if self.before_date else "search_snippet"
+                                ),
                             }
                         )
                     out = {"status": "ok", "provider": "parallel_keyed", "query": query, "hits": hits}
@@ -527,6 +704,7 @@ class ScientraRetrievalGateway:
                         self.stats["parallel_search_failures"] += 1
                         if parallel_error_class == "rate_limited":
                             self.stats["rate_limit_errors"] += 1
+                    self._open_parallel_circuit(parallel_error_class)
                     self._persist_progress()
 
         # Fallback to WebResearch.search (Exa / Parallel keyless)
@@ -555,22 +733,25 @@ class ScientraRetrievalGateway:
             for h in res["hits"]:
                 u = str(h.get("url") or "")
                 pa = str(h.get("published_at") or "")
-                archive_date = _archive_snapshot_date(u)
-                if self.before_date and (
-                    not archive_date or not self._allows_date(archive_date)
-                ):
+                snapshot_url, temporal_failure = self._historical_snapshot(u)
+                if self.before_date and not snapshot_url:
                     self._log_excluded(
                         url_or_id=u,
-                        reason=(
-                            "post_cutoff_archived_snapshot"
-                            if archive_date
-                            else "no_cutoff_safe_archived_snapshot"
-                        ),
+                        reason=temporal_failure,
                         title="",
                         date_seen=pa,
                     )
                     continue
-                kept.append(h)
+                kept.append(
+                    {
+                        "url": snapshot_url or u,
+                        "original_url": u,
+                        "title": "",
+                        "snippet": "",
+                        "published_at": None,
+                        "result_type": "archived_snapshot_url_only",
+                    }
+                )
             res = {**res, "hits": kept}
         if parallel_error_class:
             res = {**res, "parallel_error_class": parallel_error_class}

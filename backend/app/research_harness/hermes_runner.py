@@ -322,6 +322,8 @@ def _build_runtime(
         excluded_log_path=excluded_log_path,
         current_opportunity_id=current_opportunity_id,
         progress_path=progress_path,
+        archive_budget_path=out_dir / "archive_lookup_budget.json",
+        parallel_circuit_path=out_dir / "provider_circuit_state.json",
     )
     gateway._persist_progress()
     return endpoint, api_key, model, observations, tasks, provider, web, gateway

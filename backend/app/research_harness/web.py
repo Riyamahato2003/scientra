@@ -686,7 +686,7 @@ class WebResearch:
         if not retained.strip():
             return {"status": "empty_source", "url": url}
         archive_match = re.search(
-            r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:[a-z_]*?/)",
+            r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:\d{6})?(?:[a-z_]*?/)",
             url,
             flags=re.IGNORECASE,
         )
