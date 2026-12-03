@@ -28,6 +28,7 @@ OBSERVATION_DIMENSIONS = frozenset(
         "funding",
         "unmet_need",
         "commercial_timing",
+        "relocation",
         "disqualifying_evidence",
         "role_activity",
     }
@@ -361,6 +362,7 @@ class ScientraRetrievalGateway:
         self.archive_budget_path = archive_budget_path
         self.parallel_circuit_path = parallel_circuit_path
         self._parallel_disabled_reason: str | None = None
+        self._exa_disabled_reason: str | None = None
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
         self._archive_cache: dict[str, dict[str, str] | None] = {}
@@ -372,6 +374,7 @@ class ScientraRetrievalGateway:
             "parallel_extract_calls": 0,
             "exa_search_calls": 0,
             "exa_search_failures": 0,
+            "provider_circuit_suppressions": 0,
             "openalex_search_calls": 0,
             "openalex_failures": 0,
             "direct_fetch_calls": 0,
@@ -563,9 +566,10 @@ class ScientraRetrievalGateway:
             finally:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
-    def _parallel_circuit_reason(self) -> str | None:
-        if self._parallel_disabled_reason:
-            return self._parallel_disabled_reason
+    def _provider_circuit_reason(self, provider: str) -> str | None:
+        cached = self._parallel_disabled_reason if provider == "parallel_keyed" else self._exa_disabled_reason
+        if cached:
+            return cached
         if self.parallel_circuit_path is None:
             return None
         path = self.parallel_circuit_path
@@ -576,17 +580,34 @@ class ScientraRetrievalGateway:
                     state = json.loads(path.read_text(encoding="utf-8"))
                 finally:
                     fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-            reason = state.get("disabled_reason") if isinstance(state, dict) else None
-            if reason in {"payment_required", "authentication_error", "configuration_error"}:
-                self._parallel_disabled_reason = reason
+            providers = state.get("providers", {}) if isinstance(state, dict) else {}
+            provider_state = providers.get(provider, {}) if isinstance(providers, dict) else {}
+            reason = provider_state.get("disabled_reason") if isinstance(provider_state, dict) else None
+            # Read the original single-provider state written by earlier experimental runs.
+            if not reason and provider == "parallel_keyed" and isinstance(state, dict):
+                reason = state.get("disabled_reason")
+            if reason:
+                if provider == "parallel_keyed":
+                    self._parallel_disabled_reason = reason
+                else:
+                    self._exa_disabled_reason = reason
         except (OSError, json.JSONDecodeError):
             return None
-        return self._parallel_disabled_reason
+        return self._parallel_disabled_reason if provider == "parallel_keyed" else self._exa_disabled_reason
 
-    def _open_parallel_circuit(self, reason: str) -> None:
-        if reason not in {"payment_required", "authentication_error", "configuration_error"}:
+    def _parallel_circuit_reason(self) -> str | None:
+        return self._provider_circuit_reason("parallel_keyed")
+
+    def _open_provider_circuit(self, provider: str, reason: str) -> None:
+        allowed = {"payment_required", "authentication_error", "configuration_error"}
+        if provider == "exa":
+            allowed.add("rate_limited")
+        if reason not in allowed:
             return
-        self._parallel_disabled_reason = reason
+        if provider == "parallel_keyed":
+            self._parallel_disabled_reason = reason
+        else:
+            self._exa_disabled_reason = reason
         if self.parallel_circuit_path is None:
             return
         path = self.parallel_circuit_path
@@ -594,12 +615,29 @@ class ScientraRetrievalGateway:
         with open(path.with_suffix(path.suffix + ".lock"), "a+", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             try:
-                payload = {"disabled_reason": reason, "opened_at": time.time()}
+                try:
+                    state = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    state = {}
+                if not isinstance(state, dict):
+                    state = {}
+                providers = state.get("providers")
+                if not isinstance(providers, dict):
+                    providers = {}
+                providers[provider] = {"disabled_reason": reason, "opened_at": time.time()}
+                state["providers"] = providers
+                if provider == "parallel_keyed":
+                    # Keep the legacy fields readable by existing run tooling.
+                    state["disabled_reason"] = reason
+                    state["opened_at"] = providers[provider]["opened_at"]
                 tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-                tmp.write_text(json.dumps(payload), encoding="utf-8")
+                tmp.write_text(json.dumps(state), encoding="utf-8")
                 tmp.replace(path)
             finally:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+    def _open_parallel_circuit(self, reason: str) -> None:
+        self._open_provider_circuit("parallel_keyed", reason)
 
     @staticmethod
     def _date_is_on_or_before(value: str, cutoff: str) -> bool:
@@ -707,7 +745,17 @@ class ScientraRetrievalGateway:
                     self._open_parallel_circuit(parallel_error_class)
                     self._persist_progress()
 
-        # Fallback to WebResearch.search (Exa / Parallel keyless)
+        # Fallback to WebResearch.search (Exa / Parallel keyless).
+        exa_error_class = self._provider_circuit_reason("exa")
+        if exa_error_class:
+            with self._lock:
+                self.stats["provider_circuit_suppressions"] += 1
+            self._persist_progress()
+            result = {"status": "provider_stopped", "provider": "exa", "error_class": exa_error_class}
+            if parallel_error_class:
+                result["parallel_error_class"] = parallel_error_class
+            self.journal.event("provider_circuit_suppressed", {"provider": "exa", "failure_class": exa_error_class})
+            return result
         with self._lock:
             self.stats["exa_search_calls"] += 1
         self._persist_progress()
@@ -716,11 +764,15 @@ class ScientraRetrievalGateway:
             with self._lock:
                 self.stats["cache_hits"] += 1
         if res.get("status") == "provider_transient_error":
-            time.sleep(1.0)
-            with self._lock:
-                self.stats["exa_search_calls"] += 1
-            self._persist_progress()
-            res = self.web.search(query)
+            failure_class = str(res.get("error_class") or "")
+            if failure_class == "rate_limited":
+                self._open_provider_circuit("exa", failure_class)
+            else:
+                time.sleep(1.0)
+                with self._lock:
+                    self.stats["exa_search_calls"] += 1
+                self._persist_progress()
+                res = self.web.search(query)
         if res.get("status") != "ok":
             with self._lock:
                 self.stats["exa_search_failures"] += 1
@@ -1347,7 +1399,7 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
         override=True,
         schema={
             "name": "scientra_record_observation",
-            "description": "Record a single verified, verbatim-quote-backed observation into Scientra's persistent store.",
+            "description": "Record a single verified, verbatim-quote-backed observation into Scientra's persistent store. Use relocation only for an explicit primary-source move statement; prior-institution equipment does not establish current equipment access.",
             "parameters": {
                 "type": "object",
                 "properties": {

@@ -45,7 +45,7 @@ def test_gateway_keeps_web_and_openalex_separate_and_retries_transient(tmp_path)
     def flaky_search(q, limit):
         calls["search"] += 1
         if calls["search"] == 1:
-            return {"success": False, "error": "429"}
+            return {"success": False, "error": "503"}
         return {
             "success": True,
             "data": {"web": [{"url": "https://iitk.ac.in/lab", "title": "Lab", "description": "PVD"}]},
@@ -279,7 +279,9 @@ def test_parallel_payment_failure_opens_shared_per_run_circuit(tmp_path):
     assert first_parallel.calls == 1
     assert second_parallel.calls == 0
     assert second.stats["parallel_search_calls"] == 0
-    assert json.loads(circuit_path.read_text(encoding="utf-8"))["disabled_reason"] == "payment_required"
+    state = json.loads(circuit_path.read_text(encoding="utf-8"))
+    assert state["disabled_reason"] == "payment_required"
+    assert state["providers"]["parallel_keyed"]["disabled_reason"] == "payment_required"
 
 
 def test_gateway_returns_safe_class_for_failed_parallel_fallback(tmp_path):
@@ -301,6 +303,37 @@ def test_gateway_returns_safe_class_for_failed_parallel_fallback(tmp_path):
     assert gw.stats["rate_limit_errors"] == 1
     saved_progress = json.loads(progress_path.read_text(encoding="utf-8"))
     assert saved_progress["gateway_stats"]["parallel_search_failures"] == 1
+
+
+def test_exa_rate_limit_opens_shared_run_circuit(tmp_path):
+    calls = {"first": 0, "second": 0}
+
+    def rate_limited(query, limit):
+        calls["first"] += 1
+        return {"success": False, "error": "HTTP 429: rate limited"}
+
+    circuit_path = tmp_path / "provider_circuit_state.json"
+    first = _make_gateway(tmp_path / "worker-1", search_fn=rate_limited)
+    first.parallel_circuit_path = circuit_path
+
+    def should_not_be_called(query, limit):
+        calls["second"] += 1
+        return {"success": True, "data": {"web": []}}
+
+    second = _make_gateway(tmp_path / "worker-2", search_fn=should_not_be_called)
+    second.parallel_circuit_path = circuit_path
+
+    first_result = first.web_search("India thin film deposition researchers")
+    second_result = second.web_search("India sputtering facility expansion")
+
+    assert first_result["status"] == "provider_transient_error"
+    assert first_result["error_class"] == "rate_limited"
+    assert second_result["status"] == "provider_stopped"
+    assert second_result["error_class"] == "rate_limited"
+    assert calls == {"first": 1, "second": 0}
+    state = json.loads(circuit_path.read_text(encoding="utf-8"))
+    assert state["providers"]["exa"]["disabled_reason"] == "rate_limited"
+    assert second.stats["provider_circuit_suppressions"] == 1
 
 
 def test_gateway_batch_observations_and_task_store_persistence(tmp_path):
@@ -525,6 +558,28 @@ def test_historical_source_requires_cutoff_safe_archived_snapshot(tmp_path):
         opportunity_id="project-2031",
     )
     assert accepted["status"] == "recorded"
+
+
+def test_relocation_is_a_quote_validated_observation_dimension(tmp_path):
+    gw = _make_gateway(tmp_path)
+    captured = gw.web._capture(
+        "https://example.ac.in/faculty",
+        "Dr Example moved from IIT Bhilai to IIT Dharwad in March 2023.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    result = gw.record_observation(
+        candidate_name="Dr Example",
+        institution="IIT Dharwad",
+        dimension="relocation",
+        status="supported",
+        summary="The faculty page identifies IIT Bhilai as the prior institution.",
+        source_id=captured["source_id"],
+        quote="moved from IIT Bhilai to IIT Dharwad in March 2023",
+        opportunity_id="relocation-project",
+        event_date="2023-03-01",
+    )
+    assert result["status"] == "recorded"
 
 
 def test_subprocess_worker_termination_and_progress_reconciliation(tmp_path):

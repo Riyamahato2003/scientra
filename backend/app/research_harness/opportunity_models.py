@@ -300,6 +300,7 @@ class ResourceLedger:
             "parallel_extract_calls": 0,
             "exa_search_calls": 0,
             "exa_search_failures": 0,
+            "provider_circuit_suppressions": 0,
             "document_extraction_calls": 0,
             "openalex_calls": 0,
             "openalex_failures": 0,

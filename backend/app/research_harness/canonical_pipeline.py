@@ -17,6 +17,7 @@ from app.commercial.adaptive_qualification import (
     CommercialValidationReport,
     parse_validation_report,
 )
+from app.cp5.evidence import exact_quote
 from app.research_harness.adaptive_planner import (
     PlannerResult,
     classify_institution_category,
@@ -83,7 +84,7 @@ Structured paper intelligence: {scientific_context}
    - Use `scientra_web_search` + `scientra_fetch_source` + `scientra_read_source` (with `keywords`) to inspect lab pages, recruitment ads, grants, consortium roles (funding hub vs spoke vs equipment destination), and relocation history (equipment at a previous institution does NOT satisfy new-lab demand).
    - **Actively search for contradictory evidence:** existing equivalent lab equipment, indigenous in-house equipment building, already-awarded tenders, or adequate shared facilities.
    - **Record your reasoning steps** using `scientra_record_decision` (`opportunity_id="{opportunity_id}"`) whenever a search reveals an uncertainty, changes your hypothesis, or resolves a question!
-3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `disqualifying_evidence`). Every observation MUST include `opportunity_id="{opportunity_id}"`; this evidence belongs to this project only.
+3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `relocation`, `disqualifying_evidence`). Use `relocation` only when the primary-source passage explicitly establishes the move; relocation alone never establishes equipment demand. Every observation MUST include `opportunity_id="{opportunity_id}"`; this evidence belongs to this project only.
 4. **Stop** when new evidence no longer materially changes the opportunity or your budget is nearly reached, and return ONLY a JSON object:
 {{
   "researcher_name": "...",
@@ -576,6 +577,7 @@ def _run_subprocess_workers(
                     "parallel_extract_calls": int(gw.get("parallel_extract_calls") or 0),
                     "exa_search_calls": int(gw.get("exa_search_calls") or 0),
                     "exa_search_failures": int(gw.get("exa_search_failures") or 0),
+                    "provider_circuit_suppressions": int(gw.get("provider_circuit_suppressions") or 0),
                     "openalex_calls": int(gw.get("openalex_search_calls") or 0),
                     "openalex_failures": int(gw.get("openalex_failures") or 0),
                     "archive_lookup_calls": int(gw.get("archive_lookup_calls") or 0),
@@ -677,7 +679,10 @@ def _build_dossier(
     )
 
     temp_ev: list[TemporalEvidence] = []
-    for obs in observations_list[:15]:
+    scoped_observations = [
+        obs for obs in observations_list if str(obs.get("opportunity_id") or "") == seed.opportunity_id
+    ]
+    for obs in scoped_observations[:15]:
         sid = str(obs.get("source_id") or "")
         src = sources.get(sid) or {}
         temp_ev.append(
@@ -722,6 +727,30 @@ def _build_dossier(
     elif val_report.assessment_status == "incomplete":
         elig = "unresolved"
 
+    relocation_facts = []
+    for obs in scoped_observations:
+        source_id = str(obs.get("source_id") or "")
+        source = sources.get(source_id) or {}
+        quote = str(obs.get("quote") or "").strip()
+        if (
+            obs.get("dimension") == "relocation"
+            and obs.get("status") == "supported"
+            and str(obs.get("opportunity_id") or "") == seed.opportunity_id
+            and source_id
+            and quote
+            and exact_quote(quote, str(source.get("text") or ""))
+        ):
+            relocation_facts.append(obs)
+    relocation_text = " ".join(
+        f"{obs.get('summary') or ''} {obs.get('quote') or ''}" for obs in relocation_facts
+    ).casefold()
+    claimed_previous_institution = str(inv_json.get("previous_institution") or "").strip()
+    previous_institution = (
+        claimed_previous_institution
+        if claimed_previous_institution and claimed_previous_institution.casefold() in relocation_text
+        else ""
+    )
+
     return OpportunityDossier(
         opportunity_id=seed.opportunity_id,
         account_key=seed.account_key,
@@ -735,8 +764,8 @@ def _build_dossier(
         institution=str(inv_json.get("institution") or seed.institution),
         institution_category=seed.institution_category or classify_institution_category(seed.institution),
         consortium_roles=consortium,
-        previous_institution=str(inv_json.get("previous_institution") or ""),
-        relocation_detected=bool(inv_json.get("relocation_detected", False)),
+        previous_institution=previous_institution,
+        relocation_detected=bool(relocation_facts),
         research_programme=str(inv_json.get("research_programme") or seed.project_or_programme or ""),
         materials_and_objectives=str(inv_json.get("materials_and_objectives") or ""),
         existing_experimental_processes=str(inv_json.get("existing_experimental_processes") or ""),
@@ -869,6 +898,7 @@ def run_scientra_v1_pipeline(
                     "parallel_extract_calls": planner_res.provider_stats.get("parallel_extract_calls", 0),
                     "exa_search_calls": planner_res.provider_stats.get("exa_search_calls", 0),
                     "exa_search_failures": planner_res.provider_stats.get("exa_search_failures", 0),
+                    "provider_circuit_suppressions": planner_res.provider_stats.get("provider_circuit_suppressions", 0),
                     "openalex_calls": planner_res.provider_stats.get("openalex_search_calls", 0),
                     "archive_lookup_calls": planner_res.provider_stats.get("archive_lookup_calls", 0),
                     "archive_lookup_failures": planner_res.provider_stats.get("archive_lookup_failures", 0),
@@ -1127,6 +1157,7 @@ def run_scientra_v1_pipeline(
                 "parallel_extract_calls": int(vgw.get("parallel_extract_calls") or 0),
                 "exa_search_calls": int(vgw.get("exa_search_calls") or 0),
                 "exa_search_failures": int(vgw.get("exa_search_failures") or 0),
+                "provider_circuit_suppressions": int(vgw.get("provider_circuit_suppressions") or 0),
                 "openalex_calls": int(vgw.get("openalex_search_calls") or 0),
                 "openalex_failures": int(vgw.get("openalex_failures") or 0),
                 "archive_lookup_calls": int(vgw.get("archive_lookup_calls") or 0),

@@ -263,6 +263,7 @@ def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
         observations_list=[
             {
                 "source_id": "s1",
+                "opportunity_id": seed.opportunity_id,
                 "source_url": "https://example.org/recruitment",
                 "source_date": "2026-03-10",
                 "event_date": "2031-12-31",
@@ -285,6 +286,89 @@ def test_dossier_preserves_availability_snapshot_and_retrieval_dates():
     assert evidence.historical_snapshot_date == "2026-03-10"
     assert evidence.historical_snapshot_verified is True
     assert evidence.retrieval_date == "2026-12-03T08:00:00+00:00"
+
+
+def test_dossier_relocation_requires_opportunity_scoped_source_quote():
+    seed = _seed("relocation-opportunity", "Photovoltaic thin-film lab setup")
+    profile = ProductCapabilityProfile(
+        product_key="korvus",
+        manufacturer="Korvus Technology",
+        product_family="HEX platform deposition systems",
+    )
+    validation = parse_validation_report(
+        candidate_key="candidate",
+        name="Dr Example",
+        institution="IIT Dharwad",
+        product_key="korvus",
+        raw={},
+    )
+    source_text = "Dr Example moved from IIT Bhilai to IIT Dharwad in March 2023."
+    quote = "moved from IIT Bhilai to IIT Dharwad in March 2023"
+    base = {
+        "seed": seed,
+        "profile": profile,
+        "inv_json": {"relocation_detected": True, "previous_institution": "IIT Bhilai"},
+        "inv_text": "",
+        "val_report": validation,
+        "decisions": [],
+        "sources": {"s-relocation": {"text": source_text, "url": "https://example.org/faculty"}},
+    }
+
+    unsupported = _build_dossier(
+        **base,
+        observations_list=[],
+    )
+    assert unsupported.relocation_detected is False
+    assert unsupported.previous_institution == ""
+
+    supported = _build_dossier(
+        **base,
+        observations_list=[
+            {
+                "dimension": "relocation",
+                "status": "supported",
+                "source_id": "s-relocation",
+                "quote": quote,
+                "summary": "Current appointment follows move from IIT Bhilai.",
+                "opportunity_id": seed.opportunity_id,
+                "source_url": "https://example.org/faculty",
+            }
+        ],
+    )
+    assert supported.relocation_detected is True
+    assert supported.previous_institution == "IIT Bhilai"
+
+    mismatched = _build_dossier(
+        **{**base, "inv_json": {"relocation_detected": True, "previous_institution": "IIT Bombay"}},
+        observations_list=[
+            {
+                "dimension": "relocation",
+                "status": "supported",
+                "source_id": "s-relocation",
+                "quote": quote,
+                "summary": "Current appointment follows move from IIT Bhilai.",
+                "opportunity_id": seed.opportunity_id,
+            }
+        ],
+    )
+    assert mismatched.relocation_detected is True
+    assert mismatched.previous_institution == ""
+
+    cross_opportunity = _build_dossier(
+        **base,
+        observations_list=[
+            {
+                "dimension": "relocation",
+                "status": "supported",
+                "source_id": "s-relocation",
+                "quote": quote,
+                "summary": "Current appointment follows move from IIT Bhilai.",
+                "opportunity_id": "another-project-for-same-researcher",
+            }
+        ],
+    )
+    assert cross_opportunity.relocation_detected is False
+    assert cross_opportunity.previous_institution == ""
 
 
 def test_bounded_process_terminates_timed_out_validator_group():

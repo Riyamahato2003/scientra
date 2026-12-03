@@ -128,6 +128,7 @@ Instructions:
    - `funding`: credible financial & institutional capacity / purchasing pathway
    - `unmet_need`: specific reason the account could need additional equipment (new lab, shared-facility bottleneck, capability transition/expansion)
    - `commercial_timing`: why now (early-stage pre-procurement timing)
+   - `relocation`: direct-source evidence that this researcher moved from a prior institution to the current one; quote the exact passage and do not infer equipment need from the move
    - `disqualifying_evidence`: verify whether the opportunity has already been satisfied (recent lab-specific installation/award of an equivalent system). Set `status="disqualified"` ONLY if already satisfied; `status="supported"` if clean check completed; `status="unresolved"` if search failed.
 3. Finish searching/reading within 10–12 tool calls, then IMMEDIATELY call `scientra_record_observations_batch` with exact verbatim `quote`s from fetched `source_id`s.
 4. End with a concise 7-point sales brief (Relevance, Need, Why Now, Financial/Institutional Capacity, Existing Equipment, Not Already Satisfied, Practical Next Sales Action), distinguishing verified facts from commercial inferences."""
