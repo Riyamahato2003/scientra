@@ -113,3 +113,7 @@ Implementation: `backend/app/commercial/adaptive_qualification.py`, `backend/app
 Tests: `backend/tests/test_v1_architecture_corrections.py`, `test_hermes_gateway_and_qualification.py`, and `test_scientra_v1.py`.
 
 Documentation: this report and the status row in `docs/checkpoints/README.md`.
+
+## April 1 historical retry (incomplete)
+
+A fresh PREVAC MBE / India canonical run for Praveen Kumar at the 1 April 2026 cutoff was started with up to eight candidates and one deep-investigation slot. Unlike the earlier stalled attempt, it began writing `excluded_sources.jsonl` (281 exclusions were present at interruption), primarily quarantining pages without verified cutoff-safe archived snapshots. The Hermes planner remained inside a tool call for approximately five minutes despite a five-iteration cap. The process was interrupted before `planner_result.json`, dossiers, or a final pipeline report were written. The artifact's ledger is partial and cannot report usage; actual model/provider consumption is unknown. The scenario outcome is `not_evaluated`, not a rediscovery failure and not evidence that the recruitment source was unavailable. See `evaluations/v1_runs/corrected_architecture_2026-12-03/blind_historical/praveen_cutoff_2026-04-01_retry/evaluation_notes.json` and the preserved exclusion log.
