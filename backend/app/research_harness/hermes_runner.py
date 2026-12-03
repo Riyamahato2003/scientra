@@ -69,6 +69,65 @@ PRODUCT_SPECS: dict[str, dict[str, str]] = {
     },
 }
 
+
+def _assessment_json_is_structured(text: str) -> bool:
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if not match:
+        return False
+    try:
+        value = json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return False
+    required = {
+        "researcher_name", "researcher_role", "institution", "research_programme",
+        "relevant_publications", "materials_and_objectives", "existing_experimental_processes",
+        "scientific_requirements_or_limitations", "acquisition_strategy", "recommended_sales_action",
+    }
+    return (
+        isinstance(value, dict)
+        and required.issubset(value)
+        and bool(value.get("researcher_name"))
+        and isinstance(value.get("relevant_publications"), list)
+    )
+
+
+def _run_protected_finalization(agent_class: Any, *, endpoint: str, api_key: str, model: str, prompt: str) -> dict[str, Any]:
+    """Run one Hermes synthesis turn with no registered toolsets available."""
+    finalizer = agent_class(
+        base_url=endpoint,
+        api_key=api_key,
+        provider="openai",
+        api_mode="chat_completions",
+        model=model,
+        max_iterations=1,
+        enabled_toolsets=[],
+        quiet_mode=True,
+        skip_memory=True,
+        skip_context_files=True,
+    )
+    return finalizer.run_conversation(prompt)
+
+
+def _finalize_when_needed(
+    agent_class: Any,
+    *,
+    endpoint: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    research_completed: bool,
+    research_response: str,
+) -> tuple[dict[str, Any], str]:
+    """Skip redundant synthesis; isolate synthesis failures from retained research output."""
+    if research_completed and _assessment_json_is_structured(research_response):
+        return {}, ""
+    try:
+        return _run_protected_finalization(
+            agent_class, endpoint=endpoint, api_key=api_key, model=model, prompt=prompt
+        ), ""
+    except Exception as exc:
+        return {}, f"{type(exc).__name__}: {exc}"
+
 DISCOVERY_LANES: list[tuple[str, str]] = [
     (
         "lane_new_faculty_and_labs",
@@ -370,7 +429,7 @@ def run_worker_subprocess(spec_path: Path) -> None:
     result_path = Path(cfg["result_path"])
 
     AIAgent, registry = _init_hermes(progress_path)
-    endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(
+    endpoint, api_key, model, observations, _, provider, _, gateway = _build_runtime(
         out_dir,
         before_date=before_date,
         current_opportunity_id=current_opportunity_id,
@@ -397,13 +456,14 @@ def run_worker_subprocess(spec_path: Path) -> None:
         )
     t0 = time.time()
     try:
+        research_iterations = max(1, max_iters - 2) if stage == "investigate" else max_iters
         agent = AIAgent(
             base_url=endpoint,
             api_key=api_key,
             provider="openai",
             api_mode="chat_completions",
             model=model,
-            max_iterations=max_iters,
+            max_iterations=research_iterations,
             enabled_toolsets=["scientra"],
             quiet_mode=True,
             skip_memory=True,
@@ -411,13 +471,54 @@ def run_worker_subprocess(spec_path: Path) -> None:
         )
         agent._scientra_progress_path = progress_path
         res = agent.run_conversation(prompt)
+        research_completed = bool(res.get("completed"))
+        synthesis: dict[str, Any] = {}
+        synthesis_error = ""
+        research_response = str(res.get("final_response") or "")
+        valid_completed_assessment = research_completed and _assessment_json_is_structured(research_response)
+        if stage == "investigate":
+            observations._load()
+            opportunity = observations.by_opportunity.get(current_opportunity_id, {})
+            evidence = {
+                "researcher": cand.get("name"),
+                "institution": cand.get("institution"),
+                "research_response": str(res.get("final_response") or "")[:12000],
+                "verified_publications": opportunity.get("scientific_publications", []),
+                "quote_backed_observations": opportunity.get("observations", []),
+            }
+            synthesis_prompt = (
+                "Synthesize the supplied retained evidence into the investigator's required structured JSON assessment. "
+                "This is a protected finalization step: do not search, browse, fetch, call tools, invent evidence, or claim unresolved research is complete. "
+                "Preserve the research execution state separately: if evidence gathering stopped at its budget, describe the assessment as partial and state remaining questions. "
+                "Use verified_publications verbatim as the source of publication identity, DOI, affiliation and passages; do not add or alter publication records. "
+                "Return only the structured assessment JSON. Evidence packet:\n" + json.dumps(evidence, ensure_ascii=False)
+            )
+            # Keep the investigator response and durable tool evidence available
+            # even when the bounded synthesis call fails.
+            synthesis, synthesis_error = _finalize_when_needed(
+                AIAgent, endpoint=endpoint, api_key=api_key, model=model, prompt=synthesis_prompt,
+                research_completed=research_completed, research_response=research_response,
+            )
+        synthesized_assessment = _assessment_json_is_structured(str(synthesis.get("final_response") or ""))
+        assessment_response = str(synthesis.get("final_response") or research_response)
         out = {
-            "completed": bool(res.get("completed")),
-            "final_response": str(res.get("final_response") or ""),
-            "api_calls": res.get("api_calls") or 0,
-            "total_tokens": res.get("total_tokens") or 0,
-            "prompt_tokens": res.get("prompt_tokens") or 0,
-            "completion_tokens": res.get("completion_tokens") or 0,
+            "completed": research_completed,
+            "research_completed": research_completed,
+            "synthesis_completed": synthesized_assessment or valid_completed_assessment,
+            "synthesis_status": (
+                "already_completed" if valid_completed_assessment
+                else "synthesized_partial" if synthesized_assessment and not research_completed
+                else "completed" if synthesized_assessment
+                else "failed" if synthesis_error or (stage == "investigate")
+                else "not_applicable"
+            ),
+            "synthesis_error": synthesis_error,
+            "research_final_response": str(res.get("final_response") or ""),
+            "final_response": assessment_response,
+            "api_calls": int(res.get("api_calls") or 0) + int(synthesis.get("api_calls") or 0),
+            "total_tokens": int(res.get("total_tokens") or 0) + int(synthesis.get("total_tokens") or 0),
+            "prompt_tokens": int(res.get("prompt_tokens") or 0) + int(synthesis.get("prompt_tokens") or 0),
+            "completion_tokens": int(res.get("completion_tokens") or 0) + int(synthesis.get("completion_tokens") or 0),
             "elapsed_s": round(time.time() - t0, 2),
             "gateway_stats": gateway.stats,
             "provider_stats": provider.stats,

@@ -14,6 +14,7 @@ from app.research_harness.hermes_gateway import (
     ObservationStore,
     ScientraRetrievalGateway,
     TaskStore,
+    _candidate_key,
 )
 from app.research_harness.web import Limits, WebResearch
 
@@ -204,6 +205,7 @@ def test_author_publication_tool_resolves_identity_and_filters_by_verified_autho
         },),
         search_works=works,
     )
+    gateway.current_opportunity_id = "ankush-iitg"
 
     result = gateway.search_author_publications(
         author_name="Ankush Bag",
@@ -218,6 +220,13 @@ def test_author_publication_tool_resolves_identity_and_filters_by_verified_autho
     assert len(result["works"]) == 1
     assert result["works"][0]["author_attribution_verified"] is True
     assert result["works"][0]["author_affiliations_at_publication"][0]["display_name"] == "IIT Guwahati"
+    saved = gateway.observations.by_opportunity["ankush-iitg"]["scientific_publications"]
+    assert gateway.observations.by_opportunity["ankush-iitg"]["candidate_key"] == _candidate_key("Ankush Bag", "Indian Institute of Technology Guwahati")
+    assert saved[0]["verified_author_id"] == author_id
+    assert saved[0]["publication_time_affiliations"][0]["display_name"] == "IIT Guwahati"
+    assert saved[0]["abstract_or_full_text_passages"] == ["We report epitaxial growth by molecular beam epitaxy."]
+    reopened = ObservationStore(tmp_path / "observations.json")
+    assert reopened.by_opportunity["ankush-iitg"]["scientific_publications"] == saved
 
 
 def test_historical_web_search_resolves_latest_pre_cutoff_snapshot(tmp_path, monkeypatch):

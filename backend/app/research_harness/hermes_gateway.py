@@ -360,6 +360,49 @@ class ObservationStore:
                 "total_observations": len(cand["observations"]),
             }
 
+    def record_publications(
+        self, *, opportunity_id: str, publications: list[dict[str, Any]], candidate_key: str = ""
+    ) -> int:
+        """Persist tool-returned author-verified publication metadata by opportunity."""
+        if not opportunity_id:
+            return 0
+        with self._locked():
+            opportunity = self.by_opportunity.setdefault(
+                opportunity_id, {"opportunity_id": opportunity_id, "candidate_key": candidate_key, "observations": []}
+            )
+            if candidate_key and opportunity.get("candidate_key") and opportunity["candidate_key"] != candidate_key:
+                return 0
+            if not opportunity.get("candidate_key") and candidate_key:
+                opportunity["candidate_key"] = candidate_key
+            stored = opportunity.setdefault("scientific_publications", [])
+            seen = {str(row.get("doi") or row.get("work_id") or "") for row in stored}
+            for publication in publications:
+                author_id = str(publication.get("verified_author_id") or "")
+                if publication.get("author_attribution_verified") is not True or not author_id:
+                    continue
+                doi = str(publication.get("doi") or publication.get("work_id") or "")
+                if not doi or doi in seen:
+                    continue
+                affiliations = publication.get("author_affiliations_at_publication") or []
+                stored.append({
+                    "doi": publication.get("doi"),
+                    "work_id": publication.get("work_id"),
+                    "title": publication.get("title"),
+                    "verified_author_id": author_id,
+                    "verified_author": publication.get("verified_author") or "",
+                    "author_attribution_verified": True,
+                    "publication_time_affiliations": affiliations,
+                    "publication_date": publication.get("publication_date"),
+                    "content_scope": publication.get("content_scope") or ("abstract_only" if publication.get("abstract_excerpt") else "title_only"),
+                    "abstract_or_full_text_passages": publication.get("abstract_or_full_text_passages") or ([publication["abstract_excerpt"]] if publication.get("abstract_excerpt") else []),
+                    "source_url": publication.get("url") or "",
+                    "product_key": publication.get("product_key") or "",
+                })
+                seen.add(doi)
+            if stored:
+                self._save()
+            return len(stored)
+
 
 def _to_parallel_search_queries(query: str) -> tuple[str, ...]:
     """Build 1-2 valid 3-6 word Parallel search_queries from a free-text query."""
@@ -1042,6 +1085,7 @@ class ScientraRetrievalGateway:
                     "abstract_excerpt": " ".join(h.excerpts)[:600],
                     "result_type": "scholarly_metadata_and_abstract",
                     "verified_author_id": resolved_id,
+                    "verified_author": matching_authorships[0].get("author_name") or author_name,
                     "author_attribution_verified": True,
                     "author_affiliations_at_publication": [
                         inst
@@ -1049,6 +1093,17 @@ class ScientraRetrievalGateway:
                         for inst in authorship.get("institutions", [])
                     ],
                 }
+            )
+        works = [
+            {**work, "content_scope": "abstract_only" if work.get("abstract_excerpt") else "title_only",
+             "abstract_or_full_text_passages": [work["abstract_excerpt"]] if work.get("abstract_excerpt") else []}
+            for work in works
+        ]
+        if self.current_opportunity_id:
+            self.observations.record_publications(
+                opportunity_id=self.current_opportunity_id,
+                publications=works,
+                candidate_key=_candidate_key(author_name, institution) if institution else "",
             )
         return {
             "status": "ok",

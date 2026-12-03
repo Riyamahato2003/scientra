@@ -84,9 +84,9 @@ Structured paper intelligence: {scientific_context}
    - Product capability hypothesis (specific model/configuration from the profile above, NOT a generic catalog)
    - Commercial acquisition hypothesis (why new/incremental equipment may be needed now)
 2. **Iterate with targeted follow-up questions (at most 6 research/retrieval tool calls, including author-publication retrieval):**
-   - **Mandatory first tool call:** invoke `scientra_search_author_publications` for `{name}` at `{institution}`, with a product-specific MBE query, before any web search or fetch. Use the verified OpenAlex ID returned by that tool; do not spend iterations trying to rediscover the person's identity from scratch.
+   - First inspect the supplied source-matched publication records. If they include a verified author ID and author-attributed works, use those records without repeating author resolution or retrieval. Otherwise, make the first tool call `scientra_search_author_publications` for `{name}` at `{institution}`, using a publication query derived from the uploaded product capability profile, before any web search or fetch.
    - Reuse any `source:...` identifiers in the supplied initial evidence with `scientra_read_source`; fetch again only if the retained capture does not address the required question.
-   - **First resolve the named researcher and retrieve publications by verified author ID.** Call `scientra_search_author_publications` with the exact name and current or publication-relevant institution established by primary-source evidence. If current affiliation differs from the seed, verify the move and keep previous/current institutions distinct. Inspect the returned verification status, author ID, per-work author attribution and publication-time affiliations; stop attribution if identity is unresolved or ambiguous.
+   - When retrieval is needed, **first resolve the named researcher and retrieve publications by verified author ID.** Call `scientra_search_author_publications` with the exact name and current or publication-relevant institution established by primary-source evidence. If current affiliation differs from the seed, verify the move and keep previous/current institutions distinct. Inspect the returned verification status, author ID, per-work author attribution and publication-time affiliations; stop attribution if identity is unresolved or ambiguous.
    - Select only publications whose materials, methods and research objectives match the actual product capability profile. Extract scientific methods, requirements, explicit limitations and exact passages only from selected works. Preserve DOI, year, verified author ID/name and publication-time affiliation. Do not use broad topic results as a substitute for a named researcher's publication list.
    - Use `scientra_search_author_publications` (to disambiguate the researcher in OpenAlex and inspect their real papers without name collisions).
    - Use `scientra_web_search` + `scientra_fetch_source` + `scientra_read_source` (with `keywords`) to inspect lab pages, recruitment ads, grants, consortium roles (funding hub vs spoke vs equipment destination), and relocation history (equipment at a previous institution does NOT satisfy new-lab demand).
@@ -307,9 +307,9 @@ def _publication_records(seed: OpportunitySeed) -> list[dict[str, Any]]:
         verified_affiliation = str(item.get("verified_affiliation") or "").strip()
         if (
             not verified_author
-            or not verified_affiliation
             or normalize_researcher(verified_author) != normalize_researcher(seed.researcher_name)
-            or normalize_institution(verified_affiliation) != normalize_institution(seed.institution)
+            or (item.get("author_attribution_verified") is not True and not author_id)
+            or (not author_id and normalize_institution(verified_affiliation) != normalize_institution(seed.institution))
         ):
             continue
         doi = str(item.get("doi") or "").strip().casefold()
@@ -333,7 +333,8 @@ def _publication_evidence_context(
     compact: list[dict[str, Any]] = []
     for item in publications[:max_records]:
         points = item.get("pain_points") or item.get("limitations") or []
-        passages = [
+        passages = [str(value)[:220] for value in (item.get("abstract_or_full_text_passages") or item.get("supporting_passages") or [])[:3] if value]
+        passages.extend([
             str(point.get("verbatim_passage") or "")[:170]
             for point in points[:2]
             if isinstance(point, dict) and point.get("verbatim_passage")
@@ -347,11 +348,13 @@ def _publication_evidence_context(
                 if isinstance(point, dict) else "",
             }
             for point in points[:2]
-        ]
+        ])
         match = item.get("product_match") or {}
         if not isinstance(match, dict):
             match = {}
         compact.append(
+        author_id = str(item.get("verified_author_id") or "")
+        pub_affiliations = item.get("publication_time_affiliations") or item.get("author_affiliations_at_publication") or []
             {
                 "doi": str(item.get("doi") or "")[:120],
                 "title": str(item.get("title") or "")[:150],
@@ -475,16 +478,17 @@ def _validator_prior_summary(
     """Pack the complete matched scientific evidence and scoped observations for independent validation."""
     obs_lines = [
         f"- [{o['dimension']}|{o['status']}] {o['summary'][:240]} (src:{o['source_id']}, url:{str(o.get('source_url') or '')[:160]}, date:{o.get('source_date')}) quote: \"{o['quote'][:200]}\""
-        for o in observations[:10]
+        for o in observations
     ]
-    scientific_context = _publication_evidence_context(_publication_records(seed))
+    publications = _publication_records(seed)
+    scientific_context = _publication_evidence_context(publications, max_records=len(publications))
     return (
         f"Opportunity ID: {seed.opportunity_id} | Strategy: {seed.discovery_strategy}\n"
         f"Initial Signal: {seed.initial_signal}\n"
         f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
         f"{scientific_context}\n\n"
         f"Investigation Summary:\n{investigation_text[:900]}\n\n"
-        f"Verified Quote-Backed Observations ({len(observations)}):\n" + "\n".join(obs_lines)
+        f"Verified Quote-Backed Observations ({len(observations)}; all material contradictions included):\n" + "\n".join(obs_lines)
     )
 
 
@@ -512,6 +516,7 @@ def run_bounded_process(command: list[str], *, timeout_s: float) -> tuple[int | 
             proc.wait(timeout=2.0)
         except subprocess.TimeoutExpired:
             try:
+        publication_objective=(f"{profile.product_family}; {profile.to_prompt_summary(max_chars=500)}")[:650],
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 proc.kill()
@@ -535,6 +540,36 @@ def _run_validator_subprocess(
         json.dumps(
             {
                 "validation_args": {
+def _retrieve_known_author_publications(
+    seeds: list[OpportunitySeed], *, gateway: Any | None, observations: ObservationStore, profile: ProductCapabilityProfile
+) -> list[OpportunitySeed]:
+    """After identity is known, persist product-directed verified author works for each opportunity."""
+    enriched: list[OpportunitySeed] = []
+    for seed in seeds:
+        if gateway is not None:
+            gateway.current_opportunity_id = seed.opportunity_id
+        if gateway is not None and seed.researcher_name:
+            gateway.search_author_publications(
+                author_name=seed.researcher_name,
+                institution=seed.institution,
+                query=f"{profile.product_family} {profile.to_prompt_summary(max_chars=300)}"[:400],
+                per_page=12,
+            )
+        opportunity = observations.by_opportunity.get(seed.opportunity_id, {})
+        tool_records = opportunity.get("scientific_publications", [])
+        mapped = [{
+            **row,
+            "verified_author": seed.researcher_name,
+            "verified_affiliation": seed.institution,
+            "author_attribution_verified": True,
+            "author_affiliations_at_publication": row.get("publication_time_affiliations", []),
+            "supporting_passages": row.get("abstract_or_full_text_passages", []),
+            "product_key": profile.product_key,
+        } for row in tool_records]
+        enriched.append(seed.model_copy(update={"relevant_publications": mapped or seed.relevant_publications}))
+    return enriched
+
+
                     **validation_args,
                     "out_dir": str(validation_args["out_dir"]),
                 },
@@ -966,7 +1001,10 @@ def _build_dossier(
         investigation_stop_reason=investigation_stop_reason[:240],
         researcher_name=str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution),
         researcher_role=str(inv_json.get("researcher_role") or "Principal Investigator"),
-        openalex_author_id=str(inv_json.get("openalex_author_id") or ""),
+        openalex_author_id=str(
+            next((item.get("verified_author_id") for item in _publication_records(seed) if item.get("verified_author_id")), "")
+            or inv_json.get("openalex_author_id") or ""
+        ),
         contact_info=str(inv_json.get("contact_info") or ""),
         laboratory=str(inv_json.get("laboratory") or seed.laboratory or ""),
         institution=str(inv_json.get("institution") or seed.institution),
@@ -1275,7 +1313,11 @@ def run_scientra_v1_pipeline(
             before_date=before_date,
             max_workers=max_workers,
             max_iters=14,
-            timeout_s=worker_timeout,
+            timeout_s=worker_timeout + 45,
+        )
+        observations._load()
+        promoted_seeds = _retrieve_known_author_publications(
+            promoted_seeds, gateway=None, observations=observations, profile=profile
         )
 
     # Reload persisted observations, decisions, and sources
@@ -1363,6 +1405,27 @@ def run_scientra_v1_pipeline(
                 "direct_fetch_calls": int(vgw.get("direct_fetch_calls") or 0),
                 "direct_fetch_failures": int(vgw.get("direct_fetch_failures") or 0),
                 "retry_attempts": int(vgw.get("rate_limit_errors") or 0),
+    # Resolve known researchers by author ID after topic-first discovery has had
+    # its opportunity to surface publications/authors. Persist tool records, not
+    # model-authored publication summaries.
+    if promoted_seeds and not before_date:
+        author_calls_before = int(gateway.stats.get("openalex_search_calls", 0))
+        author_failures_before = int(gateway.stats.get("openalex_failures", 0))
+        promoted_seeds = _retrieve_known_author_publications(
+            promoted_seeds, gateway=gateway, observations=observations, profile=profile
+        )
+        scientific_enrichment["author_specific_publications"] = {
+            seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
+        }
+        author_calls = int(gateway.stats.get("openalex_search_calls", 0)) - author_calls_before
+        ledger.record(
+            stage="author_specific_publication_enrichment",
+            metrics={
+                "openalex_calls": author_calls,
+                "openalex_failures": int(gateway.stats.get("openalex_failures", 0)) - author_failures_before,
+            },
+        )
+
                 "cache_hits": int(vgw.get("cache_hits") or 0),
                 "access_restricted_denials": int(vgw.get("access_restricted_denials") or 0),
                 "provider_usage": v_res.get("provider_stats") or {},

@@ -11,6 +11,8 @@ from app.research_harness.canonical_pipeline import (
     _investigation_completion,
     _publication_evidence_context,
     _publication_records,
+    _investigation_prompt_for_seed,
+    _retrieve_known_author_publications,
     _parse_screen_response,
     _screen_prompt_for_seed,
     _run_validator_subprocess,
@@ -34,6 +36,7 @@ from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
 from app.research_harness.product_profile import ProductCapabilityProfile
 from app.research_harness.canonical_pipeline import _validator_prior_summary
+from app.research_harness.hermes_runner import _assessment_json_is_structured, _finalize_when_needed, _run_protected_finalization
 from app.commercial.adaptive_qualification import parse_validation_report
 
 
@@ -112,6 +115,123 @@ def test_validator_packet_preserves_all_original_observation_quotes():
 
 
 def test_missing_final_worker_result_uses_durable_timeout_state():
+def test_validator_packet_includes_all_observations_and_verified_publications():
+    seed = _seed("packet-all", "oxide film workflow").model_copy(update={
+        "relevant_publications": [{
+            "doi": "10.1234/example", "title": "Verified work", "verified_author": "Dr Example",
+            "verified_author_id": "A123", "verified_affiliation": "IIT Example",
+            "author_attribution_verified": True, "publication_time_affiliations": [{"display_name": "IIT Example"}],
+            "publication_date": "2024-01-01", "content_scope": "abstract_only",
+            "abstract_or_full_text_passages": ["Original abstract passage."],
+        }]
+    })
+    observations = [{"dimension": "equipment_compatibility", "status": "supported", "summary": str(i),
+        "source_id": f"s{i}", "source_url": "https://example.org", "source_date": None,
+        "quote": f"quote {i}"} for i in range(12)]
+    observations[-1]["status"] = "contradicted"
+    packet = _validator_prior_summary(seed=seed, investigation_text="partial", observations=observations)
+    assert '"doi": "10.1234/example"' in packet
+    assert "Original abstract passage." in packet
+    assert "quote 11" in packet
+    assert "all material contradictions included" in packet
+    validation = parse_validation_report(candidate_key="k", name="Dr Example", institution="IIT Example", product_key="custom", raw={})
+    dossier = _build_dossier(
+        seed=seed,
+        profile=ProductCapabilityProfile(product_key="custom", manufacturer="Maker", product_family="System"),
+        inv_json={}, inv_text="", val_report=validation, observations_list=observations,
+        decisions=[], sources={},
+    )
+    assert dossier.relevant_publications[0]["verified_author_id"] == "A123"
+    assert dossier.relevant_publications[0]["doi"] == "10.1234/example"
+
+
+def test_investigation_prompt_derives_publication_objective_from_profile():
+    profile = ProductCapabilityProfile(product_key="custom", manufacturer="Maker", product_family="Ion Beam",
+        summary="Focused ion beam milling and cross-section imaging.")
+    prompt = _investigation_prompt_for_seed(profile=profile, seed=_seed("custom", "cross sections"))
+    assert "Ion Beam" in prompt and "Focused ion beam milling" in prompt
+    assert "product-specific MBE query" not in prompt
+
+
+def test_canonical_known_researcher_enrichment_uses_profile_and_persisted_tool_records(tmp_path):
+    seed = _seed("live-known-author", "active experimental programme")
+    store = ObservationStore(tmp_path / "observations.json")
+    class FakeGateway:
+        current_opportunity_id = ""
+        def search_author_publications(self, **kwargs):
+            assert self.current_opportunity_id == seed.opportunity_id
+            assert kwargs["author_name"] == seed.researcher_name
+            assert "Ion Beam" in kwargs["query"]
+            store.record_publications(opportunity_id=self.current_opportunity_id, publications=[{
+                "doi": "10.1234/live", "title": "Author work", "verified_author_id": "A999",
+                "verified_author": "Dr Example", "author_attribution_verified": True,
+                "author_affiliations_at_publication": [{"display_name": "Prior Institute"}],
+                "publication_date": "2023-02-01", "content_scope": "abstract_only",
+                "abstract_excerpt": "Original passage.",
+            }])
+    profile = ProductCapabilityProfile(product_key="beam", manufacturer="Maker", product_family="Ion Beam", summary="Milling")
+    enriched = _retrieve_known_author_publications([seed], gateway=FakeGateway(), observations=store, profile=profile)
+    assert enriched[0].relevant_publications[0]["verified_author_id"] == "A999"
+    assert enriched[0].relevant_publications[0]["publication_time_affiliations"][0]["display_name"] == "Prior Institute"
+
+
+def test_finalizer_accepts_only_structured_assessment_and_keeps_partial_state_distinct():
+    complete = {"researcher_name": "Dr Example", "researcher_role": "PI", "institution": "IIT Example",
+        "research_programme": "Experimental", "relevant_publications": [], "materials_and_objectives": "",
+        "existing_experimental_processes": "", "scientific_requirements_or_limitations": "",
+        "acquisition_strategy": "unknown", "recommended_sales_action": "Hold pending evidence."}
+    assert _assessment_json_is_structured(json.dumps(complete))
+    assert not _assessment_json_is_structured('{"researcher_name":"Dr Example"')
+
+
+def test_protected_finalizer_has_one_iteration_and_no_tools():
+    captured = {}
+    class FakeAgent:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+        def run_conversation(self, prompt):
+            captured["prompt"] = prompt
+            return {"completed": True, "final_response": json.dumps({
+                "researcher_name": "Dr Example", "researcher_role": "PI", "institution": "IIT Example",
+                "research_programme": "Experimental", "relevant_publications": [], "materials_and_objectives": "",
+                "existing_experimental_processes": "", "scientific_requirements_or_limitations": "",
+                "acquisition_strategy": "unknown", "recommended_sales_action": "Hold pending evidence."})}
+    result = _run_protected_finalization(FakeAgent, endpoint="e", api_key="k", model="m", prompt="evidence")
+    assert captured["max_iterations"] == 1
+    assert captured["enabled_toolsets"] == []
+    assert captured["prompt"] == "evidence"
+    assert _assessment_json_is_structured(result["final_response"])
+
+
+def test_completed_structured_investigation_skips_redundant_finalizer():
+    class MustNotRun:
+        def __init__(self, **kwargs):
+            raise AssertionError("completed assessment should not trigger another model call")
+    response = json.dumps({"researcher_name": "Dr Example", "researcher_role": "PI", "institution": "IIT Example",
+        "research_programme": "Experimental", "relevant_publications": [], "materials_and_objectives": "",
+        "existing_experimental_processes": "", "scientific_requirements_or_limitations": "",
+        "acquisition_strategy": "unknown", "recommended_sales_action": "Hold pending evidence."})
+    result, error = _finalize_when_needed(
+        MustNotRun, endpoint="e", api_key="k", model="m", prompt="unused",
+        research_completed=True, research_response=response,
+    )
+    assert result == {} and error == ""
+
+
+def test_finalizer_failure_is_reported_without_replacing_partial_research():
+    class BrokenFinalizer:
+        def __init__(self, **kwargs):
+            raise TimeoutError("bounded synthesis timeout")
+    partial = "evidence collected before timeout"
+    result, error = _finalize_when_needed(
+        BrokenFinalizer, endpoint="e", api_key="k", model="m", prompt="evidence",
+        research_completed=False, research_response=partial,
+    )
+    assert result == {}
+    assert error == "TimeoutError: bounded synthesis timeout"
+    assert partial == "evidence collected before timeout"
+
+
     assert _investigation_completion({}, {"status": "incomplete", "stop_reason": "worker_killed_timeout"}) == (
         "incomplete", "worker_killed_timeout"
     )
