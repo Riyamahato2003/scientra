@@ -240,7 +240,10 @@ def run_adaptive_planner(
         )
         progress_path = getattr(gateway, "progress_path", None)
         if progress_path:
-            planner._scientra_progress_path = Path(progress_path)
+            progress_root = Path(progress_path)
+            planner._scientra_progress_path = progress_root.with_name(
+                f"{progress_root.stem}.round-{round_index + 1}.decision.json"
+            )
         _persist_planner_checkpoint(
             gateway,
             status="running",
@@ -325,7 +328,10 @@ def run_adaptive_planner(
             skip_context_files=True,
         )
         if progress_path:
-            agent._scientra_progress_path = Path(progress_path)
+            progress_root = Path(progress_path)
+            agent._scientra_progress_path = progress_root.with_name(
+                f"{progress_root.stem}.round-{round_index + 1}.strategy.json"
+            )
         _persist_planner_checkpoint(
             gateway,
             status="running",

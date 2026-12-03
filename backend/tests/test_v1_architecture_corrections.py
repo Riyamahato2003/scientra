@@ -348,6 +348,7 @@ def test_three_publications_keep_dois_attribution_and_passages_in_compact_contex
 
 def test_planner_follow_up_direction_uses_observed_tool_result(tmp_path: Path):
     calls: list[str] = []
+    api_progress_paths: list[str] = []
 
     class FakeAgent:
         def __init__(self, **kwargs):
@@ -355,6 +356,9 @@ def test_planner_follow_up_direction_uses_observed_tool_result(tmp_path: Path):
 
         def run_conversation(self, prompt: str):
             calls.append(prompt)
+            progress_path = getattr(self, "_scientra_progress_path", None)
+            if progress_path:
+                api_progress_paths.append(str(progress_path))
             if "central Scientra research planner" in prompt:
                 if "No research results yet" in prompt:
                     return {
@@ -425,6 +429,9 @@ def test_planner_follow_up_direction_uses_observed_tool_result(tmp_path: Path):
     assert checkpoint["status"] == "completed"
     assert checkpoint["phase"] == "finished"
     assert checkpoint["strategies_executed"] == ["emerging_demand_first", "funding_first"]
+    assert len(api_progress_paths) == 5
+    assert len(set(api_progress_paths)) == len(api_progress_paths)
+    assert all(".decision.json" in path or ".strategy.json" in path for path in api_progress_paths)
 
 
 def test_interrupted_screen_is_retried_not_assumed_pass(tmp_path: Path, monkeypatch):

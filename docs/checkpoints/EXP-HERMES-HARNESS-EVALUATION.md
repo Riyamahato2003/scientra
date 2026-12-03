@@ -80,13 +80,13 @@ Run from `backend/`:
 
 | Command | Result |
 |---|---|
-| `.venv/bin/pytest -q -rs` | 552 passed, 64 skipped, 5 warnings, 4 subtests passed (8.50s) after the commercial-stage threshold, historical publication-date gate, and planner checkpoint changes. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
+| `.venv/bin/pytest -q -rs` | 552 passed, 64 skipped, 5 warnings, 4 subtests passed (9.33s) after the commercial-stage threshold, historical publication-date gate, and planner checkpoint changes. Skips require a disposable migrated PostgreSQL database or retained/frozen evaluation corpora/artifacts unavailable in this checkout. |
 | `.venv/bin/ruff check --select F,E9` on changed Python modules/tests | Passed. |
 | `.venv/bin/python -m compileall -q app/research_harness app/commercial` | Passed. |
 | `.venv/bin/ruff check .` | Failed with 596 findings, predominantly pre-existing line-length and style findings across the repository. |
 | `.venv/bin/ruff format --check .` | Failed: 21 files would be reformatted; no mass-formatting was applied. |
 
-After the historical publication-date gate and planner checkpoint changes, the full suite passed with 552 passed, 64 skipped, 5 warnings, and 4 subtests. Focused Ruff (`--select F,E9`) and `compileall` passed for the changed gateway and research harness.
+After the historical publication-date gate and planner checkpoint changes, the full suite passed with 552 passed, 64 skipped, 5 warnings, and 4 subtests (9.33s). Focused Ruff (`--select F,E9`) and `compileall` passed for the changed gateway and research harness.
 
 The deep-investigation capacity correction has targeted coverage for evidence-ranked promotion, incomplete screen deferral, and `skip_screen` behavior; its focused tests passed (19 tests including the existing architecture correction module). The current full-suite result above includes these changes.
 
@@ -120,3 +120,5 @@ Documentation: this report and the status row in `docs/checkpoints/README.md`.
 ## April 1 historical retry (incomplete)
 
 A fresh PREVAC MBE / India canonical run for Praveen Kumar at the 1 April 2026 cutoff was started with up to eight candidates and one deep-investigation slot. Unlike the earlier stalled attempt, it began writing `excluded_sources.jsonl` (281 exclusions were present at interruption), primarily quarantining pages without verified cutoff-safe archived snapshots. The Hermes planner remained inside a tool call for approximately five minutes despite a five-iteration cap. The process was interrupted before `planner_result.json`, dossiers, or a final pipeline report were written. The artifact's ledger is partial and cannot report usage; actual model/provider consumption is unknown. The scenario outcome is `not_evaluated`, not a rediscovery failure and not evidence that the recruitment source was unavailable. See `evaluations/v1_runs/corrected_architecture_2026-12-03/blind_historical/praveen_cutoff_2026-04-01_retry/evaluation_notes.json` and the preserved exclusion log.
+
+A further clean retry completed in `evaluations/v1_runs/corrected_architecture_2026-12-03/blind_historical/praveen_cutoff_2026-04-01_checkpoint_retry/`. The name and known outcome were not supplied to discovery. The planner explored all five distinct strategy families, then repeated funding-first and infrastructure-first with refined primary-source objectives. It returned zero seeds, zero dossiers, and zero temporal-evidence items. The archive gate logged 494 sources without verified pre-cutoff snapshots; this is not proof those sources were unavailable. The complete ledger reports 242,043 tokens, 50 model calls, 52 Parallel calls (51 failures), 51 Exa calls (0 failures), and 6 successful OpenAlex calls; elapsed execution was 555.119 seconds. The scenario therefore did not rediscover the target, and ranking, qualification, and discovery interval remain unmeasurable. The run did establish a temporal coverage blocker and observed adaptive strategy transitions, but not successful discovery. Its final ledger and trace are authoritative; the earlier live progress JSON reflects the last individual agent counters and should not be read as run totals. Future runs now separate API snapshots by planner round and keep gateway progress in its own file.
