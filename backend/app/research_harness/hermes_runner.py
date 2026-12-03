@@ -25,7 +25,7 @@ if _HERMES_ROOT not in sys.path:
 from app.commercial.adaptive_qualification import qualify_commercial_observations
 from app.discovery.budget import SharedCallBudget, SharedSearchBudget
 from app.discovery.fetch import DirectFetcher, urllib_fetch_transport
-from app.discovery.providers import OpenAlexClient, ParallelClient
+from app.discovery.providers import OpenAlexClient
 from app.foundation_activation.documents import extract_document
 from app.research_harness.hermes_gateway import (
     ObservationStore,
@@ -35,7 +35,7 @@ from app.research_harness.hermes_gateway import (
     register_scientra_tools,
 )
 from app.research_harness.opportunity_models import DecisionJournalStore
-from app.research_harness.web import HermesProvider, Limits, WebResearch, public_url
+from app.research_harness.web import KeenableTinyFishProvider, Limits, WebResearch, public_url
 
 PRODUCT_SPECS: dict[str, dict[str, str]] = {
     "korvus": {
@@ -290,9 +290,9 @@ def _build_runtime(
     decision_journal = DecisionJournalStore(out_dir / "decision_journal.json")
     excluded_log_path = out_dir / "excluded_sources.jsonl"
     direct_budget = SharedCallBudget(400)
-    parallel_budget = SharedCallBudget(300)
-    parallel_client = ParallelClient(api_key=scientra_env["PARALLEL_API_KEY"], budget=parallel_budget)
-    provider = HermesProvider(Path("/Users/devayushrout/.hermes/hermes-agent"), "exa", authorized=True)
+    provider = KeenableTinyFishProvider(
+        scientra_env["KEENABLE_API_KEY"], scientra_env["TINYFISH_API_KEY"]
+    )
 
     def transport(url: str, *, timeout: float, max_bytes: int, pinned_ip: str):
         if public_url(url) in web.denied:
@@ -300,7 +300,8 @@ def _build_runtime(
         return urllib_fetch_transport(url, timeout=timeout, max_bytes=max_bytes, pinned_ip=pinned_ip)
 
     direct = DirectFetcher(budget=direct_budget, max_bytes=8_000_000, max_redirects=3, transport=transport)
-    search_budget = SharedSearchBudget(600, openalex_limit=250, provider_limit=350)
+    # Keep each run well below TinyFish's 30/minute free search ceiling.
+    search_budget = SharedSearchBudget(600, openalex_limit=250, provider_limit=25)
     alex = OpenAlexClient(
         budget=search_budget,
         api_key=scientra_env.get("OPENALEX_API_KEY"),
@@ -317,7 +318,7 @@ def _build_runtime(
         openalex_limit=250,
         search_attempt_budget=search_budget,
         openalex_institution_country_code="IN",
-        provider_search_limit=350,
+        provider_search_limit=25,
         historical_availability_manifest_path=out_dir / "historical_availability_manifest.json",
     )
     web.sources.update(rehydrated)
@@ -325,7 +326,7 @@ def _build_runtime(
         web=web,
         journal=journal,
         observations=observations,
-        parallel_client=parallel_client,
+        parallel_client=None,
         before_date=before_date,
         openalex_client=alex,
         decision_journal=decision_journal,

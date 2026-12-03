@@ -16,6 +16,9 @@ import re
 import subprocess
 import tempfile
 import threading
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -459,6 +462,102 @@ class HermesProvider:
         self._home.cleanup()
 
 
+class KeenableTinyFishProvider:
+    """REST search and source extraction with bounded Keenable -> TinyFish fallback."""
+
+    mode = "authenticated_rest"
+
+    def __init__(self, keenable_key: str, tinyfish_key: str, *, timeout: float = 30):
+        if not keenable_key.strip() or not tinyfish_key.strip():
+            raise ValueError("Keenable and TinyFish API keys are required")
+        self.name = "keenable_tinyfish"
+        self._keys = {"keenable": keenable_key, "tinyfish": tinyfish_key}
+        self._timeout = timeout
+        self._stopped: set[tuple[str, str]] = set()
+
+    def _request(self, provider: str, url: str, method: str, body: dict | None = None) -> dict:
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(
+            url, data=data, method=method,
+            headers={"X-API-Key": self._keys[provider], "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                payload = json.loads(response.read(8_000_001))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise HermesProviderError("transport_error") from exc
+        except urllib.error.HTTPError as exc:
+            category = {401: "authentication_error", 402: "payment_required", 403: "authentication_error", 429: "rate_limited"}.get(exc.code, "http_server_error" if exc.code >= 500 else "http_client_error")
+            raise HermesProviderError(category) from None
+        if not isinstance(payload, dict):
+            raise HermesProviderError("protocol_error")
+        return payload
+
+    def search(self, query: str, limit: int) -> dict:
+        if "search" not in self._stopped:
+            try:
+                payload = self._request("keenable", "https://api.keenable.ai/v1/search", "POST", {
+                    "query": query, "max_results": min(max(limit, 1), 10), "mode": "pro", "disable_cards": True,
+                })
+                rows = payload.get("results", [])
+                if not isinstance(rows, list):
+                    raise HermesProviderError("protocol_error")
+                hits = [{"url": x.get("url"), "title": x.get("title"), "description": x.get("snippet") or x.get("description"), "published_at": x.get("published_at"), "acquired_at": x.get("acquired_at")} for x in rows if isinstance(x, dict) and x.get("url")]
+                if hits:
+                    return {"success": True, "data": {"web": hits}, "usage": payload.get("usage")}
+            except HermesProviderError as exc:
+                self._stopped.add(("search", "keenable"))
+                first_error = exc
+            else:
+                first_error = HermesProviderError("protocol_error")
+        else:
+            first_error = HermesProviderError("provider_runtime_error")
+        try:
+            url = "https://api.search.tinyfish.ai?" + urllib.parse.urlencode({"query": query, "country": "IN", "language": "en"})
+            payload = self._request("tinyfish", url, "GET")
+            rows = payload.get("results", [])
+            if not isinstance(rows, list):
+                raise HermesProviderError("protocol_error")
+            hits = [{"url": x.get("url"), "title": x.get("title"), "description": x.get("snippet"), "position": x.get("position"), "site_name": x.get("site_name")} for x in rows if isinstance(x, dict) and x.get("url")]
+            if hits:
+                return {"success": True, "data": {"web": hits}, "usage": payload.get("usage")}
+            return {"success": True, "data": {"web": []}}
+        except HermesProviderError:
+            self._stopped.add(("search", "tinyfish"))
+            raise first_error
+
+    def extract(self, url: str) -> list[dict]:
+        original = public_url(url)
+        resolve_public_destination(original)
+        for provider in ("keenable", "tinyfish"):
+            if ("fetch", provider) in self._stopped:
+                continue
+            try:
+                if provider == "keenable":
+                    payload = self._request(provider, "https://api.keenable.ai/v1/fetch", "POST", {
+                        "urls": [original], "content": {"max_chars": 50000}, "retrieval": {"max_age_hours": 0},
+                    })
+                    rows = payload.get("results", [])
+                    row = rows[0] if isinstance(rows, list) and rows else {}
+                    content = row.get("content") if isinstance(row, dict) else None
+                    error = row.get("error") if isinstance(row, dict) else "invalid_response"
+                    final_url = row.get("url") or original if isinstance(row, dict) else original
+                    title = row.get("title") if isinstance(row, dict) else None
+                else:
+                    payload = self._request(provider, "https://api.fetch.tinyfish.ai", "POST", {"urls": [original], "format": "markdown", "ttl": 0})
+                    rows = payload.get("results", [])
+                    row = rows[0] if isinstance(rows, list) and rows else {}
+                    content = row.get("text") if isinstance(row, dict) else None
+                    error = bool(payload.get("errors")) or not isinstance(row, dict)
+                    final_url = row.get("final_url") or original if isinstance(row, dict) else original
+                    title = row.get("title") if isinstance(row, dict) else None
+                if isinstance(content, str) and content.strip() and not error:
+                    return [{"url": original, "final_url": final_url, "title": title, "content": content, "provider": provider}]
+            except HermesProviderError:
+                self._stopped.add(("fetch", provider))
+        return [{"url": original, "error": "extraction_failed"}]
+
+
 @dataclass(frozen=True)
 class Limits:
     search: int = 8
@@ -564,9 +663,13 @@ class WebResearch:
                             "url": url,
                             "title": str(row.get("title") or "")[:250],
                             "snippet": str(row.get("description") or "")[:500],
+                            "position": row.get("position"),
+                            "published_at": row.get("published_at"),
+                            "acquired_at": row.get("acquired_at"),
+                            "site_name": row.get("site_name"),
                         }
                     )
-                result = {"status": "ok", "query": query, "hits": hits}
+                result = {"status": "ok", "query": query, "hits": hits, "usage": raw.get("usage")}
                 self._provider_failures = 0
                 self.search_cache[normalized] = result
             except Exception as exc:
@@ -941,9 +1044,16 @@ class WebResearch:
                         receipt = self._capture(
                             url,
                             str(row.get("content") or ""),
-                            f"{self.provider.name}_provider_text",
+                            f"{self.provider.name}_{row.get('provider', 'managed')}_provider_text",
                             locator="provider extract; original completeness unverified",
                         )
+                        receipt["final_url"] = row.get("final_url") or url
+                        receipt["title"] = row.get("title")
+                        receipt["provider"] = row.get("provider")
+                        if receipt.get("source_id") in self.sources:
+                            self.sources[receipt["source_id"]].update(
+                                final_url=receipt["final_url"], title=receipt["title"], provider=receipt["provider"]
+                            )
                 except Exception as exc:
                     self._provider_failures += 1
                     if self._provider_failures >= 3 or "worker stopped" in str(exc):
