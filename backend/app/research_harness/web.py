@@ -670,6 +670,16 @@ class WebResearch:
         retained = text[: self.limits.max_source_chars]
         if not retained.strip():
             return {"status": "empty_source", "url": url}
+        archive_match = re.search(
+            r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:[a-z_]*?/)",
+            url,
+            flags=re.IGNORECASE,
+        )
+        archive_date = (
+            f"{archive_match.group(1)}-{archive_match.group(2)}-{archive_match.group(3)}"
+            if archive_match
+            else None
+        )
         entry = {
             "url": url,
             "route": route,
@@ -680,6 +690,9 @@ class WebResearch:
             "original_sha256": original_sha256,
             "truncated": len(retained) < original_length,
             "original_length": original_length,
+            "historical_snapshot_date": archive_date,
+            "historical_snapshot_verified": archive_date is not None,
+            "public_availability_date": archive_date,
         }
         sid = key("source", entry)
         self.sources[sid] = entry

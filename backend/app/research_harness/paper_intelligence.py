@@ -245,6 +245,7 @@ def run_paper_intelligence(
     out_dir: Path,
     country_code: str = "IN",
     from_date: str = "2023-01-01",
+    before_date: str | None = None,
     per_page: int = 20,
     max_papers: int = 12,
     batch_size: int = 2,
@@ -283,14 +284,15 @@ def run_paper_intelligence(
     for q in queries:
         openalex_calls += 1
         try:
-            resp = alex.search_works(
-                {
+            request = {
                     "search": q,
                     "institution_country_code": country_code,
                     "from_publication_date": from_date,
                     "per_page": per_page,
                 }
-            )
+            if before_date:
+                request["to_publication_date"] = before_date
+            resp = alex.search_works(request)
             for h in resp.hits:
                 raw_hits.append(h.model_dump(mode="json"))
         except Exception:

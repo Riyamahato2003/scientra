@@ -787,11 +787,30 @@ def parse_validation_report(
         ob_act = min(25, round(breakdown.emerging_equipment_need * 0.85))
         ob_val = 20 if breakdown.scientific_product_compatibility >= 14 else 12 if breakdown.scientific_product_compatibility >= 8 else 5
         ob_rel = min(20, round(breakdown.commercial_timing * 0.57))
-    outreach_score = ob_compat + ob_act + ob_val + ob_rel
+    outreach_cap: int | None = None
     if bool(flags.get("equipment_already_purchased")) or bool(flags.get("supplier_already_selected")):
-        outreach_score = min(outreach_score, 25)
+        outreach_cap = 25
     elif acq_strategy == "indigenous_build":
-        outreach_score = min(outreach_score, 35)
+        outreach_cap = 35
+    elif bool(flags.get("existing_equivalent_without_expansion")):
+        outreach_cap = 39
+    elif bool(flags.get("scientific_relevance_without_buying_rationale")):
+        outreach_cap = 49
+    components = [ob_compat, ob_act, ob_val, ob_rel]
+    raw_outreach_score = sum(components)
+    if outreach_cap is not None and raw_outreach_score > outreach_cap:
+        scaled = [value * outreach_cap // raw_outreach_score for value in components]
+        remaining = outreach_cap - sum(scaled)
+        # Preserve the largest evidence-backed dimensions when distributing the
+        # integer remainder, keeping the published breakdown consistent.
+        for index in sorted(range(len(components)), key=lambda i: components[i], reverse=True):
+            if remaining == 0:
+                break
+            if scaled[index] < components[index]:
+                scaled[index] += 1
+                remaining -= 1
+        ob_compat, ob_act, ob_val, ob_rel = scaled
+    outreach_score = sum((ob_compat, ob_act, ob_val, ob_rel))
     outreach_bd = {
         "scientific_and_product_compatibility": ob_compat,
         "emerging_research_activity": ob_act,

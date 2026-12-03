@@ -223,7 +223,7 @@ def test_qualification_separates_facts_inferences_promising_and_disqualified(tmp
 def test_task_store_resume_persistence(tmp_path):
     store = TaskStore(tmp_path / "tasks.json")
     t1 = store.ensure_task("c1", "Cand One", "Inst A")
-    t2 = store.ensure_task("c2", "Cand Two", "Inst B")
+    store.ensure_task("c2", "Cand Two", "Inst B")
     assert t1["status"] == "pending"
     store.mark_running("c1")
     store.mark_finished("c1", status="completed", api_calls=5, total_tokens=1000, prompt_tokens=900, completion_tokens=100, elapsed_s=10.0, stop_reason="completed")
@@ -235,12 +235,15 @@ def test_task_store_resume_persistence(tmp_path):
 def test_gateway_before_date_cutoff_and_keyword_read(tmp_path):
     gw = _make_gateway(tmp_path)
     gw.before_date = "2023-06-01"
-    # Verify _allows_date blocks post-cutoff years and dates
-    assert gw._allows_date("Published 2022-11-15 in Thin Solid Films") is True
-    assert gw._allows_date("GeM tender December 2025 awarded") is False
-    assert gw._allows_date("Updated 2023-08-01") is False
+    # Only structured source-date metadata drives temporal exclusion. Years in
+    # project descriptions or future research plans are not publication dates.
+    assert gw._allows_date("2022-11-15") is True
+    assert gw._allows_date("2023-08-01") is False
+    assert gw._allows_date("GeM tender December 2025 awarded") is True
+    assert gw._allows_date("Recruitment published 2023-04-12; project ends in 2031") is True
 
     # Verify keyword-focused read_source returns compact relevant excerpts
+    gw.before_date = None
     long_text = ("Navigation menu header boilerplate. " * 60) + "Active SERB grant CRG/2023/001234 for thermal evaporator procurement. " + ("Footer copyright text. " * 60)
     cap = gw.web._capture("https://example.ac.in/lab-page", long_text, "direct_public_source", locator="HTML")
     res = gw.read_source(cap["source_id"], keywords="SERB,thermal evaporator")
@@ -248,6 +251,44 @@ def test_gateway_before_date_cutoff_and_keyword_read(tmp_path):
     assert res["mode"] == "keyword_excerpts"
     assert "CRG/2023/001234" in res["text"]
     assert len(res["text"]) < 1000
+
+
+def test_historical_source_requires_cutoff_safe_archived_snapshot(tmp_path):
+    gw = _make_gateway(tmp_path)
+    gw.before_date = "2026-04-30"
+    current = gw.web._capture(
+        "https://example.ac.in/lab",
+        "Equipment installed after the historical cutoff.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    assert gw.read_source(current["source_id"]) == {
+        "status": "quarantine_availability_or_snapshot_unverified",
+        "before_date": "2026-04-30",
+    }
+
+    archived = gw.web._capture(
+        "https://web.archive.org/web/20260420id_/https://example.ac.in/lab",
+        "The laboratory planned experiments through 2031.",
+        "direct_public_source",
+        locator="HTML",
+    )
+    source = gw.web.sources[archived["source_id"]]
+    assert source["historical_snapshot_date"] == "2026-04-20"
+    assert source["historical_snapshot_verified"] is True
+    assert gw.read_source(archived["source_id"])["status"] == "ok"
+    accepted = gw.record_observation(
+        candidate_name="Dr Example",
+        institution="IIT Example",
+        dimension="scientific_fit",
+        status="supported",
+        summary="Historical source includes planned future experiments.",
+        source_id=archived["source_id"],
+        quote="The laboratory planned experiments through 2031.",
+        event_date="2031-12-31",
+        opportunity_id="project-2031",
+    )
+    assert accepted["status"] == "recorded"
 
 
 def test_subprocess_worker_termination_and_progress_reconciliation(tmp_path):

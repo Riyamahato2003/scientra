@@ -20,6 +20,7 @@ Our objective is **FUTURE pre-procurement sales opportunities** — identifying 
 Stop rewarding researchers simply because they needed or purchased an instrument in the past, or because an instrument is already in formal tender.
 
 Candidate: **{name}** — **{institution}** | Product: **{manufacturer} {family}** ({product_summary})
+Active opportunity: `{opportunity_id}`. Keep all observations attached to this exact research programme.
 
 ### Evidence Packet to Challenge (Treat as Unverified Until Checked)
 {prior_summary}
@@ -114,6 +115,7 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
 def validate_candidate(
     *,
     candidate_key: str,
+    opportunity_id: str = "",
     name: str,
     institution: str,
     product_key: str,
@@ -128,7 +130,7 @@ def validate_candidate(
     """Run independent Hermes Commercial Intelligence Validator (+ at most 1 bounded reinvestigation)."""
     AIAgent, registry = _init_hermes()
     endpoint, api_key, model, observations, _, provider, _, gateway = _build_runtime(
-        out_dir, before_date=before_date
+        out_dir, before_date=before_date, current_opportunity_id=opportunity_id
     )
     register_scientra_tools(registry, gateway)
     spec = PRODUCT_SPECS.get(product_key, {"manufacturer": manufacturer_override or product_key, "family": family_override or product_key, "summary": product_summary_override or ""})
@@ -141,6 +143,7 @@ def validate_candidate(
             manufacturer=mfg,
             family=fam,
             product_summary=psum,
+            opportunity_id=opportunity_id,
             name=name,
             institution=institution,
             prior_summary=summary_text[:3500],

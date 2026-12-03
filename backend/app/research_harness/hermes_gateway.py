@@ -9,7 +9,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Literal
 
@@ -34,6 +34,39 @@ OBSERVATION_STATUSES = frozenset({"supported", "partial", "unresolved", "contrad
 def _candidate_key(name: str, institution: str) -> str:
     norm = re.sub(r"[^a-z0-9]+", "_", f"{name}_{institution}".casefold()).strip("_")
     return norm[:120] or "unknown"
+
+
+def _archive_snapshot_date(url: str) -> str | None:
+    match = re.search(
+        r"(?:^|//)web\.archive\.org/web/(\d{4})(\d{2})(\d{2})(?:[a-z_]*?/)",
+        url,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+    return f"{match.group(1)}-{match.group(2)}-{match.group(3)}"
+
+
+def historical_evidence_status(
+    *,
+    cutoff: str,
+    public_availability_date: str | None,
+    snapshot_date: str | None,
+    snapshot_verified: bool,
+    event_date: str | None = None,
+) -> str:
+    """Return accept/reject/quarantine without confusing event dates with availability."""
+    if public_availability_date and not ScientraRetrievalGateway._date_is_on_or_before(
+        public_availability_date, cutoff
+    ):
+        return "exclude_post_cutoff"
+    if not public_availability_date or not snapshot_date or not snapshot_verified:
+        return "quarantine_availability_or_snapshot_unverified"
+    if not ScientraRetrievalGateway._date_is_on_or_before(snapshot_date, cutoff):
+        return "quarantine_snapshot_after_cutoff"
+    # event_date is intentionally retained as provenance, not compared to cutoff.
+    _ = event_date
+    return "admissible"
 
 
 class TaskStore:
@@ -147,11 +180,13 @@ class ObservationStore:
         self.path = path
         self._lock = threading.RLock()
         self.candidates: dict[str, dict[str, Any]] = {}
+        self.by_opportunity: dict[str, dict[str, Any]] = {}
         if self.path.exists():
             try:
                 loaded = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict) and isinstance(loaded.get("candidates"), dict):
                     self.candidates = loaded["candidates"]
+                    self.by_opportunity = loaded.get("by_opportunity", {})
             except (OSError, json.JSONDecodeError):
                 pass
 
@@ -161,13 +196,18 @@ class ObservationStore:
                 loaded = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict) and isinstance(loaded.get("candidates"), dict):
                     self.candidates = loaded["candidates"]
+                    self.by_opportunity = loaded.get("by_opportunity", {})
             except (OSError, json.JSONDecodeError):
                 pass
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-        payload = {"updated_at": datetime.now(timezone.utc).isoformat(), "candidates": self.candidates}
+        payload = {
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "candidates": self.candidates,
+            "by_opportunity": self.by_opportunity,
+        }
         tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(self.path)
 
@@ -197,6 +237,11 @@ class ObservationStore:
         retrieved_at: str,
         quote: str,
         source_date: str | None = None,
+        opportunity_id: str = "",
+        public_availability_date: str | None = None,
+        snapshot_date: str | None = None,
+        snapshot_verified: bool = False,
+        event_date: str | None = None,
     ) -> dict[str, Any]:
         key = _candidate_key(candidate_name, institution)
         entry = {
@@ -208,6 +253,11 @@ class ObservationStore:
             "source_route": source_route,
             "retrieved_at": retrieved_at,
             "source_date": source_date,
+            "public_availability_date": public_availability_date,
+            "snapshot_date": snapshot_date,
+            "snapshot_verified": snapshot_verified,
+            "event_date": event_date,
+            "opportunity_id": opportunity_id,
             "quote": quote.strip()[:800],
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -221,18 +271,31 @@ class ObservationStore:
                     "observations": [],
                 },
             )
-            for existing in cand["observations"]:
-                if (
-                    existing["dimension"] == entry["dimension"]
-                    and existing["source_id"] == entry["source_id"]
-                    and existing["quote"] == entry["quote"]
+            duplicate = any(
+                existing["dimension"] == entry["dimension"]
+                and existing["source_id"] == entry["source_id"]
+                and existing["quote"] == entry["quote"]
+                for existing in cand["observations"]
+            )
+            if not duplicate:
+                cand["observations"].append(entry)
+            if opportunity_id:
+                opp = self.by_opportunity.setdefault(
+                    opportunity_id,
+                    {"opportunity_id": opportunity_id, "candidate_key": key, "observations": []},
+                )
+                if not any(
+                    existing.get("source_id") == source_id and existing.get("quote") == quote.strip()
+                    for existing in opp["observations"]
                 ):
-                    return {"status": "already_recorded", "candidate_key": key}
-            cand["observations"].append(entry)
+                    opp["observations"].append(entry)
+            if duplicate:
+                return {"status": "already_recorded", "candidate_key": key, "opportunity_id": opportunity_id or None}
             self._save()
             return {
                 "status": "recorded",
                 "candidate_key": key,
+                "opportunity_id": opportunity_id or None,
                 "total_observations": len(cand["observations"]),
             }
 
@@ -266,6 +329,7 @@ class ScientraRetrievalGateway:
         openalex_client: Any = None,
         decision_journal: DecisionJournalStore | None = None,
         excluded_log_path: Path | None = None,
+        current_opportunity_id: str = "",
     ) -> None:
         self.web = web
         self.journal = journal
@@ -275,6 +339,7 @@ class ScientraRetrievalGateway:
         self.openalex_client = openalex_client
         self.decision_journal = decision_journal
         self.excluded_log_path = excluded_log_path
+        self.current_opportunity_id = current_opportunity_id
         self._lock = threading.RLock()
         self._parallel_cache: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, int] = {
@@ -324,38 +389,22 @@ class ScientraRetrievalGateway:
     def _allows_date(self, text: str | None) -> bool:
         if not self.before_date or not text:
             return True
-        cutoff_year = int(self.before_date[:4])
-        cutoff_ym = self.before_date[:7]
-        for m in re.findall(r"\b(20\d{2})\b", text):
-            if int(m) > cutoff_year:
-                return False
-        m_full = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
-        if m_full and m_full.group(1) > self.before_date:
-            return False
-        m_ym = re.search(r"\b(20\d{2})-(\d{2})\b", text)
-        if m_ym and f"{m_ym.group(1)}-{m_ym.group(2)}" > cutoff_ym:
-            return False
-        # DD-MM-YYYY or DD/MM/YYYY
-        for d_m, m_m, y_m in re.findall(r"\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b", text):
-            if f"{y_m}-{int(m_m):02d}-{int(d_m):02d}" > self.before_date:
-                return False
-        # Month YYYY (e.g. "July 2026", "18 May 2026")
-        months = {
-            "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
-            "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
-            "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
-            "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
-        }
-        for mon_str, y_str in re.findall(
-            r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
-            r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(?:of\s+)?(20\d{2})\b",
-            text,
-            flags=re.IGNORECASE,
-        ):
-            mon_num = months.get(mon_str.lower())
-            if mon_num and f"{y_str}-{mon_num:02d}" > cutoff_ym:
-                return False
-        return True
+        # This helper accepts structured source-date metadata only. Never infer a
+        # publication date from arbitrary prose: project end dates and plans can
+        # legitimately mention years after the historical cutoff.
+        return self._date_is_on_or_before(text.strip(), self.before_date)
+
+    @staticmethod
+    def _date_is_on_or_before(value: str, cutoff: str) -> bool:
+        try:
+            source_date = date.fromisoformat(value[:10])
+        except ValueError:
+            if re.fullmatch(r"20\d{2}", value):
+                return int(value) <= int(cutoff[:4])
+            if re.fullmatch(r"20\d{2}-\d{2}", value):
+                return value <= cutoff[:7]
+            return True
+        return source_date.isoformat() <= cutoff
 
     def web_search(self, query: str) -> dict[str, Any]:
         norm = " ".join(query.split()).casefold()
@@ -381,15 +430,17 @@ class ScientraRetrievalGateway:
                         title = (h.title or "")[:160]
                         snippet = " ".join(h.excerpts)[:180]
                         pub_at = str(getattr(h, "published_at", "") or "")
-                        if self.before_date and not (
-                            self._allows_date(u)
-                            and self._allows_date(title)
-                            and self._allows_date(snippet)
-                            and self._allows_date(pub_at)
+                        archive_date = _archive_snapshot_date(u)
+                        if self.before_date and (
+                            not archive_date or not self._allows_date(archive_date)
                         ):
                             self._log_excluded(
                                 url_or_id=u,
-                                reason="post_cutoff_web_search_hit",
+                                reason=(
+                                    "post_cutoff_archived_snapshot"
+                                    if archive_date
+                                    else "no_cutoff_safe_archived_snapshot"
+                                ),
                                 title=title,
                                 date_seen=pub_at,
                             )
@@ -433,14 +484,19 @@ class ScientraRetrievalGateway:
             kept = []
             for h in res["hits"]:
                 u = str(h.get("url") or "")
-                t = str(h.get("title") or "")
-                sn = str(h.get("snippet") or "")
                 pa = str(h.get("published_at") or "")
-                if not (self._allows_date(u) and self._allows_date(t) and self._allows_date(sn) and self._allows_date(pa)):
+                archive_date = _archive_snapshot_date(u)
+                if self.before_date and (
+                    not archive_date or not self._allows_date(archive_date)
+                ):
                     self._log_excluded(
                         url_or_id=u,
-                        reason="post_cutoff_fallback_search_hit",
-                        title=t,
+                        reason=(
+                            "post_cutoff_archived_snapshot"
+                            if archive_date
+                            else "no_cutoff_safe_archived_snapshot"
+                        ),
+                        title="",
                         date_seen=pa,
                     )
                     continue
@@ -465,7 +521,15 @@ class ScientraRetrievalGateway:
                 for h in resp.hits:
                     meta = h.provider_metadata or {}
                     pub_date = str(h.published_at or "")
-                    if pub_date and pub_date > self.before_date:
+                    pub_year = int(meta.get("publication_year") or 0)
+                    date_unknown_at_cutoff_precision = not pub_date and pub_year == int(self.before_date[:4])
+                    if (pub_date and not self._allows_date(pub_date)) or pub_year > int(self.before_date[:4]) or date_unknown_at_cutoff_precision:
+                        self._log_excluded(
+                            url_or_id=str(meta.get("work_id") or h.url),
+                            reason="post_cutoff_or_date_precision_unknown_openalex_work",
+                            title=h.title,
+                            date_seen=pub_date or str(pub_year),
+                        )
                         continue
                     works.append(
                         {
@@ -488,7 +552,8 @@ class ScientraRetrievalGateway:
             for w in res["works"]:
                 pub_date = str(w.get("publication_date") or "")
                 pub_year = int(w.get("publication_year") or 0)
-                if (pub_date and pub_date > self.before_date) or (pub_year > cutoff_year):
+                date_unknown_at_cutoff_precision = not pub_date and pub_year == cutoff_year
+                if (pub_date and not self._allows_date(pub_date)) or (pub_year > cutoff_year) or date_unknown_at_cutoff_precision:
                     self._log_excluded(
                         url_or_id=str(w.get("work_id") or w.get("doi") or w.get("title") or ""),
                         reason="post_cutoff_openalex_work",
@@ -565,7 +630,9 @@ class ScientraRetrievalGateway:
         for h in resp.hits:
             meta = h.provider_metadata or {}
             pub_date = str(h.published_at or "")
-            if self.before_date and pub_date and pub_date > self.before_date:
+            pub_year = int(meta.get("publication_year") or 0)
+            date_unknown_at_cutoff_precision = bool(self.before_date and not pub_date and pub_year == int(self.before_date[:4]))
+            if self.before_date and ((pub_date and not self._allows_date(pub_date)) or pub_year > int(self.before_date[:4]) or date_unknown_at_cutoff_precision):
                 self._log_excluded(
                     url_or_id=str(meta.get("work_id") or h.url),
                     reason="post_cutoff_author_work",
@@ -613,7 +680,7 @@ class ScientraRetrievalGateway:
         if self.decision_journal is None:
             return {"status": "unavailable", "reason": "decision_journal_not_configured"}
         rec = ResearchDecisionRecord(
-            opportunity_id=opportunity_id,
+            opportunity_id=opportunity_id or self.current_opportunity_id,
             step_index=int(step_index),
             evidence_obtained=evidence_obtained[:600],
             outstanding_uncertainty=outstanding_uncertainty[:400],
@@ -665,6 +732,19 @@ class ScientraRetrievalGateway:
         sid = res.get("source_id")
         if sid and sid in self.web.sources:
             src = self.web.sources[sid]
+            if self.before_date:
+                temporal_status = historical_evidence_status(
+                    cutoff=self.before_date,
+                    public_availability_date=src.get("public_availability_date"),
+                    snapshot_date=src.get("historical_snapshot_date"),
+                    snapshot_verified=bool(src.get("historical_snapshot_verified")),
+                )
+                if temporal_status != "admissible":
+                    self._log_excluded(
+                        url_or_id=str(src.get("url") or url),
+                        reason=temporal_status,
+                    )
+                    return {"status": temporal_status, "before_date": self.before_date}
             return {
                 "status": "ok",
                 "source_id": sid,
@@ -680,6 +760,15 @@ class ScientraRetrievalGateway:
         with self._lock:
             self.stats["read_calls"] += 1
         src = self.web.sources.get(source_id)
+        if src and self.before_date:
+            temporal_status = historical_evidence_status(
+                cutoff=self.before_date,
+                public_availability_date=src.get("public_availability_date"),
+                snapshot_date=src.get("historical_snapshot_date"),
+                snapshot_verified=bool(src.get("historical_snapshot_verified")),
+            )
+            if temporal_status != "admissible":
+                return {"status": temporal_status, "before_date": self.before_date}
         if keywords and isinstance(src, dict) and isinstance(src.get("text"), str):
             text = src["text"]
             terms = [t.strip() for t in keywords.split(",") if t.strip()]
@@ -719,6 +808,8 @@ class ScientraRetrievalGateway:
         source_id: str,
         quote: str,
         source_date: str | None = None,
+        opportunity_id: str = "",
+        event_date: str | None = None,
     ) -> dict[str, Any]:
         if dimension not in OBSERVATION_DIMENSIONS:
             with self._lock:
@@ -741,10 +832,26 @@ class ScientraRetrievalGateway:
                 "source_id": source_id,
                 "hint": "Call scientra_read_source and copy an exact verbatim substring.",
             }
-        if self.before_date and not (self._allows_date(source_date) and self._allows_date(quote)):
-            with self._lock:
-                self.stats["observations_rejected"] += 1
-            return {"status": "post_cutoff_leakage_rejected", "before_date": self.before_date}
+        availability_date = src.get("public_availability_date")
+        snapshot_date = src.get("historical_snapshot_date")
+        snapshot_verified = bool(src.get("historical_snapshot_verified"))
+        if self.before_date:
+            temporal_status = historical_evidence_status(
+                cutoff=self.before_date,
+                public_availability_date=availability_date,
+                snapshot_date=snapshot_date,
+                snapshot_verified=snapshot_verified,
+                event_date=event_date,
+            )
+            if temporal_status != "admissible":
+                with self._lock:
+                    self.stats["observations_rejected"] += 1
+                self._log_excluded(
+                    url_or_id=src["url"],
+                    reason=temporal_status,
+                    date_seen=str(availability_date or ""),
+                )
+                return {"status": temporal_status, "before_date": self.before_date}
         out = self.observations.record(
             candidate_name=candidate_name,
             institution=institution,
@@ -757,6 +864,11 @@ class ScientraRetrievalGateway:
             retrieved_at=src["retrieved_at"],
             quote=quote,
             source_date=source_date,
+            opportunity_id=opportunity_id or self.current_opportunity_id,
+            public_availability_date=availability_date,
+            snapshot_date=snapshot_date,
+            snapshot_verified=snapshot_verified,
+            event_date=event_date,
         )
         if out["status"] in ("recorded", "already_recorded"):
             with self._lock:
@@ -791,6 +903,8 @@ class ScientraRetrievalGateway:
                     source_id=str(item["source_id"]),
                     quote=str(item["quote"]),
                     source_date=item.get("source_date"),
+                    opportunity_id=str(item.get("opportunity_id") or ""),
+                    event_date=item.get("event_date"),
                 )
             except KeyError as exc:
                 res = {"status": "missing_field", "field": str(exc)}
@@ -977,6 +1091,8 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
                     "source_id": {"type": "string"},
                     "quote": {"type": "string", "description": "Exact verbatim substring from source_id."},
                     "source_date": {"type": "string", "description": "Explicit ISO date YYYY-MM-DD or YYYY if stated."},
+                    "opportunity_id": {"type": "string", "description": "Stable project/opportunity ID from the active investigation."},
+                    "event_date": {"type": "string", "description": "Research or project event date; not the source publication date."},
                 },
                 "required": ["candidate_name", "institution", "dimension", "status", "summary", "source_id", "quote"],
             },
@@ -1006,6 +1122,8 @@ def register_scientra_tools(registry: Any, gateway: ScientraRetrievalGateway) ->
                                 "source_id": {"type": "string"},
                                 "quote": {"type": "string"},
                                 "source_date": {"type": "string"},
+                                "opportunity_id": {"type": "string"},
+                                "event_date": {"type": "string"},
                             },
                             "required": ["candidate_name", "institution", "dimension", "status", "summary", "source_id", "quote"],
                         },

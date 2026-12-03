@@ -8,14 +8,11 @@ import re
 import subprocess
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
 from app.commercial.adaptive_qualification import (
     CommercialValidationReport,
-    parse_validation_report,
-    qualify_commercial_observations,
 )
 from app.research_harness.adaptive_planner import (
     PlannerResult,
@@ -23,8 +20,6 @@ from app.research_harness.adaptive_planner import (
     run_adaptive_planner,
 )
 from app.research_harness.hermes_gateway import (
-    ObservationStore,
-    ScientraRetrievalGateway,
     TaskStore,
     _candidate_key,
     register_scientra_tools,
@@ -41,6 +36,7 @@ from app.research_harness.opportunity_models import (
     ResourceLedger,
     TemporalEvidence,
 )
+from app.research_harness.population_pipeline import normalize_institution, normalize_researcher
 from app.research_harness.product_profile import ProductCapabilityProfile, build_product_profile_from_brochure
 
 
@@ -72,6 +68,7 @@ Researcher: **{name}** | Lab: **{laboratory}** | Institution: **{institution}**
 Programme: **{programme}** | Discovery Strategy: `{strategy}`
 Initial Signal: {initial_signal}
 Seed URLs: {seed_urls}
+Structured paper intelligence: {scientific_context}
 {cutoff_note}
 
 ### Mandatory Hypothesis-Driven Cross-Questioning Loop
@@ -84,7 +81,7 @@ Seed URLs: {seed_urls}
    - Use `scientra_web_search` + `scientra_fetch_source` + `scientra_read_source` (with `keywords`) to inspect lab pages, recruitment ads, grants, consortium roles (funding hub vs spoke vs equipment destination), and relocation history (equipment at a previous institution does NOT satisfy new-lab demand).
    - **Actively search for contradictory evidence:** existing equivalent lab equipment, indigenous in-house equipment building, already-awarded tenders, or adequate shared facilities.
    - **Record your reasoning steps** using `scientra_record_decision` (`opportunity_id="{opportunity_id}"`) whenever a search reveals an uncertainty, changes your hypothesis, or resolves a question!
-3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `disqualifying_evidence`).
+3. **Record verbatim-quote-backed facts** via `scientra_record_observations_batch` from fetched `source_id`s across relevant dimensions (`role_activity`, `scientific_fit`, `equipment_compatibility`, `funding`, `unmet_need`, `commercial_timing`, `disqualifying_evidence`). Every observation MUST include `opportunity_id="{opportunity_id}"`; this evidence belongs to this project only.
 4. **Stop** when new evidence no longer materially changes the opportunity or your budget is nearly reached, and return ONLY a JSON object:
 {{
   "researcher_name": "...",
@@ -97,6 +94,7 @@ Seed URLs: {seed_urls}
   "relocation_detected": false,
   "consortium_roles": {{"funding_hub": "", "spoke_institution": "", "purchasing_organization": "", "equipment_destination": ""}},
   "research_programme": "...",
+  "relevant_publications": [{{"doi":"...","title":"...","verified_author":"...","publication_date":"...","content_scope":"abstract_only|full_text|title_only","materials":[],"methods":[],"instruments_and_configurations":[],"limitations":[],"future_work":"...","external_facility_dependence":"...","supporting_passages":[],"product_configuration_match":"...","expected_experimental_improvement":"...","alternatives":"..."}}],
   "materials_and_objectives": "...",
   "existing_experimental_processes": "...",
   "scientific_requirements_or_limitations": "...",
@@ -123,6 +121,43 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
         return parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError:
         return {}
+
+
+def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
+    """Evidence-led, explainable screening score; unknowns remain eligible for bounded follow-up."""
+    text = " ".join((seed.initial_signal, seed.project_or_programme, " ".join(seed.seed_urls))).casefold()
+    score = 0
+    reasons: list[str] = []
+    signals = (
+        (3, ("recruit", "postdoc", "phd", "research assistant", "project staff", "new laboratory", "new lab"), "dated programme or laboratory formation signal"),
+        (3, ("grant", "funded", "funding", "anrf", "dst-fist", "national quantum mission", "serb"), "potential funding or mission signal"),
+        (3, ("mbe", "molecular beam epitaxy", "sputter", "thin film", "deposition", "epitax", "device fabrication", "quantum device"), "product-adjacent experimental method"),
+        (2, ("instrument", "equipment", "facility", "infrastructure", "procurement", "expansion", "relocat"), "equipment or infrastructure change signal"),
+        (1, ("publication", "paper", "materials", "research programme", "research program"), "identified research programme"),
+    )
+    for weight, markers, reason in signals:
+        if any(marker in text for marker in markers):
+            score += weight
+            reasons.append(reason)
+    if any(marker in text for marker in ("already purchased", "supplier selected", "installed system", "completed tender")):
+        score -= 5
+        reasons.append("contradictory completed-purchase signal reduces new-system priority")
+    if seed.source_date:
+        score += 1
+        reasons.append("source has a reported date")
+    if not reasons:
+        reasons.append("uncertain: no explicit technical or commercial evidence in the seed")
+    return score, reasons
+
+
+def rank_seeds_for_investigation(seeds: list[OpportunitySeed]) -> list[dict[str, Any]]:
+    """Rank by signal evidence rather than discovery order, with stable ID tie-breaking."""
+    scored = [(score_seed_for_promotion(seed), seed) for seed in seeds]
+    scored.sort(key=lambda item: (-item[0][0], item[1].opportunity_id))
+    return [
+        {"rank": index, "opportunity_id": seed.opportunity_id, "score": score, "reasons": reasons}
+        for index, ((score, reasons), seed) in enumerate(scored, start=1)
+    ]
 
 
 def _run_subprocess_workers(
@@ -195,6 +230,7 @@ def _run_subprocess_workers(
                 strategy=seed.discovery_strategy,
                 initial_signal=seed.initial_signal or "None",
                 seed_urls=", ".join(seed.seed_urls[:4]) or "None",
+                scientific_context=json.dumps(seed.relevant_publications, ensure_ascii=False)[:4500] or "None",
                 cutoff_note=cutoff_note,
             )
 
@@ -209,6 +245,7 @@ def _run_subprocess_workers(
                 {
                     "out_dir": str(out_dir),
                     "stage": stage,
+                    "opportunity_id": key,
                     "candidate": {
                         "name": name,
                         "institution": seed.institution,
@@ -371,10 +408,18 @@ def _build_dossier(
                 researcher_attribution=seed.researcher_name,
                 institution_attribution=seed.institution,
                 document_date=obs.get("source_date"),
+                event_date=obs.get("event_date"),
+                public_availability_date=obs.get("public_availability_date"),
+                public_availability_verified=bool(obs.get("snapshot_verified")),
                 retrieval_date=str(obs.get("retrieved_at") or src.get("retrieved_at") or ""),
                 evidence_scope="partial_text" if sid else "snippet",
                 claim_kind="observed_fact",
                 confidence=val_report.evidence_confidence,
+                uncertainty_note=(
+                    "Public availability and cutoff-safe snapshot were not verified."
+                    if not obs.get("snapshot_verified")
+                    else ""
+                ),
             )
         )
 
@@ -411,6 +456,8 @@ def _build_dossier(
         materials_and_objectives=str(inv_json.get("materials_and_objectives") or ""),
         existing_experimental_processes=str(inv_json.get("existing_experimental_processes") or ""),
         scientific_requirements_or_limitations=str(inv_json.get("scientific_requirements_or_limitations") or ""),
+        relevant_publications=list(seed.relevant_publications)
+        + list(inv_json.get("relevant_publications") or []),
         proposed_manufacturer_configuration=str(inv_json.get("proposed_manufacturer_configuration") or ""),
         expected_experimental_benefits=str(inv_json.get("expected_experimental_benefits") or ""),
         alternative_approaches=str(inv_json.get("alternative_approaches") or ""),
@@ -514,6 +561,21 @@ def run_scientra_v1_pipeline(
                     "output_tokens": planner_res.completion_tokens,
                     "total_tokens": planner_res.total_tokens,
                     "model_calls": planner_res.api_calls,
+                    "parallel_search_calls": planner_res.provider_stats.get("parallel_search_calls", 0),
+                    "parallel_search_failures": planner_res.provider_stats.get("parallel_search_failures", 0),
+                    "parallel_extract_calls": planner_res.provider_stats.get("parallel_extract_calls", 0),
+                    "exa_search_calls": planner_res.provider_stats.get("exa_search_calls", 0),
+                    "exa_search_failures": planner_res.provider_stats.get("exa_search_failures", 0),
+                    "openalex_calls": planner_res.provider_stats.get("openalex_search_calls", 0),
+                    "direct_fetch_calls": planner_res.provider_stats.get("direct_fetch_calls", 0),
+                    "retry_attempts": planner_res.provider_stats.get("rate_limit_errors", 0),
+                    "failed_calls": (
+                        planner_res.provider_stats.get("parallel_search_failures", 0)
+                        + planner_res.provider_stats.get("exa_search_failures", 0)
+                        + planner_res.provider_stats.get("openalex_failures", 0)
+                        + planner_res.provider_stats.get("direct_fetch_failures", 0)
+                    ),
+                    "cache_hits": planner_res.provider_stats.get("cache_hits", 0),
                     "execution_time_s": planner_res.elapsed_s,
                 },
             )
@@ -521,9 +583,12 @@ def run_scientra_v1_pipeline(
         provider.close()
 
     (out_dir / "planner_result.json").write_text(planner_res.model_dump_json(indent=2), encoding="utf-8")
-    selected_seeds = seeds[:max_candidates]
+    promotion_ranking = rank_seeds_for_investigation(seeds)
+    seed_by_id = {seed.opportunity_id: seed for seed in seeds}
+    selected_seeds = [seed_by_id[row["opportunity_id"]] for row in promotion_ranking[:max_candidates]]
 
     # 3. Level 2 — Technical Screening
+    screen_res: dict[str, dict[str, Any]] = {}
     if not skip_screen and selected_seeds:
         screen_res = _run_subprocess_workers(
             seeds=selected_seeds,
@@ -543,6 +608,99 @@ def run_scientra_v1_pipeline(
         ]
     else:
         promoted_seeds = selected_seeds
+
+    selected_ids = {seed.opportunity_id for seed in selected_seeds}
+    promoted_ids = {seed.opportunity_id for seed in promoted_seeds}
+    waterfall_decisions = []
+    for rank in promotion_ranking:
+        opportunity_id = str(rank["opportunity_id"])
+        screen_item = screen_res.get(opportunity_id) or {}
+        if opportunity_id not in selected_ids:
+            decision = "deferred_for_bounded_capacity"
+            reason = "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+        elif opportunity_id not in promoted_ids:
+            decision = "rejected_at_technical_screen"
+            reason = str(screen_item.get("reason") or "Affirmative mismatch returned by the lightweight technical screen.")
+        elif screen_item.get("verdict") == "uncertain":
+            decision = "promoted_for_targeted_investigation"
+            reason = str(screen_item.get("reason") or "Uncertain after bounded screening; inexpensive follow-up may resolve a material gap.")
+        else:
+            decision = "promoted_for_targeted_investigation"
+            reason = str(screen_item.get("reason") or "; ".join(rank["reasons"]))
+        waterfall_decisions.append({**rank, "decision": decision, "decision_reason": reason})
+    (out_dir / "waterfall_decisions.json").write_text(
+        json.dumps(waterfall_decisions, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+    # Abstract-first publication intelligence is part of the canonical flow for
+    # live runs. Historical evaluations deliberately skip current affiliation
+    # snapshots until an archived, cutoff-safe source route is available.
+    scientific_enrichment: dict[str, Any] = {"status": "skipped", "reason": "historical_temporal_snapshot_unverified" if before_date else "no_candidates"}
+    if promoted_seeds and not before_date:
+        from app.research_harness.paper_intelligence import run_paper_intelligence
+
+        ranked_ids = [row["opportunity_id"] for row in promotion_ranking[: min(4, len(promoted_seeds))]]
+        selected_for_papers = [seed for seed in promoted_seeds if seed.opportunity_id in ranked_ids and seed.researcher_name]
+        if selected_for_papers:
+            paper_dir = out_dir / "scientific_enrichment"
+            queries = [
+                f'"{seed.researcher_name}" "{seed.institution}" experimental materials thin film'
+                for seed in selected_for_papers
+            ]
+            try:
+                scientific_enrichment = run_paper_intelligence(
+                    product_key=profile.product_key,
+                    queries=queries,
+                    out_dir=paper_dir,
+                    per_page=8,
+                    max_papers=12,
+                    batch_size=2,
+                    enable_full_text=True,
+                )
+                paper_records = scientific_enrichment.get("records") or []
+                updated: list[OpportunitySeed] = []
+                for seed in promoted_seeds:
+                    matches: list[dict[str, Any]] = []
+                    target_name = normalize_researcher(seed.researcher_name)
+                    target_inst = normalize_institution(seed.institution)
+                    for record in paper_records:
+                        pairs = record.get("author_institution_pairs") or []
+                        exact_pair = any(
+                            normalize_researcher(str(pair.get("author_name") or "")) == target_name
+                            and normalize_institution(str(pair.get("institution_name") or "")) == target_inst
+                            for pair in pairs
+                        )
+                        if not exact_pair:
+                            continue
+                        matches.append({
+                            **record,
+                            "verified_author": seed.researcher_name,
+                            "verified_affiliation": seed.institution,
+                            "author_attribution_verified": True,
+                            "product_key": profile.product_key,
+                        })
+                    updated.append(seed.model_copy(update={"relevant_publications": matches}))
+                promoted_seeds = updated
+                scientific_enrichment["matched_opportunity_publications"] = {
+                    seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
+                }
+                ledger.record(
+                    stage="scientific_publication_enrichment",
+                    metrics={
+                        "input_tokens": int(scientific_enrichment.get("prompt_tokens") or 0),
+                        "output_tokens": int(scientific_enrichment.get("completion_tokens") or 0),
+                        "total_tokens": int(scientific_enrichment.get("total_tokens") or 0),
+                        "model_calls": int(scientific_enrichment.get("llm_calls") or 0),
+                        "openalex_calls": int(scientific_enrichment.get("openalex_calls") or 0),
+                        "direct_fetch_calls": int(scientific_enrichment.get("direct_fetch_calls") or 0),
+                        "execution_time_s": float(scientific_enrichment.get("elapsed_seconds") or 0),
+                    },
+                )
+            except Exception as exc:
+                scientific_enrichment = {"status": "failed", "error_type": type(exc).__name__, "reason": str(exc)[:300]}
+                (out_dir / "scientific_enrichment_status.json").write_text(
+                    json.dumps(scientific_enrichment, indent=2), encoding="utf-8"
+                )
 
     # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
     inv_results: dict[str, dict[str, Any]] = {}
@@ -576,10 +734,7 @@ def run_scientra_v1_pipeline(
         inv_json = _extract_json_obj(inv_text)
         name = str(inv_json.get("researcher_name") or seed.researcher_name or seed.laboratory or seed.institution)
         ckey = _candidate_key(name, seed.institution)
-        cand_obs = observations.candidates.get(ckey, {}).get("observations", [])
-        if not cand_obs:
-            # Also check by opportunity key
-            cand_obs = observations.candidates.get(_candidate_key(seed.researcher_name or seed.laboratory or seed.institution, seed.institution), {}).get("observations", [])
+        cand_obs = observations.by_opportunity.get(key, {}).get("observations", [])
 
         obs_lines = [
             f"- [{o['dimension']}|{o['status']}] {o['summary']} (src:{o['source_id']}, date:{o.get('source_date')}) quote: \"{o['quote'][:180]}\""
@@ -589,11 +744,14 @@ def run_scientra_v1_pipeline(
             f"Opportunity ID: {key} | Strategy: {seed.discovery_strategy}\n"
             f"Initial Signal: {seed.initial_signal}\n"
             f"Investigation Summary:\n{inv_text[:2000]}\n\n"
+            f"Structured scientific evidence (preserve DOI, title, attribution, content scope and exact passages):\n"
+            f"{json.dumps(seed.relevant_publications + (inv_json.get('relevant_publications') or []), ensure_ascii=False)[:3000]}\n\n"
             f"Verified Quote-Backed Observations ({len(cand_obs)}):\n" + "\n".join(obs_lines)
         )
 
         v_res = validate_candidate(
             candidate_key=ckey,
+            opportunity_id=key,
             name=name,
             institution=seed.institution,
             product_key=profile.product_key,
@@ -654,12 +812,37 @@ def run_scientra_v1_pipeline(
         "product_family": profile.product_family,
         "geography": geography,
         "before_date": before_date,
+        "historical_integrity": (
+            {
+                "status": "not_validated_no_dossiers" if not dossiers else "unverified_evidence",
+                "temporal_evidence_items": sum(len(dossier.temporal_evidence) for dossier in dossiers),
+                "verified_temporal_evidence_items": sum(
+                    sum(1 for evidence in dossier.temporal_evidence if evidence.public_availability_verified)
+                    for dossier in dossiers
+                ),
+                "dossiers_with_unverified_availability": sum(
+                    1
+                    for dossier in dossiers
+                    if any(not evidence.public_availability_verified for evidence in dossier.temporal_evidence)
+                ),
+                "note": "A cutoff date is not proof of historical availability. Current web pages are quarantined unless fetched from a verified pre-cutoff archive snapshot.",
+            }
+            if before_date
+            else {"status": "not_applicable_live_research"}
+        ),
         "elapsed_seconds": round(time.time() - t0, 2),
         "strategies_executed": planner_res.strategies_executed,
+        "planner_decision_trace": planner_res.decision_trace,
+        "planner_provider_stats": planner_res.provider_stats,
+        "scientific_enrichment": {
+            key: value for key, value in scientific_enrichment.items() if key != "records"
+        },
         "strategy_yields": planner_res.strategy_yields,
         "institutional_coverage": planner_res.institutional_coverage,
         "missing_institution_categories": planner_res.missing_institution_categories,
         "raw_seeds": len(seeds),
+        "promotion_ranking": promotion_ranking,
+        "waterfall_decisions": waterfall_decisions,
         "screened_in": len(promoted_seeds),
         "dossiers_total": len(dossiers),
         "high_outreach_priority": [

@@ -1,0 +1,229 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.research_harness.canonical_pipeline import rank_seeds_for_investigation
+from app.research_harness.adaptive_planner import run_adaptive_planner
+from app.research_harness.hermes_gateway import (
+    ObservationStore,
+    ScientraRetrievalGateway,
+    historical_evidence_status,
+)
+from app.research_harness.opportunity_models import OpportunitySeed
+from app.research_harness.product_profile import ProductCapabilityProfile
+
+
+def _seed(opportunity_id: str, signal: str, *, programme: str = "") -> OpportunitySeed:
+    return OpportunitySeed(
+        opportunity_id=opportunity_id,
+        account_key="same_researcher_same_institution",
+        discovery_strategy="emerging_demand_first",
+        researcher_name="Dr Example",
+        institution="IIT Example",
+        project_or_programme=programme,
+        initial_signal=signal,
+    )
+
+
+def test_investigation_priority_uses_evidence_not_discovery_order():
+    # Deliberately place the weak and contradictory opportunities first.
+    population = [
+        _seed("weak", "Researcher page with broad materials interest"),
+        _seed("completed", "Completed tender and system already purchased"),
+        _seed(
+            "strong",
+            "Funded postdoc recruitment for MBE thin-film quantum device fabrication; new facility",
+            programme="National Quantum Mission project",
+        ),
+        _seed("uncertain", "Possible thin-film programme; equipment status unknown"),
+    ]
+    ranked = rank_seeds_for_investigation(population)
+    assert [row["opportunity_id"] for row in ranked][0] == "strong"
+    assert next(row for row in ranked if row["opportunity_id"] == "completed")["score"] < next(
+        row for row in ranked if row["opportunity_id"] == "weak"
+    )["score"]
+    assert "contradictory completed-purchase signal" in next(
+        row for row in ranked if row["opportunity_id"] == "completed"
+    )["reasons"][-1]
+
+
+def test_opportunity_observations_do_not_bleed_between_projects(tmp_path: Path):
+    store = ObservationStore(tmp_path / "observations.json")
+    common = {
+        "candidate_name": "Dr Example",
+        "institution": "IIT Example",
+        "dimension": "funding",
+        "status": "supported",
+        "summary": "Project-specific award",
+        "source_id": "source-1",
+        "source_url": "https://example.org/award",
+        "source_route": "direct_public_source",
+        "retrieved_at": "2026-01-01T00:00:00+00:00",
+        "quote": "Awarded for Project A",
+        "source_date": "2026-01-01",
+    }
+    store.record(**common, opportunity_id="project-a")
+    store.record(**{**common, "quote": "Awarded for Project B"}, opportunity_id="project-b")
+    assert [item["quote"] for item in store.by_opportunity["project-a"]["observations"]] == [
+        "Awarded for Project A"
+    ]
+    assert [item["quote"] for item in store.by_opportunity["project-b"]["observations"]] == [
+        "Awarded for Project B"
+    ]
+    restored = ObservationStore(tmp_path / "observations.json")
+    assert set(restored.by_opportunity) == {"project-a", "project-b"}
+
+
+def test_historical_date_parser_ignores_event_dates_in_prose():
+    gateway = ScientraRetrievalGateway.__new__(ScientraRetrievalGateway)
+    gateway.before_date = "2026-04-30"
+    assert gateway._allows_date("2026-04-15") is True
+    assert gateway._allows_date("2026-05-01") is False
+    assert gateway._allows_date("2026-04-15")  # April recruitment source
+    assert gateway._allows_date("Recruitment published 2026-04-15; project ends in 2031")
+    assert gateway._allows_date("Awarded 2026-01-15")  # Event date is not source availability.
+    assert not gateway._allows_date("2026-12-03")
+    assert gateway._allows_date("undated lab page mentions equipment")
+    assert gateway._allows_date("planned experiments in 2030")
+    assert gateway._allows_date("2026-04-20")  # one structured date among multiple prose dates
+    assert not gateway._allows_date("2026-09-01")  # future tender publication date
+    assert gateway._allows_date("historical cached content retrieved 2026-07-01")
+
+
+def test_historical_gate_mandatory_temporal_cases():
+    cutoff = "2026-04-30"
+    # 1. April recruitment is available by cutoff; project end is an event date.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-04-20",
+        snapshot_date="2026-04-20",
+        snapshot_verified=True,
+        event_date="2031-12-31",
+    ) == "admissible"
+    # 2. December page is post-cutoff even if it describes a January award.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-12-03",
+        snapshot_date="2026-12-03",
+        snapshot_verified=True,
+        event_date="2026-01-15",
+    ) == "exclude_post_cutoff"
+    # 3. Undated current page is quarantined, so later-installed equipment cannot leak.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date=None,
+        snapshot_date=None,
+        snapshot_verified=False,
+        event_date="2025-01-01",
+    ).startswith("quarantine")
+    # 4. A pre-cutoff paper with a later-updated affiliation is unsafe without a pre-cutoff snapshot.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2025-09-01",
+        snapshot_date="2026-06-01",
+        snapshot_verified=True,
+    ) == "quarantine_snapshot_after_cutoff"
+    # 5. Future experiments described by a historical source remain admissible.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-02-10",
+        snapshot_date="2026-02-10",
+        snapshot_verified=True,
+        event_date="2028-01-01",
+    ) == "admissible"
+    # 6. Use structured availability metadata, not later dates in a search excerpt.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-04-20",
+        snapshot_date="2026-04-20",
+        snapshot_verified=True,
+        event_date="2031-01-01",
+    ) == "admissible"
+    # 7. A future tender publication is excluded.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-09-01",
+        snapshot_date="2026-09-01",
+        snapshot_verified=True,
+    ) == "exclude_post_cutoff"
+    # 8. A cache retrieved later is safe only when its archived content snapshot is pre-cutoff.
+    assert historical_evidence_status(
+        cutoff=cutoff,
+        public_availability_date="2026-03-12",
+        snapshot_date="2026-03-12",
+        snapshot_verified=True,
+    ) == "admissible"
+
+
+def test_planner_follow_up_direction_uses_observed_tool_result():
+    calls: list[str] = []
+
+    class FakeAgent:
+        def __init__(self, **kwargs):
+            self.enabled_toolsets = kwargs["enabled_toolsets"]
+
+        def run_conversation(self, prompt: str):
+            calls.append(prompt)
+            if "central Scientra research planner" in prompt:
+                if "No research results yet" in prompt:
+                    return {
+                        "final_response": (
+                            '{"next_strategy":"emerging_demand_first","objective":"Find emerging experimental demand",'
+                            '"rationale":"Start with current demand signals.","continue":true}'
+                        )
+                    }
+                if "recruitment result" in prompt:
+                    return {
+                        "final_response": (
+                            '{"next_strategy":"funding_first","objective":"Trace the funded programme behind the recruited experimental team",'
+                            '"rationale":"The recruitment search returned a funded experimental programme.","continue":true}'
+                        ),
+                        "api_calls": 1,
+                        "total_tokens": 10,
+                    }
+                return {"final_response": '{"next_strategy":"STOP","continue":false,"rationale":"No further direction."}'}
+            if "Strategy B" in prompt:
+                return {
+                    "final_response": '[{"researcher_name":"Dr A","institution":"IIT Example","project_or_programme":"Funded quantum programme","initial_signal":"Recruitment for funded MBE project","seed_urls":[],"source_date":"2026-01-01"}]',
+                    "messages": [{"role": "tool", "content": "recruitment result: funded MBE programme"}],
+                    "api_calls": 1,
+                    "total_tokens": 10,
+                }
+            return {
+                "final_response": '[{"researcher_name":"Dr B","institution":"IIT Example","project_or_programme":"National Quantum Mission","initial_signal":"Grant award","seed_urls":[],"source_date":"2026-01-02"}]',
+                "messages": [{"role": "tool", "content": "funding result: award for experimental programme"}],
+                "api_calls": 1,
+                "total_tokens": 10,
+            }
+
+    class Gateway:
+        before_date = None
+        stats = {}
+
+        @staticmethod
+        def _allows_date(value):
+            return True
+
+        @staticmethod
+        def _log_excluded(**kwargs):
+            raise AssertionError(kwargs)
+
+    result = run_adaptive_planner(
+        profile=ProductCapabilityProfile(
+            product_key="test", manufacturer="PREVAC", product_family="MBE"
+        ),
+        gateway=Gateway(),
+        AIAgent=FakeAgent,
+        endpoint="unused",
+        api_key="unused",
+        model="unused",
+        strategies=("emerging_demand_first", "funding_first", "researcher_first"),
+        target_min_seeds=2,
+    )
+    assert result.strategies_executed == ["emerging_demand_first", "funding_first"]
+    follow_up = next(
+        row for row in result.decision_trace
+        if row["phase"] == "planning" and row["decision"] == "funding_first"
+    )
+    assert "recruitment result" in follow_up["observation"]
+    assert "Trace the funded programme" in calls[3]

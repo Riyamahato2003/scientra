@@ -47,6 +47,7 @@ class PlannerResult(BaseModel):
     seeds: list[OpportunitySeed] = Field(default_factory=list)
     strategy_yields: dict[str, int] = Field(default_factory=dict)
     strategies_executed: list[str] = Field(default_factory=list)
+    decision_trace: list[dict[str, Any]] = Field(default_factory=list)
     institutional_coverage: dict[str, int] = Field(default_factory=dict)
     missing_institution_categories: list[str] = Field(default_factory=list)
     total_tokens: int = 0
@@ -54,6 +55,7 @@ class PlannerResult(BaseModel):
     completion_tokens: int = 0
     api_calls: int = 0
     elapsed_s: float = 0.0
+    provider_stats: dict[str, int] = Field(default_factory=dict)
 
 
 _STRATEGY_PROMPTS: dict[DiscoveryStrategy, str] = {
@@ -150,7 +152,7 @@ def run_adaptive_planner(
         "agent_generated",
     ),
     target_min_seeds: int = 18,
-    max_iters_per_strategy: int = 10,
+    max_iters_per_strategy: int = 5,
 ) -> PlannerResult:
     """Execute adaptive multi-strategy discovery and track institutional coverage."""
     t0 = time.time()
@@ -173,7 +175,66 @@ def run_adaptive_planner(
 
     profile_summary = profile.to_prompt_summary(max_chars=1800)
 
-    for strat in strategies:
+    available = list(dict.fromkeys(strategies))
+    decision_trace: list[dict[str, Any]] = []
+    observed_context = "No research results yet."
+    pending_objective = "Choose the best first discovery direction for the supplied product and geography."
+    max_rounds = min(8, max(1, len(available) + 2))
+    for round_index in range(max_rounds):
+        choices = available if round_index == 0 else [item for item in available if item not in strategies_executed]
+        if not choices:
+            choices = available
+        planner = AIAgent(
+            base_url=endpoint,
+            api_key=api_key,
+            provider="openai",
+            api_mode="chat_completions",
+            model=model,
+            max_iterations=1,
+            enabled_toolsets=[],
+            quiet_mode=True,
+            skip_memory=True,
+            skip_context_files=True,
+        )
+        decision_prompt = (
+            "You are the central Scientra research planner. Choose one next research direction from "
+            f"{choices}, or STOP. Make the choice from the observed result and unresolved uncertainty, "
+            "not a prescribed order. Return only JSON: {\"next_strategy\": string, \"objective\": string, "
+            "\"rationale\": string, \"continue\": boolean}.\n"
+            f"Product: {profile.manufacturer} {profile.product_family}; geography: {geography}; cutoff: {before_date or 'live'}.\n"
+            f"Previously explored: {strategies_executed}. Coverage: {dict(cov_counter)}.\n"
+            f"Current candidates: {[s.model_dump(mode='json') for s in seeds[-8:]]}.\n"
+            f"Observed retrieval result: {observed_context[:5000]}\n"
+            f"Unresolved objective: {pending_objective}"
+        )
+        try:
+            plan_res = planner.run_conversation(decision_prompt)
+            total_tokens += int(plan_res.get("total_tokens") or 0)
+            prompt_tokens += int(plan_res.get("prompt_tokens") or 0)
+            completion_tokens += int(plan_res.get("completion_tokens") or 0)
+            api_calls += int(plan_res.get("api_calls") or 0)
+            raw_text = str(plan_res.get("final_response") or "")
+            match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+            plan_obj = json.loads(match.group(0)) if match else {}
+        except Exception:
+            plan_obj = {}
+        selected = str(plan_obj.get("next_strategy") or "")
+        if plan_obj.get("continue") is False or selected.upper() == "STOP":
+            decision_trace.append({"round": round_index + 1, "phase": "planning", "observation": observed_context[:1200], "decision": "stop", "rationale": plan_obj.get("rationale", "Planner found no useful follow-up.")})
+            break
+        if selected not in available:
+            # Retrieval-informed fallback: follow publications scientifically,
+            # funding mentions through funding research, otherwise change source angle.
+            observed = observed_context.casefold()
+            selected = (
+                "researcher_first" if "publication" in observed or "openalex" in observed else
+                "funding_first" if any(term in observed for term in ("grant", "funded", "award")) else
+                next((item for item in available if item not in strategies_executed), available[0])
+            )
+            plan_obj = {"next_strategy": selected, "objective": "Use observed findings to deepen the unresolved question.", "rationale": "Fallback after unparseable planner response; direction selected from observed source content.", "continue": True}
+        strat = selected
+        pending_objective = str(plan_obj.get("objective") or "Follow the highest-value unresolved question from current evidence.")
+        decision_trace.append({"round": round_index + 1, "phase": "planning", "observation": observed_context[:1200], "decision": strat, "objective": pending_objective, "rationale": str(plan_obj.get("rationale") or "")[:500]})
         if strat == "agent_generated" and len(seeds) >= target_min_seeds:
             # Run agent_generated if institutional coverage is narrow or seed pool is below target
             if len(cov_counter) >= 5:
@@ -192,7 +253,8 @@ def run_adaptive_planner(
             exclude_list=excl_preview,
             coverage_summary=dict(cov_counter),
             missing_categories=", ".join(missing_cats[:6]) or "none",
-        )
+        ) + (f"\n\nCENTRAL PLANNER FOLLOW-UP OBJECTIVE (based on prior tool output): {pending_objective}\n"
+             f"Prior result to investigate: {observed_context[:2400]}" if round_index else "")
 
         agent = AIAgent(
             base_url=endpoint,
@@ -210,6 +272,7 @@ def run_adaptive_planner(
             res = agent.run_conversation(prompt)
         except Exception:
             strategy_yields[strat] = 0
+            observed_context = f"Strategy {strat} failed to execute; consider a different provider angle or source category."
             continue
 
         total_tokens += int(res.get("total_tokens") or 0)
@@ -218,7 +281,17 @@ def run_adaptive_planner(
         api_calls += int(res.get("api_calls") or 0)
 
         rows = _extract_json_array(str(res.get("final_response") or ""))
-        if not rows:
+        tool_results = [str(msg.get("content") or "")[:1200] for msg in (res.get("messages") or []) if isinstance(msg, dict) and msg.get("role") == "tool"]
+        failure_markers = (
+            "provider_transient_error",
+            "provider_stopped",
+            "search_budget_or_provider_stopped",
+            "provider_error",
+        )
+        only_failed_retrievals = bool(tool_results) and all(
+            any(marker in result for marker in failure_markers) for result in tool_results
+        )
+        if not rows and not only_failed_retrievals:
             # 1-turn tool-free synthesis fallback from actual tool-call results
             tool_snippets = [
                 f"[tool] {str(msg['content'])[:1600]}"
@@ -300,12 +373,15 @@ def run_adaptive_planner(
             )
             added += 1
         strategy_yields[strat] = added
+        observed_context = "\n".join([*(tool_results[-5:]), f"Final response: {str(res.get('final_response') or '')[:1500]}", f"New candidate count: {added}"])
+        decision_trace.append({"round": round_index + 1, "phase": "retrieval_result", "observation": observed_context[:1200], "decision": f"assess_next_direction_after_{strat}", "objective": pending_objective, "rationale": "Planner will reassess this observed tool output before its next research call."})
 
     missing_final = [cat for cat, _ in INSTITUTION_CATEGORIES if cov_counter.get(cat, 0) == 0]
     return PlannerResult(
         seeds=seeds,
         strategy_yields=strategy_yields,
         strategies_executed=strategies_executed,
+        decision_trace=decision_trace,
         institutional_coverage=dict(cov_counter),
         missing_institution_categories=missing_final,
         total_tokens=total_tokens,
@@ -313,4 +389,5 @@ def run_adaptive_planner(
         completion_tokens=completion_tokens,
         api_calls=api_calls,
         elapsed_s=round(time.time() - t0, 2),
+        provider_stats=dict(gateway.stats),
     )

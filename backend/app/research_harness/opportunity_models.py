@@ -141,6 +141,7 @@ class OpportunitySeed(BaseModel):
     initial_signal: str = ""
     seed_urls: list[str] = Field(default_factory=list)
     source_date: str | None = None
+    relevant_publications: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class OpportunityDossier(BaseModel):
@@ -293,8 +294,10 @@ class ResourceLedger:
             "total_tokens": 0,
             "model_calls": 0,
             "parallel_search_calls": 0,
+            "parallel_search_failures": 0,
             "parallel_extract_calls": 0,
             "exa_search_calls": 0,
+            "exa_search_failures": 0,
             "document_extraction_calls": 0,
             "openalex_calls": 0,
             "direct_fetch_calls": 0,
@@ -302,6 +305,7 @@ class ResourceLedger:
             "failed_calls": 0,
             "cancelled_calls": 0,
             "cache_hits": 0,
+            "access_restricted_denials": 0,
             "execution_time_s": 0.0,
         }
 

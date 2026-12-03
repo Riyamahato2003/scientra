@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from app.commercial.adaptive_qualification import parse_validation_report
 from app.research_harness.adaptive_planner import classify_institution_category
-from app.research_harness.hermes_gateway import ObservationStore, ScientraRetrievalGateway
 from app.research_harness.opportunity_models import (
     DecisionJournalStore,
     OutreachPriorityBreakdown,
     ResearchDecisionRecord,
     ResourceLedger,
 )
-from app.research_harness.product_profile import ProductCapabilityProfile, build_product_profile_from_brochure
+from app.research_harness.product_profile import build_product_profile_from_brochure
 
 
 def test_dual_scoring_and_indigenous_control():
@@ -136,3 +134,36 @@ def test_outreach_priority_model():
         engagement_relevance_and_timing=17,
     )
     assert ob.total == 85
+
+
+def test_existing_equipment_without_expansion_caps_outreach_and_breakdown():
+    report = parse_validation_report(
+        candidate_key="existing_mbe",
+        name="Dr Existing",
+        institution="IIT Example",
+        product_key="prevac_mbe",
+        raw={
+            "breakdown": {
+                "scientific_product_compatibility": 18,
+                "emerging_equipment_requirement": 8,
+                "future_buying_potential_and_timing": 8,
+                "financial_institutional_capacity": 10,
+            },
+            "outreach_breakdown": {
+                "scientific_and_product_compatibility": 30,
+                "emerging_research_activity": 20,
+                "proposed_equipment_value": 20,
+                "engagement_relevance_and_timing": 15,
+            },
+            "opportunity_stage_flags": {"existing_equivalent_without_expansion": True},
+            "evidence_confidence": "high",
+            "disqualifying_evidence_status": "clean",
+            "commercial_disposition": "pursue_now",
+            "why_pursue_or_not": "Existing equivalent equipment and no expansion evidence.",
+            "recommended_sales_action": "Maintain existing-customer relationship; verify new capability needs.",
+        },
+    )
+    assert report.outreach_priority_score == 39
+    assert sum(report.outreach_breakdown.values()) == 39
+    assert report.buying_potential_score <= 39
+    assert report.commercial_disposition == "hold"

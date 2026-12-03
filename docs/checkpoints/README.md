@@ -18,3 +18,5 @@ The main branch contains the consolidated local research application. Engineerin
 | CP12 Commercial learning | Pending. |
 
 The latest interpretation and research-strategy corrections were consolidated on 1 December 2026. Historical scientific reports, source captures and campaign ledgers are kept locally, not published in the public repository. No production deployment or customer traction is claimed.
+
+Experimental branch evaluation (3 December 2026): [EXP-HERMES-HARNESS-EVALUATION.md](EXP-HERMES-HARNESS-EVALUATION.md). The harness corrections and local regressions are documented, but live search providers failed and historical/held-out evaluation remains incomplete. This is not checkpoint acceptance.

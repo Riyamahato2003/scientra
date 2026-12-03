@@ -23,7 +23,6 @@ if _HERMES_ROOT not in sys.path:
     sys.path.insert(0, _HERMES_ROOT)
 
 from app.commercial.adaptive_qualification import qualify_commercial_observations
-from app.cp5.evidence import Journal
 from app.discovery.budget import SharedCallBudget, SharedSearchBudget
 from app.discovery.fetch import DirectFetcher, urllib_fetch_transport
 from app.discovery.providers import OpenAlexClient, ParallelClient
@@ -252,7 +251,9 @@ class _LockedAppendJournal:
                 fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
 
 
-def _build_runtime(out_dir: Path, *, before_date: str | None = None):
+def _build_runtime(
+    out_dir: Path, *, before_date: str | None = None, current_opportunity_id: str = ""
+):
     luna_env = _load_env("/Users/devayushrout/Desktop/judge-sentence-validation/.env")
     scientra_env = _load_env("/Users/devayushrout/Desktop/scientra/.env")
     endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
@@ -309,6 +310,7 @@ def _build_runtime(out_dir: Path, *, before_date: str | None = None):
         openalex_client=alex,
         decision_journal=decision_journal,
         excluded_log_path=excluded_log_path,
+        current_opportunity_id=current_opportunity_id,
     )
     return endpoint, api_key, model, observations, tasks, provider, web, gateway
 
@@ -320,12 +322,15 @@ def run_worker_subprocess(spec_path: Path) -> None:
     cand = cfg["candidate"]
     product_key = cfg["product_key"]
     before_date = cfg.get("before_date")
+    current_opportunity_id = str(cfg.get("opportunity_id") or "")
     max_iters = int(cfg["max_iters"])
     progress_path = Path(cfg["progress_path"])
     result_path = Path(cfg["result_path"])
 
     AIAgent, registry = _init_hermes(progress_path)
-    endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(out_dir, before_date=before_date)
+    endpoint, api_key, model, _, _, provider, _, gateway = _build_runtime(
+        out_dir, before_date=before_date, current_opportunity_id=current_opportunity_id
+    )
     register_scientra_tools(registry, gateway)
     spec = PRODUCT_SPECS.get(product_key, {"manufacturer": product_key, "family": product_key, "summary": ""})
     if cfg.get("custom_prompt"):
