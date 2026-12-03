@@ -130,6 +130,25 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
         return {}
 
 
+def _parse_screen_response(
+    result: dict[str, Any], *, terminated: bool, worker_exit_code: int | None = None
+) -> dict[str, str] | None:
+    """Accept a complete screen contract even if the agent hit its iteration cap.
+
+    A valid final JSON contract is sufficient only when the worker exited normally
+    and did not report an exception. Timed-out, failed, or malformed workers remain
+    incomplete and cannot be promoted.
+    """
+    if terminated or (worker_exit_code is not None and worker_exit_code != 0) or result.get("error"):
+        return None
+    parsed = _extract_json_obj(str(result.get("final_response") or ""))
+    verdict = str(parsed.get("verdict") or "").strip().casefold()
+    reason = parsed.get("reason")
+    if verdict not in {"pass", "uncertain", "reject"} or not isinstance(reason, str) or not reason.strip():
+        return None
+    return {"verdict": verdict, "reason": reason.strip()}
+
+
 def score_seed_for_promotion(seed: OpportunitySeed) -> tuple[int, list[str]]:
     """Evidence-led, explainable screening score; unknowns remain eligible for bounded follow-up."""
     text = " ".join((seed.initial_signal, seed.project_or_programme, " ".join(seed.seed_urls))).casefold()
@@ -516,6 +535,43 @@ def _run_subprocess_workers(
         spec_p = worker_dir / f"{key}.{stage}.spec.json"
         prog_p = worker_dir / f"{key}.{stage}.progress.json"
         res_p = worker_dir / f"{key}.{stage}.result.json"
+        if stage == "screen" and stage_status not in ("completed", "screen_rejected") and res_p.exists():
+            try:
+                partial = json.loads(res_p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                partial = {}
+            recovered_contract = _parse_screen_response(
+                partial,
+                terminated=existing.get("terminated_pid") is not None,
+            )
+            if recovered_contract:
+                recovered_status = (
+                    "screen_rejected" if recovered_contract["verdict"] == "reject" else "completed"
+                )
+                results[key] = {
+                    **partial,
+                    **recovered_contract,
+                    "screen_status": "completed",
+                    "structured_response_valid": True,
+                    "worker_completed": bool(partial.get("completed")),
+                    "resumed": True,
+                }
+                tasks.mark_finished(
+                    key,
+                    status=recovered_status,
+                    api_calls=0,
+                    total_tokens=0,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    elapsed_s=0,
+                    stop_reason=(
+                        "screen_recovered_structured_response"
+                        if not partial.get("completed")
+                        else "screen_recovered_completed_result"
+                    ),
+                    stage="screen",
+                )
+                return
         if stage_status in ("completed", "screen_rejected") and res_p.exists():
             try:
                 recovered = json.loads(res_p.read_text(encoding="utf-8"))
@@ -673,14 +729,20 @@ def _run_subprocess_workers(
             )
             results[key] = res_data
             if stage == "screen":
-                parsed = _extract_json_obj(str(res_data.get("final_response") or ""))
-                verdict = str(parsed.get("verdict") or "uncertain").lower()
-                reason = str(parsed.get("reason") or "")
+                parsed = _parse_screen_response(
+                    res_data,
+                    terminated=terminated_pid is not None,
+                    worker_exit_code=rc,
+                )
+                verdict = parsed["verdict"] if parsed else "uncertain"
+                reason = parsed["reason"] if parsed else str(res_data.get("error") or "Screen worker did not return a valid structured verdict.")
                 results[key]["verdict"] = verdict
                 results[key]["reason"] = reason
+                results[key]["structured_response_valid"] = parsed is not None
+                results[key]["worker_completed"] = bool(res_data.get("completed"))
                 screen_status = (
-                    "screen_rejected" if verdict == "reject"
-                    else "completed" if terminated_pid is None and res_data.get("completed")
+                    "screen_rejected" if parsed and verdict == "reject"
+                    else "completed" if parsed
                     else "incomplete"
                 )
                 results[key]["screen_status"] = "completed" if screen_status in ("completed", "screen_rejected") else "incomplete"
@@ -692,8 +754,13 @@ def _run_subprocess_workers(
                     prompt_tokens=int(res_data.get("prompt_tokens") or 0),
                     completion_tokens=int(res_data.get("completion_tokens") or 0),
                     elapsed_s=round(elapsed, 2),
-                    stop_reason="screen_rejected" if screen_status == "screen_rejected" else "screen_completed" if screen_status == "completed" else "screen_incomplete",
-                    error=reason[:200] or ("screen worker did not complete" if screen_status == "incomplete" else None),
+                    stop_reason=(
+                        "screen_rejected" if screen_status == "screen_rejected"
+                        else "screen_structured_response" if screen_status == "completed" and not res_data.get("completed")
+                        else "screen_completed" if screen_status == "completed"
+                        else "screen_incomplete"
+                    ),
+                    error=reason[:200] if screen_status == "incomplete" else None,
                     terminated_pid=terminated_pid,
                     stage="screen",
                 )

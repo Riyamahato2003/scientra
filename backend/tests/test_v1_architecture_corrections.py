@@ -10,6 +10,7 @@ from app.research_harness.canonical_pipeline import (
     _incomplete_validation_report,
     _publication_evidence_context,
     _publication_records,
+    _parse_screen_response,
     _screen_prompt_for_seed,
     _run_validator_subprocess,
     _run_subprocess_workers,
@@ -105,6 +106,24 @@ def test_randomized_mixed_candidate_population_promotes_by_evidence_and_records_
     by_id = {item["opportunity_id"]: item for item in rank_seeds_for_investigation(population)}
     assert "potential funding or mission signal" in by_id["funded_expansion"]["reasons"]
     assert "contradictory completed-purchase signal reduces new-system priority" in by_id["purchased"]["reasons"]
+
+
+def test_screen_accepts_valid_structured_result_at_iteration_cap_but_fails_closed():
+    valid_at_cap = {
+        "completed": False,
+        "error": None,
+        "final_response": '{"verdict":"pass","reason":"Supplied verified papers support plausible experimental fit."}',
+    }
+    assert _parse_screen_response(valid_at_cap, terminated=False) == {
+        "verdict": "pass",
+        "reason": "Supplied verified papers support plausible experimental fit.",
+    }
+    assert _parse_screen_response(valid_at_cap, terminated=False, worker_exit_code=0) is not None
+    assert _parse_screen_response(valid_at_cap, terminated=False, worker_exit_code=1) is None
+    assert _parse_screen_response(valid_at_cap, terminated=True) is None
+    assert _parse_screen_response({**valid_at_cap, "error": "provider failure"}, terminated=False) is None
+    assert _parse_screen_response({**valid_at_cap, "final_response": '{"verdict":"maybe","reason":"x"}'}, terminated=False) is None
+    assert _parse_screen_response({**valid_at_cap, "final_response": '{"verdict":"pass","reason":""}'}, terminated=False) is None
 
 
 def test_deep_waterfall_caps_completed_screens_and_defers_incomplete_screens():
@@ -882,6 +901,61 @@ def test_completed_investigation_result_is_reloaded_on_resume(tmp_path: Path, mo
     )
     assert result["op-1"]["resumed"] is True
     assert "Recovered programme" in result["op-1"]["final_response"]
+
+
+def test_valid_screen_contract_is_recovered_without_repeating_provider_calls(tmp_path: Path, monkeypatch):
+    import app.research_harness.canonical_pipeline as pipeline
+
+    def unexpected_worker(*args, **kwargs):
+        raise AssertionError("recoverable screen output must not launch another provider session")
+
+    monkeypatch.setattr(pipeline.subprocess, "Popen", unexpected_worker)
+    out_dir = tmp_path / "run"
+    worker_dir = out_dir / "workers"
+    worker_dir.mkdir(parents=True)
+    task_store = TaskStore(out_dir / "tasks.json")
+    task_store.ensure_task("op-1", "Dr Example", "IIT Example")
+    task_store.mark_running("op-1", stage="screen")
+    task_store.mark_finished(
+        "op-1", status="incomplete", api_calls=4, total_tokens=100,
+        prompt_tokens=80, completion_tokens=20, elapsed_s=5, stage="screen",
+    )
+    result_path = worker_dir / "op-1.screen.result.json"
+    result_path.write_text(
+        json.dumps({
+            "completed": False,
+            "error": None,
+            "api_calls": 4,
+            "total_tokens": 100,
+            "prompt_tokens": 80,
+            "completion_tokens": 20,
+            "final_response": '{"verdict":"pass","reason":"Verified papers show a plausible experimental fit."}',
+        }),
+        encoding="utf-8",
+    )
+    ledger = ResourceLedger(out_dir / "resource_ledger.json")
+    ledger.record(stage="waterfall_screen", metrics={"model_calls": 4, "total_tokens": 100})
+
+    result = _run_subprocess_workers(
+        seeds=[_seed("op-1", "Supplied scientific evidence")],
+        stage="screen",
+        profile=ProductCapabilityProfile(product_key="test", manufacturer="Maker", product_family="System"),
+        out_dir=out_dir,
+        tasks=task_store,
+        ledger=ledger,
+        before_date=None,
+        max_workers=1,
+        max_iters=4,
+        timeout_s=10,
+    )
+
+    recovered_task = TaskStore(out_dir / "tasks.json").ensure_task("op-1", "Dr Example", "IIT Example")
+    assert result["op-1"]["resumed"] is True
+    assert result["op-1"]["screen_status"] == "completed"
+    assert recovered_task["stage_status"]["screen"] == "completed"
+    assert recovered_task["total_tokens"] == 100
+    assert ledger.data["totals"]["total_tokens"] == 100
+    assert ledger.data["totals"]["model_calls"] == 4
 
 
 def test_product_profile_usage_is_recorded_once_and_cache_reuse_is_not_charged(tmp_path: Path, monkeypatch):
