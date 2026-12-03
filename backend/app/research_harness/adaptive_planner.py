@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -133,6 +135,46 @@ def _extract_json_array(text: str) -> list[dict[str, Any]]:
         return []
 
 
+def _persist_planner_checkpoint(
+    gateway: ScientraRetrievalGateway,
+    *,
+    status: str,
+    round_index: int,
+    phase: str,
+    strategies_executed: list[str],
+    decision_trace: list[dict[str, Any]],
+    seeds: list[OpportunitySeed],
+    observed_context: str,
+    objective: str,
+    strategy: str = "",
+) -> None:
+    """Persist the last known planner state so interrupted live runs remain inspectable."""
+    progress_path = getattr(gateway, "progress_path", None)
+    if not progress_path:
+        return
+    path = Path(progress_path).with_name("planner_trace.json")
+    payload = {
+        "status": status,
+        "round": round_index + 1,
+        "phase": phase,
+        "strategy": strategy,
+        "strategies_executed": strategies_executed,
+        "decision_trace": decision_trace,
+        "candidate_count": len(seeds),
+        "opportunity_ids": [seed.opportunity_id for seed in seeds],
+        "observed_context": observed_context[:2400],
+        "next_objective": objective,
+        "updated_at": time.time(),
+    }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        return
+
+
 def run_adaptive_planner(
     *,
     profile: ProductCapabilityProfile,
@@ -195,6 +237,20 @@ def run_adaptive_planner(
             quiet_mode=True,
             skip_memory=True,
             skip_context_files=True,
+        )
+        progress_path = getattr(gateway, "progress_path", None)
+        if progress_path:
+            planner._scientra_progress_path = Path(progress_path)
+        _persist_planner_checkpoint(
+            gateway,
+            status="running",
+            round_index=round_index,
+            phase="planner_decision",
+            strategies_executed=strategies_executed,
+            decision_trace=decision_trace,
+            seeds=seeds,
+            observed_context=observed_context,
+            objective=pending_objective,
         )
         decision_prompt = (
             "You are the central Scientra research planner. Choose one next research direction from "
@@ -268,11 +324,37 @@ def run_adaptive_planner(
             skip_memory=True,
             skip_context_files=True,
         )
+        if progress_path:
+            agent._scientra_progress_path = Path(progress_path)
+        _persist_planner_checkpoint(
+            gateway,
+            status="running",
+            round_index=round_index,
+            phase="strategy_retrieval",
+            strategies_executed=strategies_executed,
+            decision_trace=decision_trace,
+            seeds=seeds,
+            observed_context=observed_context,
+            objective=pending_objective,
+            strategy=strat,
+        )
         try:
             res = agent.run_conversation(prompt)
         except Exception:
             strategy_yields[strat] = 0
             observed_context = f"Strategy {strat} failed to execute; consider a different provider angle or source category."
+            _persist_planner_checkpoint(
+                gateway,
+                status="running",
+                round_index=round_index,
+                phase="strategy_error",
+                strategies_executed=strategies_executed,
+                decision_trace=decision_trace,
+                seeds=seeds,
+                observed_context=observed_context,
+                objective=pending_objective,
+                strategy=strat,
+            )
             continue
 
         total_tokens += int(res.get("total_tokens") or 0)
@@ -375,8 +457,31 @@ def run_adaptive_planner(
         strategy_yields[strat] = added
         observed_context = "\n".join([*(tool_results[-5:]), f"Final response: {str(res.get('final_response') or '')[:1500]}", f"New candidate count: {added}"])
         decision_trace.append({"round": round_index + 1, "phase": "retrieval_result", "observation": observed_context[:1200], "decision": f"assess_next_direction_after_{strat}", "objective": pending_objective, "rationale": "Planner will reassess this observed tool output before its next research call."})
+        _persist_planner_checkpoint(
+            gateway,
+            status="running",
+            round_index=round_index,
+            phase="retrieval_complete",
+            strategies_executed=strategies_executed,
+            decision_trace=decision_trace,
+            seeds=seeds,
+            observed_context=observed_context,
+            objective=pending_objective,
+            strategy=strat,
+        )
 
     missing_final = [cat for cat, _ in INSTITUTION_CATEGORIES if cov_counter.get(cat, 0) == 0]
+    _persist_planner_checkpoint(
+        gateway,
+        status="completed",
+        round_index=max(0, len(decision_trace) - 1),
+        phase="finished",
+        strategies_executed=strategies_executed,
+        decision_trace=decision_trace,
+        seeds=seeds,
+        observed_context=observed_context,
+        objective=pending_objective,
+    )
     return PlannerResult(
         seeds=seeds,
         strategy_yields=strategy_yields,

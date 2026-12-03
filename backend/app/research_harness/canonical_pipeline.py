@@ -827,8 +827,9 @@ def run_scientra_v1_pipeline(
 
     # Initialize Hermes & runtime
     AIAgent, registry = _init_hermes()
+    planner_progress_path = out_dir / "planner.progress.json"
     endpoint, api_key, model, observations, tasks, provider, web, gateway = _build_runtime(
-        out_dir, before_date=before_date
+        out_dir, before_date=before_date, progress_path=planner_progress_path
     )
     register_scientra_tools(registry, gateway)
     decision_journal = DecisionJournalStore(out_dir / "decision_journal.json")

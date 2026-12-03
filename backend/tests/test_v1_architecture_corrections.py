@@ -346,7 +346,7 @@ def test_three_publications_keep_dois_attribution_and_passages_in_compact_contex
     assert len(_publication_evidence_context(merged)) <= 2400
 
 
-def test_planner_follow_up_direction_uses_observed_tool_result():
+def test_planner_follow_up_direction_uses_observed_tool_result(tmp_path: Path):
     calls: list[str] = []
 
     class FakeAgent:
@@ -399,11 +399,14 @@ def test_planner_follow_up_direction_uses_observed_tool_result():
         def _log_excluded(**kwargs):
             raise AssertionError(kwargs)
 
+    gateway = Gateway()
+    gateway.progress_path = tmp_path / "planner.progress.json"
+
     result = run_adaptive_planner(
         profile=ProductCapabilityProfile(
             product_key="test", manufacturer="PREVAC", product_family="MBE"
         ),
-        gateway=Gateway(),
+        gateway=gateway,
         AIAgent=FakeAgent,
         endpoint="unused",
         api_key="unused",
@@ -418,6 +421,10 @@ def test_planner_follow_up_direction_uses_observed_tool_result():
     )
     assert "recruitment result" in follow_up["observation"]
     assert "Trace the funded programme" in calls[3]
+    checkpoint = json.loads((tmp_path / "planner_trace.json").read_text(encoding="utf-8"))
+    assert checkpoint["status"] == "completed"
+    assert checkpoint["phase"] == "finished"
+    assert checkpoint["strategies_executed"] == ["emerging_demand_first", "funding_first"]
 
 
 def test_interrupted_screen_is_retried_not_assumed_pass(tmp_path: Path, monkeypatch):
