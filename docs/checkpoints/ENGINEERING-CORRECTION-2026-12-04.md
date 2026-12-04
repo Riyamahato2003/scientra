@@ -74,7 +74,7 @@ These are deterministic regressions based on retained cases. They are not a reru
 - External costs: none incurred by the correction; historical campaign/provider costs are not re-estimated here.
 - Verification: focused correction suite 44 passed; full backend suite 609 passed, 64 skipped, 5 warnings, 4 subtests passed. The final full run took 8.87 seconds.
 - Runtime: Python 3.12.13, pytest 9.2.0, Ruff 0.17.6. The timeout test uses a local synthetic stalled process. No live provider smoke test was performed.
-- Raw commands and outputs are retained in [`engineering-correction-2026-12-04.log`](verification/engineering-correction-2026-12-04.log). Repository-wide Ruff reports 851 existing findings and the formatter check reports 24 files needing formatting; changed-file `F` lint and whitespace checks pass. No bulk formatting was applied.
+- Raw commands and outputs are retained in [`engineering-correction-2026-12-04.log`](verification/engineering-correction-2026-12-04.log). Repository-wide Ruff reports 851 findings and the formatter check reports 24 files needing formatting; changed-file `F` lint and whitespace checks pass. No bulk formatting was applied.
 
 ## G. Repository state
 
@@ -84,7 +84,7 @@ Implementation closure commit: `00aa1812b0acd40d6a5cbeff17aebc6d3e2df8d8`, pushe
 
 ## H. Remaining risks and architecture-freeze recommendation
 
-The three fixes remain locally verified, but there is no new live integrated run combining timeout, per-candidate continuation, validator propagation, and final dossier generation. Database-backed tests and historical population tests that require absent fixtures were skipped. The project-wide Ruff and formatter findings are broader pre-existing debt; changed-file undefined-name/import lint is clean. Evidence-based consolidation can still miss an alias if its source omits useful project or procurement identifiers; uncertain relationships deliberately remain separate.
+The three fixes remain locally verified, but there is no new live integrated run combining timeout, per-candidate continuation, validator propagation, and final dossier generation. Database-backed tests and historical population tests that require absent fixtures were skipped. Repository-wide Ruff and formatter cleanup remains outside this focused correction; changed-file undefined-name/import lint is clean. Evidence-based consolidation can still miss an alias if its source omits useful project or procurement identifiers; uncertain relationships deliberately remain separate.
 
 Freeze architecture expansion for this baseline: the correction adds no orchestration framework, provider, database abstraction, or broad scoring system. Keep the corrected design stable during the next bounded evaluation, while treating integrated live reliability as a gate to evaluate—not as already proven.
 
