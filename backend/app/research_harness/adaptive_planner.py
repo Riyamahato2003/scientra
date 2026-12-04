@@ -14,7 +14,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.research_harness.hermes_gateway import ScientraRetrievalGateway, _candidate_key
 from app.research_harness.opportunity_models import DiscoveryStrategy, OpportunitySeed
-from app.research_harness.population_pipeline import normalize_institution, normalize_researcher
+from app.research_harness.population_pipeline import (
+    classify_researcher_identity,
+    normalize_institution,
+    normalize_researcher,
+)
 from app.research_harness.product_profile import ProductCapabilityProfile
 
 INSTITUTION_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -48,6 +52,7 @@ class PlannerResult(BaseModel):
 
     seeds: list[OpportunitySeed] = Field(default_factory=list)
     strategy_yields: dict[str, int] = Field(default_factory=dict)
+    strategy_invocation_yields: list[dict[str, Any]] = Field(default_factory=list)
     strategies_executed: list[str] = Field(default_factory=list)
     decision_trace: list[dict[str, Any]] = Field(default_factory=list)
     institutional_coverage: dict[str, int] = Field(default_factory=dict)
@@ -58,6 +63,19 @@ class PlannerResult(BaseModel):
     api_calls: int = 0
     elapsed_s: float = 0.0
     provider_stats: dict[str, int] = Field(default_factory=dict)
+
+
+def _record_strategy_yield(
+    totals: dict[str, int], invocations: list[dict[str, Any]], *, strategy: str,
+    raw_yield: int, unique_contributions: int,
+) -> None:
+    totals[strategy] = totals.get(strategy, 0) + unique_contributions
+    invocations.append({
+        "strategy": strategy,
+        "invocation": sum(1 for item in invocations if item["strategy"] == strategy) + 1,
+        "raw_yield": raw_yield,
+        "unique_opportunity_contributions": unique_contributions,
+    })
 
 
 _STRATEGY_PROMPTS: dict[DiscoveryStrategy, str] = {
@@ -211,6 +229,7 @@ def run_adaptive_planner(
     seen_opp_keys: set[str] = set()
     seeds: list[OpportunitySeed] = []
     strategy_yields: dict[str, int] = {}
+    strategy_invocation_yields: list[dict[str, Any]] = []
     strategies_executed: list[str] = []
     cov_counter: Counter[str] = Counter()
     total_tokens = 0
@@ -350,7 +369,7 @@ def run_adaptive_planner(
         try:
             res = agent.run_conversation(prompt)
         except Exception:
-            strategy_yields[strat] = 0
+            strategy_yields.setdefault(strat, 0)
             observed_context = f"Strategy {strat} failed to execute; consider a different provider angle or source category."
             _persist_planner_checkpoint(
                 gateway,
@@ -418,6 +437,7 @@ def run_adaptive_planner(
                 except Exception:
                     rows = []
         added = 0
+        raw_yield = len(rows)
         for row in rows:
             inst = str(row.get("institution") or "").strip()
             rname = str(row.get("researcher_name") or row.get("name") or "").strip()
@@ -425,7 +445,10 @@ def run_adaptive_planner(
             prog = str(row.get("project_or_programme") or "").strip()
             if not inst or (not rname and not lab and not prog):
                 continue
-            if rname and normalize_researcher(rname) in norm_excludes:
+            if (
+                classify_researcher_identity(rname) != "unresolved"
+                and normalize_researcher(rname) in norm_excludes
+            ):
                 continue
             sdate = str(row.get("source_date") or "").strip() or None
             if before_date and sdate and not gateway._allows_date(sdate):
@@ -437,7 +460,8 @@ def run_adaptive_planner(
                 )
                 continue
 
-            acct_key = _candidate_key(rname or lab or inst, inst)
+            researcher_key = rname if classify_researcher_identity(rname) != "unresolved" else ""
+            acct_key = _candidate_key(researcher_key or lab or inst, inst)
             prog_slug = re.sub(r"[^a-z0-9]+", "_", prog.casefold()).strip("_")[:32]
             opp_id = f"{acct_key}__{prog_slug}" if prog_slug else acct_key
             if opp_id in seen_opp_keys:
@@ -463,7 +487,10 @@ def run_adaptive_planner(
                 )
             )
             added += 1
-        strategy_yields[strat] = added
+        _record_strategy_yield(
+            strategy_yields, strategy_invocation_yields, strategy=strat,
+            raw_yield=raw_yield, unique_contributions=added,
+        )
         observed_context = "\n".join([*(tool_results[-5:]), f"Final response: {str(res.get('final_response') or '')[:1500]}", f"New candidate count: {added}"])
         decision_trace.append({"round": round_index + 1, "phase": "retrieval_result", "observation": observed_context[:1200], "decision": f"assess_next_direction_after_{strat}", "objective": pending_objective, "rationale": "Planner will reassess this observed tool output before its next research call."})
         _persist_planner_checkpoint(
@@ -494,6 +521,7 @@ def run_adaptive_planner(
     return PlannerResult(
         seeds=seeds,
         strategy_yields=strategy_yields,
+        strategy_invocation_yields=strategy_invocation_yields,
         strategies_executed=strategies_executed,
         decision_trace=decision_trace,
         institutional_coverage=dict(cov_counter),

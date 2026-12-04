@@ -1,0 +1,131 @@
+$ backend/.venv/bin/python -m pytest backend/tests -q
+sssssssssssssssssssssssssssssssssssssssss.....ss........................ [ 10%]
+........................................................................ [ 21%]
+...............................................ss....................... [ 31%]
+..............s..sss.................................................... [ 42%]
+..............ss....ss..ss.....s..................ss.sss............ [ 52%]
+.....................s.................................................. [ 63%]
+........................................................................ [ 73%]
+.................................................................s...... [ 84%]
+........................................................................ [ 94%]
+.............................s....                                       [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+614 passed, 64 skipped, 5 warnings, 4 subtests passed in 8.96s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+$ backend/.venv/bin/python -m pytest backend/tests -q
+sssssssssssssssssssssssssssssssssssssssss.....ss........................ [ 10%]
+........................................................................ [ 21%]
+...............................................ss....................... [ 31%]
+..............s..sss.................................................... [ 42%]
+..............ss....ss..ss.....s..................ss.sss............ [ 52%]
+.....................s.................................................. [ 63%]
+........................................................................ [ 73%]
+.................................................................s...... [ 84%]
+........................................................................ [ 94%]
+.............................s....                                       [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+614 passed, 64 skipped, 5 warnings, 4 subtests passed in 8.86s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+pytest_exit_status=0
+
+$ backend/.venv/bin/ruff check --select F [four changed Python files]
+All checks passed!
+ruff_exit_status=0
+
+$ git diff --check
+exit_status=0
+
+$ backend/.venv/bin/python -m pytest backend/tests -q (final source)
+sssssssssssssssssssssssssssssssssssssssss.....ss........................ [ 10%]
+........................................................................ [ 21%]
+...............................................ss....................... [ 31%]
+..............s..sss.................................................... [ 42%]
+..............ss....ss..ss.....s..................ss.sss............ [ 52%]
+.....................s.................................................. [ 63%]
+........................................................................ [ 73%]
+.................................................................s...... [ 84%]
+........................................................................ [ 94%]
+.............................s....                                       [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+614 passed, 64 skipped, 5 warnings, 4 subtests passed in 10.12s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+exit_status=0
+
+$ backend/.venv/bin/ruff check --select F [four changed Python files]
+All checks passed!
+exit_status=0
+
+$ git diff --check
+exit_status=0
+
+$ backend/.venv/bin/python -m pytest backend/tests -q (post-format final source)
+sssssssssssssssssssssssssssssssssssssssss.....ss........................ [ 10%]
+........................................................................ [ 21%]
+...............................................ss....................... [ 31%]
+..............s..sss.................................................... [ 42%]
+..............ss....ss..ss.....s..................ss.sss............ [ 52%]
+.....................s.................................................. [ 63%]
+........................................................................ [ 73%]
+.................................................................s...... [ 84%]
+........................................................................ [ 94%]
+.............................s....                                       [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+614 passed, 64 skipped, 5 warnings, 4 subtests passed in 8.99s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+exit_status=0
+
+$ backend/.venv/bin/ruff check --select F [four changed Python files] (final)
+All checks passed!
+exit_status=0
+
+$ git diff --check (final)
+exit_status=0

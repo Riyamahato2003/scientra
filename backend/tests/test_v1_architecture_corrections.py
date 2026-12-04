@@ -17,6 +17,9 @@ from app.research_harness.canonical_pipeline import (
     _screen_prompt_for_seed,
     _run_validator_subprocess,
     _run_subprocess_workers,
+    _append_consolidated_alias_rows,
+    _deferred_waterfall_seeds,
+    _candidate_stage_counts,
     consolidate_opportunity_aliases,
     paper_query_for_seed,
     publication_matches_seed,
@@ -26,7 +29,7 @@ from app.research_harness.canonical_pipeline import (
     score_seed_for_promotion,
     _screen_priority_score,
 )
-from app.research_harness.adaptive_planner import run_adaptive_planner
+from app.research_harness.adaptive_planner import _record_strategy_yield, run_adaptive_planner
 from app.research_harness.hermes_gateway import (
     ObservationStore,
     ScientraRetrievalGateway,
@@ -36,6 +39,7 @@ from app.research_harness.hermes_gateway import (
 )
 from app.research_harness.hermes_worker import _safe_failure_class
 from app.research_harness.opportunity_models import OpportunitySeed, ResourceLedger
+from app.research_harness.population_pipeline import classify_researcher_identity
 from app.research_harness.product_profile import ProductCapabilityProfile
 from app.research_harness.hermes_runner import (
     _assessment_json_is_structured,
@@ -57,6 +61,137 @@ def _seed(opportunity_id: str, signal: str, *, programme: str = "") -> Opportuni
         project_or_programme=programme,
         initial_signal=signal,
     )
+
+
+def test_researcher_identity_placeholders_remain_unresolved_and_do_not_prefer_alias():
+    for name in (
+        "", "Unknown contact", "Unknown researcher", "Not identified",
+        "Not specified", "Unidentified technical contact",
+    ):
+        assert classify_researcher_identity(name) == "unresolved"
+    assert classify_researcher_identity("Dr Example Person") == "candidate_name_unverified"
+
+    placeholder = _seed(
+        "a_placeholder", "Same funded programme", programme="Specific shared programme"
+    ).model_copy(update={
+        "institution": "IIT Example", "researcher_name": "Not specified",
+        "seed_urls": ["https://example.org/tender/123"],
+    })
+    named = _seed(
+        "z_candidate", "Same funded programme", programme="Specific shared programme"
+    ).model_copy(update={
+        "institution": "IIT Example", "researcher_name": "Candidate Person",
+        "seed_urls": ["https://example.org/tender/123"],
+    })
+    consolidated, _, groups = consolidate_opportunity_aliases([placeholder, named], {})
+    assert len(consolidated) == 1
+    assert consolidated[0].opportunity_id == "z_candidate"
+    assert groups[0]["associated_researchers"] == [
+        row for row in consolidated[0].related_candidates
+        if row["researcher_identity_status"] != "unresolved"
+    ]
+
+
+def test_placeholder_does_not_trigger_author_publication_lookup(tmp_path: Path):
+    seed = _seed("placeholder", "Layered material project").model_copy(
+        update={"researcher_name": "Unidentified technical contact", "laboratory": "Example lab"}
+    )
+    class MustNotSearch:
+        current_opportunity_id = ""
+        def search_author_publications(self, **kwargs):
+            raise AssertionError("placeholder was routed to author-specific retrieval")
+    store = ObservationStore(tmp_path / "observations.json")
+    profile = ProductCapabilityProfile(
+        product_key="beam", manufacturer="Maker", product_family="Ion Beam"
+    )
+    enriched = _retrieve_known_author_publications(
+        [seed], gateway=MustNotSearch(), observations=store, profile=profile
+    )
+    assert enriched[0].relevant_publications == []
+    prompt = _investigation_prompt_for_seed(profile=profile, seed=seed)
+    assert "Example lab" in prompt
+    assert "Unidentified technical contact" not in prompt
+
+
+def test_retained_30_seed_population_has_one_waterfall_row_per_raw_candidate():
+    root = Path(__file__).resolve().parents[2]
+    fixture = root / (
+        "evaluations/v1_runs/bounded_live_validation_2026-12-04/"
+        "prevac_sputtering/planner_result.json"
+    )
+    raw = [OpportunitySeed.model_validate(row) for row in json.loads(fixture.read_text())["seeds"]]
+    assert len(raw) == 30
+    consolidated, _, groups = consolidate_opportunity_aliases(raw, {})
+    assert len(consolidated) == 28
+    selected_ids = {row["opportunity_id"] for row in rank_seeds_for_investigation(consolidated)[:4]}
+    deferred = _deferred_waterfall_seeds(consolidated, selected_ids, groups)
+    assert {seed.opportunity_id for seed in deferred} == {
+        seed.opportunity_id for seed in consolidated if seed.opportunity_id not in selected_ids
+    }
+    canonical_rows = [
+        {
+            "opportunity_id": seed.opportunity_id,
+            "decision": (
+                "screened_candidate" if seed.opportunity_id in selected_ids
+                else "deferred_for_bounded_capacity"
+            ),
+        }
+        for seed in (
+            [seed for seed in consolidated if seed.opportunity_id in selected_ids] + deferred
+        )
+    ]
+    waterfall = _append_consolidated_alias_rows(canonical_rows, groups)
+    candidate_ids = [row["opportunity_id"] for row in waterfall]
+    assert len(deferred) == 24
+    assert len(candidate_ids) == 30
+    assert set(candidate_ids) == {seed.opportunity_id for seed in raw}
+    assert len(candidate_ids) == len(set(candidate_ids))
+    for group in groups:
+        canonical = next(
+            row for row in waterfall
+            if row["opportunity_id"] == group["canonical_opportunity_id"]
+        )
+        assert canonical["decision"] in {"screened_candidate", "deferred_for_bounded_capacity"}
+        for alias in set(group["member_opportunity_ids"]) - {group["canonical_opportunity_id"]}:
+            row = next(item for item in waterfall if item["opportunity_id"] == alias)
+            assert row["decision"] == "consolidated_into_opportunity"
+            assert row["consolidated_into"] == canonical["opportunity_id"]
+
+
+def test_repeated_strategy_yields_accumulate_and_keep_invocations_distinct():
+    totals = {}
+    invocations = []
+    _record_strategy_yield(
+        totals, invocations, strategy="funding_first", raw_yield=9,
+        unique_contributions=9,
+    )
+    _record_strategy_yield(
+        totals, invocations, strategy="funding_first", raw_yield=8,
+        unique_contributions=6,
+    )
+    assert totals == {"funding_first": 15}
+    assert invocations == [
+        {
+            "strategy": "funding_first", "invocation": 1, "raw_yield": 9,
+            "unique_opportunity_contributions": 9,
+        },
+        {
+            "strategy": "funding_first", "invocation": 2, "raw_yield": 8,
+            "unique_opportunity_contributions": 6,
+        },
+    ]
+
+
+def test_candidate_report_counts_separate_discovery_screening_and_promotion():
+    assert _candidate_stage_counts(
+        raw_count=30, consolidated_count=28, screened_count=4, promotion_count=2,
+    ) == {
+        "raw_seeds": 30,
+        "consolidated_opportunities": 28,
+        "screened_candidates": 4,
+        "promoted_to_investigation": 2,
+        "promotion_count": 2,
+    }
 
 
 def test_investigation_priority_uses_evidence_not_discovery_order():
@@ -368,8 +503,8 @@ def test_retained_kannur_and_cuhp_aliases_consolidate_before_slots_but_distinct_
     cuhp_group_seed = next(seed for seed in consolidated if len(seed.related_candidates) == 3 and seed.institution.startswith("Central"))
     assert {row["researcher_name"] for row in cuhp_group_seed.related_candidates} >= {"Surinder Paul", "Rajesh Kumar"}
     assert all(
-        row["researcher_identity_status"] == "candidate_name_unverified"
-        for row in cuhp_group_seed.related_candidates if row["researcher_name"]
+        row["researcher_identity_status"] == classify_researcher_identity(row["researcher_name"])
+        for row in cuhp_group_seed.related_candidates
     )
     assert cuhp_group_seed.seed_urls == ["https://cuhimachal.ac.in/index.php/SPMS/nano_projects/dept_nano_science_materials"]
     # Aliases occupy multiple positions in the raw ranking, but consolidation

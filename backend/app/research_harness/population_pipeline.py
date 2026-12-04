@@ -10,14 +10,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.discovery.budget import SharedCallBudget, SharedSearchBudget
+from app.discovery.budget import SharedCallBudget
 from app.discovery.providers import ParallelClient
-from app.research_harness.hermes_gateway import (
-    ObservationStore,
-    ScientraRetrievalGateway,
-    _candidate_key,
-    register_scientra_tools,
-)
+from app.research_harness.hermes_gateway import _candidate_key, register_scientra_tools
 from app.research_harness.paper_intelligence import PaperEvidenceRecord, run_paper_intelligence
 
 _INST_ALIASES: tuple[tuple[str, str], ...] = (
@@ -52,6 +47,24 @@ def normalize_researcher(name: str) -> str:
     s = re.sub(r"\b(?:dr|prof|professor|mr|ms|mrs|coordinator|principal investigator|co-principal investigator)\.?\b", " ", s)
     s = re.sub(r"[^a-z0-9\s]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
+
+
+def classify_researcher_identity(name: str) -> Literal["candidate_name_unverified", "unresolved"]:
+    """Classify a discovered name without claiming that it is independently verified."""
+    normalized = normalize_researcher(name)
+    placeholders = {
+        "unknown", "unknown contact", "unknown researcher", "not identified",
+        "not specified", "unidentified", "unidentified contact",
+        "unidentified researcher", "unidentified technical contact",
+        "no researcher identified", "not available", "n a", "na", "none",
+    }
+    if (
+        not normalized
+        or normalized in placeholders
+        or normalized.startswith(("unknown ", "unidentified ", "not identified "))
+    ):
+        return "unresolved"
+    return "candidate_name_unverified"
 
 
 class CommercialSignal(BaseModel):
