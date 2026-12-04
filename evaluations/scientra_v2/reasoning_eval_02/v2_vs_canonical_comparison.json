@@ -1,0 +1,108 @@
+{
+  "evaluated_at": "2026-12-04T08:50:01.300324+00:00",
+  "elapsed_seconds": 55.843,
+  "budget": {
+    "schema_version": 2,
+    "max_calls": 6,
+    "max_tokens": 90000,
+    "max_tool_calls": 1,
+    "calls_reserved": 5,
+    "tokens_reserved": 52780,
+    "tool_calls_used": 0,
+    "actual_tokens_reported": 7873,
+    "prompt_tokens_reported": 5921,
+    "completion_tokens_reported": 1952,
+    "unknown_usage_calls": 0,
+    "over_budget_usage": false,
+    "tool_breakdown": {},
+    "requests": [
+      {
+        "reservation_id": 1,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 7695,
+        "output_cap": 1200,
+        "reserved_tokens": 9151,
+        "status": "completed"
+      },
+      {
+        "reservation_id": 2,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 9266,
+        "output_cap": 1200,
+        "reserved_tokens": 10722,
+        "status": "completed",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      {
+        "reservation_id": 3,
+        "role": "eval:scientra_v2_coordinator",
+        "request_bytes": 10754,
+        "output_cap": 1200,
+        "reserved_tokens": 12210,
+        "status": "completed",
+        "prompt_tokens": 2238,
+        "completion_tokens": 619,
+        "total_tokens": 2857
+      },
+      {
+        "reservation_id": 4,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 7466,
+        "output_cap": 1200,
+        "reserved_tokens": 8922,
+        "status": "completed",
+        "prompt_tokens": 1565,
+        "completion_tokens": 792,
+        "total_tokens": 2357
+      },
+      {
+        "reservation_id": 5,
+        "role": "eval:scientra_v2_coordinator",
+        "request_bytes": 10319,
+        "output_cap": 1200,
+        "reserved_tokens": 11775,
+        "status": "completed",
+        "prompt_tokens": 2118,
+        "completion_tokens": 541,
+        "total_tokens": 2659
+      }
+    ],
+    "elapsed_seconds": 56.683
+  },
+  "results": [
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "canonical_v1_instructions",
+      "prompt_sha256": "f8227a967247b9e7659122959adcd206382416858500106013e0a25a257682df",
+      "status": "ok",
+      "response": "current purchasing capacity.\n\n5. **Existing equipment — partial evidence.** The catalogue lists a shared DC sputtering system, but the packet does not establish its configuration, access, or whether it can support the reported RF process.\n6. **Not already satisfied — unresolved.** No search was completed for a recent lab-specific installation or award of an equivalent system. Relocation is also unresolved; no direct-source passage was supplied.\n7. **Practical next sales action — verify before qualifying.** Confirm whether the lab can access RF-capable equipment and whether the shared DC system constrains multilayer oxide work. Then establish current funding and any planned lab or capability expansion. The supplied evidence alone does not support a purchase-timing claim.\n\nNo external retrieval or observation/decision-recording calls were made; this is limited to the frozen packet.",
+      "elapsed_seconds": 24.612
+    },
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "scientra_v2_coordinator",
+      "prompt_sha256": "0ea18f86e650f45ca216841422e9d3108324d5c250e0f5a05535dcddc5e84b34",
+      "status": "ok",
+      "response": "{\n  \"next_question\": \"Does the current RF sputtering workflow have a specific limitation—such as composition control, reactive processing, multilayer repeatability, or access to suitable equipment—that would benefit from a configuration review?\",\n  \"capability_gap_hypothesis\": {\n    \"observed_facts\": [\n      \"A 2026-10-15 abstract reports current RF sputtering of multilayer oxide films but gives no process details, equipment, or purchase plans.\",\n      \"A 2024-06-01 catalogue lists a shared DC sputtering system; its model, configuration, access, and adequacy are unknown.\",\n      \"The historical award ended on 2020-03-31 and is evidence of past funding only.\"\n    ],\n    \"scientific_inference\": \"PREVAC configurations can include RF magnetron sputtering; depending on configuration, reactive sputtering and co-sputtering may also be relevant to oxide multilayer research. The known shared DC system does not establish whether suitable RF capability is available or adequate.\",\n    \"commercial_hypothesis\": \"A technical discussion about the present workflow and facility capability could reveal a meaningful gap, but current evidence does not indicate a purchase need.\"\n  },\n  \"commercial_disposition\": \"Pursue low-pressure technical engagement to understand workflow and equipment adequacy; do not treat the expired award or research activity as evidence of current funding or purchasing intent.\",\n  \"qualification_level\": \"L2\",\n  \"recommended_sales_action\": \"Contact the researcher with a focused question about the current RF multilayer process and access to RF-capable equipment; if a limitation is confirmed, offer a configuration review covering RF, reactive sputtering, and co-sputtering options, subject to configuration verification.\",\n  \"material_uncertainties\": [\n    \"Researcher identity, current affiliation, and role are unverified.\",\n    \"The abstract does not establish process requirements, recurring use, or a capability gap.\",\n    \"The shared system's model, RF capability, configuration, ownership, access, and adequacy are unknown.\",\n    \"No current funding, procurement activity, budget, or purchase timeline is evidenced.\",\n    \"PREVAC capabilities are configuration-specific; the suitable system configuration is undetermined.\"\n  ]\n}",
+      "elapsed_seconds": 10.11
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "canonical_v1_instructions",
+      "prompt_sha256": "6cc0accc383258fb260eccc104373ab3e907e2b4383b8ec83d98aca064c83f46",
+      "status": "ok",
+      "response": "## 7-point sales brief — Synthetic Researcher B\n\n1. **Relevance — Unresolved.** The packet says the researcher leads a battery-interface research group, but gives no experimental methods. PREVAC sputtering could be relevant if the lab studies deposited thin films or coatings; that is a commercial inference, not a verified fit.\n2. **Need — Unresolved.** A new appointment and group may mean lab establishment, but the appointment notice explicitly does not report equipment purchases or lab commissioning. No specific capability gap is established.\n3. **Why now — Unresolved.** The programme was announced **2025-11-01**; the packet gives no procurement timetable or evidence that funds remain available. Early-stage purchasing cannot be confirmed.\n4. **Financial/institutional capacity — Partially supported.** A funded programme is reported, but its amount, equipment allocation, purchasing pathway, and decision-maker are not identified.\n5. **Existing equipment — Unknown.** The packet provides no inventory or shared-facility context.\n6. **Not already satisfied — Unresolved.** No search was conducted to check for a recent lab-specific installation or award of an equivalent system. This is not evidence that one exists.\n7. **Practical next sales action — Verify before qualification.** Confirm the lab’s experimental methods and deposition needs, whether it is commissioning a new lab, the programme’s equipment budget and buying timeline, and whether an equivalent system has already been installed or awarded.\n\n**Other required checks:** No direct-source evidence or exact passage was provided for relocation, so relocation is unresolved. Role activity is supported only by the packet’s summary of a synthetic appointment notice; it does not establish an active experimental lab.\n\nThis is based only on the frozen synthetic packet, as requested in reasoning-only mode. I did not use retrieval tools or record observations/decisions; the packet does not contain the source excerpts needed to quote verbatim.",
+      "elapsed_seconds": 13.312
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "scientra_v2_coordinator",
+      "prompt_sha256": "06c16ce6cd07fecbdd8084b77f0561e4b079ab6ca5c839f5bdbb6c052a0feb93",
+      "status": "ok",
+      "response": "{\n  \"next_question\": \"Does the group plan to fabricate thin-film battery interfaces or coatings, and what materials, substrate sizes, process controls, and existing deposition-facility access does that work require?\",\n  \"capability_gap_hypothesis\": {\n    \"scientific_inference\": \"If the battery-interface programme includes controlled deposition of thin films, PREVAC's configurable sputtering systems may support relevant workflows using DC, RF, pulsed-DC, reactive sputtering, or co-deposition, depending on the selected configuration.\",\n    \"commercial_hypothesis\": \"A new group could have a deposition capability need, but the appointment and programme announcement do not establish that sputtering is required, that existing access is inadequate, or that equipment funding is available.\"\n  },\n  \"commercial_disposition\": \"Pursue low-pressure technical discovery; treat this as a possible application fit, not evidence of purchasing intent.\",\n  \"qualification_level\": \"L2\",\n  \"recommended_sales_action\": \"Send a brief application-focused outreach asking about the group's planned interface materials and deposition workflows; offer a technical discussion of configuration options only after confirming sputtering relevance and current facility access.\",\n  \"material_uncertainties\": [\n    \"The group's specific battery-interface experiments, materials, and fabrication methods are unknown.\",\n    \"No deposition equipment, ownership, configuration, adequacy, or external facility use is documented.\",\n    \"The announced programme does not identify an equipment budget, procurement plan, timeline, or decision-maker.\",\n    \"PREVAC capabilities are configuration-specific; required sources, chamber, vacuum, manipulators, and transfer options have not been established.\"\n  ]\n}",
+      "elapsed_seconds": 7.806
+    }
+  ]
+}

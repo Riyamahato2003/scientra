@@ -879,7 +879,7 @@ def test_case_17_contradictory_evidence_requiring_hypothesis_revision() -> None:
 
 def test_case_18_failed_or_blocked_research_tool_preserves_unknown() -> None:
     class _BlockedTools:
-        def execute(self, action: CoordinatorAction) -> ToolReceipt:
+        def execute(self, action: CoordinatorAction, **kwargs: Any) -> ToolReceipt:
             return ToolReceipt(
                 operation=action.operation,
                 opportunity_id=action.opportunity_id,

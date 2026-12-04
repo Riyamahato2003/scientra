@@ -1,8 +1,8 @@
 """Compact, provenance-preserving context builders for Scientra V2.
 
 Prevents dumping the entire accumulated source corpus into every model turn
-while preserving material claims, contradictions, temporal anchors, and
-selective evidence references.
+while preserving material evidence, earlier contradictions, equipment configs,
+publications, deferred opportunities, and hypothesis revisions.
 """
 
 from __future__ import annotations
@@ -18,20 +18,54 @@ from app.scientra_v2.models import (
 )
 
 
+def _material_evidence_ids(state: ResearchStateV2) -> list[str]:
+    """Collect evidence IDs referenced by claims, entities, and opportunities."""
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def _add(ids: list[str]) -> None:
+        for eid in ids:
+            if eid and eid in state.evidence_ledger and eid not in seen:
+                seen.add(eid)
+                ordered.append(eid)
+
+    for claim in state.claims.values():
+        _add(claim.supporting_evidence_ids)
+        _add(claim.contradicting_evidence_ids)
+    for eq in state.equipment_assets.values():
+        _add(eq.evidence_ids)
+    for fund in state.funding_records.values():
+        _add(fund.evidence_ids)
+    for proc in state.procurement_records.values():
+        _add(proc.evidence_ids)
+    for pub in state.publications.values():
+        _add(pub.evidence_ids)
+    for opp in state.opportunities:
+        _add(opp.evidence_ids)
+    for eid in state.evidence_ledger:
+        if eid not in seen:
+            seen.add(eid)
+            ordered.append(eid)
+    return ordered
+
+
 def _compact_evidence_index(
     state: ResearchStateV2,
     evidence_ids: list[str] | None = None,
     *,
-    limit: int = 30,
+    limit: int = 40,
     include_content: bool = False,
-) -> list[dict[str, Any]]:
-    items = (
-        [state.evidence_ledger[eid] for eid in evidence_ids if eid in state.evidence_ledger]
-        if evidence_ids is not None
-        else list(state.evidence_ledger.values())
-    )
+) -> tuple[list[dict[str, Any]], list[str]]:
+    if evidence_ids is not None:
+        ordered_ids = [eid for eid in evidence_ids if eid in state.evidence_ledger]
+    else:
+        ordered_ids = _material_evidence_ids(state)
+
+    selected_ids = ordered_ids[:limit]
+    omitted_ids = ordered_ids[limit:]
     out: list[dict[str, Any]] = []
-    for item in items[-limit:]:
+    for eid in selected_ids:
+        item = state.evidence_ledger[eid]
         row: dict[str, Any] = {
             "evidence_id": item.evidence_id,
             "source_url": item.source_url,
@@ -39,14 +73,15 @@ def _compact_evidence_index(
             "source_date": item.source_date,
             "retrieved_at": item.retrieved_at,
             "evidence_scope": item.evidence_scope,
-            "status": item.status,
+            "retrieval_status": item.status,
+            "note": "raw_retrieved_source_not_yet_verified_claim",
             "locator": item.locator,
             "excerpt": item.excerpt[:500] if not include_content else item.excerpt[:1500],
         }
         if include_content and item.content:
             row["content"] = item.content[:3000]
         out.append(row)
-    return out
+    return out, omitted_ids
 
 
 def _opportunity_brief(state: ResearchStateV2, opp: OpportunityRecord) -> dict[str, Any]:
@@ -86,7 +121,13 @@ def build_coordinator_context(
     *,
     budget_snapshot: dict[str, Any] | None = None,
 ) -> str:
-    """Build a compact, structured state snapshot for the primary coordinator."""
+    """Build a compact, continuity-preserving state snapshot for the coordinator."""
+    ev_index, omitted_ev = _compact_evidence_index(state, limit=40, include_content=False)
+    # Always preserve all deferred opportunities and all claims/contradictions
+    deferred_opps = [
+        _opportunity_brief(state, opp) for opp in state.opportunities if opp.status == "deferred"
+    ]
+    all_claims = [c.model_dump(mode="json") for c in state.claims.values()]
     payload: dict[str, Any] = {
         "run_id": state.run_id,
         "mode": state.mode,
@@ -99,31 +140,35 @@ def build_coordinator_context(
         "product_profile_summary": state.product_profile_summary[:4000],
         "coverage": state.coverage.model_dump(mode="json"),
         "budget": budget_snapshot or {},
-        "accounts": [acc.model_dump(mode="json") for acc in list(state.accounts.values())[:25]],
-        "researchers": [r.model_dump(mode="json") for r in list(state.researchers.values())[:30]],
-        "equipment_assets": [
-            e.model_dump(mode="json") for e in list(state.equipment_assets.values())[:30]
-        ],
-        "funding_records": [
-            f.model_dump(mode="json") for f in list(state.funding_records.values())[:30]
-        ],
+        "accounts": [acc.model_dump(mode="json") for acc in state.accounts.values()],
+        "researchers": [r.model_dump(mode="json") for r in state.researchers.values()],
+        "equipment_assets": [e.model_dump(mode="json") for e in state.equipment_assets.values()],
+        "funding_records": [f.model_dump(mode="json") for f in state.funding_records.values()],
         "procurement_records": [
-            p.model_dump(mode="json") for p in list(state.procurement_records.values())[:30]
+            p.model_dump(mode="json") for p in state.procurement_records.values()
         ],
-        "publications": [
-            pub.model_dump(mode="json") for pub in list(state.publications.values())[:30]
-        ],
-        "collaborations": [
-            c.model_dump(mode="json") for c in list(state.collaborations.values())[:20]
-        ],
+        "publications": [pub.model_dump(mode="json") for pub in state.publications.values()],
+        "collaborations": [c.model_dump(mode="json") for c in state.collaborations.values()],
+        "claims_and_revisions": all_claims,
         "opportunities": [_opportunity_brief(state, opp) for opp in state.opportunities],
+        "deferred_opportunities": deferred_opps,
         "recent_specialist_results": [
             {
                 "task_id": sr.task_id,
                 "capability": sr.capability,
                 "opportunity_id": sr.opportunity_id,
                 "status": sr.status,
-                "summary": sr.summary[:800],
+                "summary": sr.summary[:1000],
+                "evidence_added": [
+                    {
+                        "evidence_id": ev.evidence_id,
+                        "source_date": ev.source_date,
+                        "evidence_scope": ev.evidence_scope,
+                        "retrieval_status": ev.status,
+                        "excerpt": ev.excerpt[:400],
+                    }
+                    for ev in sr.evidence_added
+                ],
                 "contradictions": sr.contradictions,
                 "unresolved_questions": sr.unresolved_questions,
             }
@@ -140,7 +185,8 @@ def build_coordinator_context(
             }
             for tr in state.tool_receipts[-8:]
         ],
-        "evidence_index": _compact_evidence_index(state, limit=30, include_content=False),
+        "evidence_index": ev_index,
+        "omitted_evidence_ids_available_via_read_source": omitted_ev,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -151,6 +197,9 @@ def build_specialist_context(state: ResearchStateV2, task: SpecialistTask) -> st
     relevant_eids = list(
         dict.fromkeys(task.relevant_evidence_ids + (opp.evidence_ids if opp else []))
     )
+    ev_items, _ = _compact_evidence_index(
+        state, relevant_eids if relevant_eids else None, limit=20, include_content=True
+    )
     payload: dict[str, Any] = {
         "evaluation_date": state.evaluation_date,
         "dynamic_window_start_24m": state.dynamic_window_start,
@@ -160,9 +209,7 @@ def build_specialist_context(state: ResearchStateV2, task: SpecialistTask) -> st
         "product_profile_summary": state.product_profile_summary[:3000],
         "assignment": task.model_dump(mode="json"),
         "opportunity": _opportunity_brief(state, opp) if opp else None,
-        "relevant_evidence": _compact_evidence_index(
-            state, relevant_eids if relevant_eids else None, limit=15, include_content=True
-        ),
+        "relevant_evidence": ev_items,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -176,6 +223,9 @@ def build_verifier_context(state: ResearchStateV2, dossier: OpportunityDossierV2
         for c in state.claims.values()
         if c.opportunity_id == dossier.opportunity_id
     ]
+    ev_items, _ = _compact_evidence_index(
+        state, eids if eids else None, limit=40, include_content=True
+    )
     payload: dict[str, Any] = {
         "evaluation_date": state.evaluation_date,
         "manufacturer": state.manufacturer,
@@ -184,8 +234,6 @@ def build_verifier_context(state: ResearchStateV2, dossier: OpportunityDossierV2
         "dossier": dossier.model_dump(mode="json"),
         "opportunity": _opportunity_brief(state, opp) if opp else None,
         "claims": claims,
-        "original_evidence": _compact_evidence_index(
-            state, eids if eids else None, limit=30, include_content=True
-        ),
+        "original_evidence": ev_items,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)

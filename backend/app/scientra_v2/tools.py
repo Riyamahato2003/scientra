@@ -6,62 +6,98 @@ extraction so source metadata and retrieved evidence persist automatically.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
+from app.foundation_activation.documents import extract_document
 from app.research_harness.product_profile import (
+    _BROCHURE_EXTRACT_PROMPT,
     ProductCapabilityProfile,
+    _select_brochure_windows,
     build_product_profile_from_brochure,
 )
-from app.scientra_v2.budget import V2ExecutionBudget
+from app.scientra_v2.budget import BudgetExceeded, V2ExecutionBudget
 from app.scientra_v2.models import CoordinatorAction, EvidenceItem, ToolReceipt
 
 
 class V2ToolPort(Protocol):
-    def execute(self, action: CoordinatorAction) -> ToolReceipt: ...
+    def execute(
+        self,
+        action: CoordinatorAction,
+        *,
+        deadline: float | None = None,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> ToolReceipt: ...
 
 
 class ScientraV2Tools:
-    """Thread-safe tool adapter over ScientraRetrievalGateway with budget enforcement."""
+    """Thread-safe tool adapter over ScientraRetrievalGateway with per-call isolation."""
 
     def __init__(self, gateway: Any, *, budget: V2ExecutionBudget | None = None) -> None:
         self.gateway = gateway
         self.budget = budget
 
-    def execute(self, action: CoordinatorAction) -> ToolReceipt:
+    def _scoped_gateway(self, opportunity_id: str) -> Any:
+        """Return a shallow per-call gateway view with isolated current_opportunity_id."""
+        scoped = copy.copy(self.gateway)
+        scoped.current_opportunity_id = opportunity_id
+        return scoped
+
+    def execute(
+        self,
+        action: CoordinatorAction,
+        *,
+        deadline: float | None = None,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> ToolReceipt:
+        if cancelled and cancelled():
+            return ToolReceipt(
+                operation=action.operation,
+                opportunity_id=action.opportunity_id,
+                status="failed",
+                error_category="cancelled_before_tool",
+                result_summary="Execution cancelled before tool dispatch.",
+            )
+        if deadline is not None and time.monotonic() >= deadline:
+            return ToolReceipt(
+                operation=action.operation,
+                opportunity_id=action.opportunity_id,
+                status="failed",
+                error_category="deadline_exceeded",
+                result_summary="Execution deadline reached before tool dispatch.",
+            )
         if self.budget is not None:
             self.budget.reserve_tool_call(action.operation)
 
-        prev_id = getattr(self.gateway, "current_opportunity_id", "")
-        if action.opportunity_id:
-            self.gateway.current_opportunity_id = action.opportunity_id
-        try:
-            if action.operation == "search_web":
-                result = self.gateway.web_search(action.query)
-            elif action.operation == "search_openalex":
-                result = self.gateway.openalex_search(action.query)
-            elif action.operation == "search_author_publications":
-                result = self.gateway.search_author_publications(
-                    action.researcher,
-                    action.institution,
-                    action.author_id,
-                    action.query,
-                )
-            elif action.operation == "fetch_source":
-                result = self.gateway.fetch_source(action.url)
-            elif action.operation == "read_source":
-                result = self.gateway.read_source(action.source_id, length=2500)
-            else:
-                return ToolReceipt(
-                    operation=action.operation,
-                    opportunity_id=action.opportunity_id,
-                    status="failed",
-                    error_category="unsupported_tool_action",
-                )
-        finally:
-            self.gateway.current_opportunity_id = prev_id
+        gw = self._scoped_gateway(action.opportunity_id)
+        if action.operation == "search_web":
+            result = gw.web_search(action.query)
+        elif action.operation == "search_openalex":
+            result = gw.openalex_search(action.query)
+        elif action.operation == "search_author_publications":
+            result = gw.search_author_publications(
+                action.researcher,
+                action.institution,
+                action.author_id,
+                action.query,
+            )
+        elif action.operation == "fetch_source":
+            result = gw.fetch_source(action.url)
+        elif action.operation == "read_source":
+            result = gw.read_source(action.source_id, length=2500)
+        else:
+            return ToolReceipt(
+                operation=action.operation,
+                opportunity_id=action.opportunity_id,
+                status="failed",
+                error_category="unsupported_tool_action",
+            )
 
         return self._receipt_from_gateway_result(action, result)
 
@@ -126,8 +162,9 @@ class ScientraV2Tools:
                         provider="openalex",
                     )
                 )
-        elif isinstance(result.get("results"), list):
-            for idx, item in enumerate(result["results"][:8]):
+        elif isinstance(result.get("hits") or result.get("results"), list):
+            items = result.get("hits") or result.get("results") or []
+            for idx, item in enumerate(items[:8]):
                 if not isinstance(item, dict):
                     continue
                 url = str(item.get("url") or "")
@@ -192,11 +229,67 @@ def load_product_profile(
     product_key: str,
     cache_dir: Path | None = None,
     use_llm: bool = True,
+    transport: Any | None = None,
 ) -> ProductCapabilityProfile:
-    """Build or load cached ProductCapabilityProfile from a manufacturer brochure."""
-    return build_product_profile_from_brochure(
-        brochure_path,
-        product_key=product_key,
-        cache_dir=cache_dir,
-        use_llm=use_llm,
-    )
+    """Build or load cached ProductCapabilityProfile, routing LLM calls via transport."""
+    if not use_llm or transport is None:
+        return build_product_profile_from_brochure(
+            brochure_path,
+            product_key=product_key,
+            cache_dir=cache_dir,
+            use_llm=False,
+        )
+
+    path = Path(brochure_path).resolve()
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file = cache_dir / f"{product_key}_{sha[:12]}.profile.json"
+        if cache_file.exists():
+            try:
+                cached = ProductCapabilityProfile.model_validate_json(
+                    cache_file.read_text(encoding="utf-8")
+                )
+                cached.extraction_usage_status = "cached_reused"
+                return cached
+            except Exception:
+                pass
+
+    doc = extract_document(path, source_url=path.as_uri(), max_bytes=60_000_000)
+    brochure_text = _select_brochure_windows(list(doc.pages))
+    if not brochure_text:
+        return build_product_profile_from_brochure(
+            brochure_path,
+            product_key=product_key,
+            cache_dir=cache_dir,
+            use_llm=False,
+        )
+
+    try:
+        prompt = _BROCHURE_EXTRACT_PROMPT.format(
+            brochure_name=path.name, brochure_text=brochure_text
+        )
+        raw = transport.invoke(prompt, role="brochure_profile")
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not match:
+            raise ValueError("brochure extraction returned non-JSON")
+        data = json.loads(match.group(0))
+        data["product_key"] = product_key
+        data["brochure_path"] = str(path)
+        data["brochure_sha256"] = sha
+        data["extraction_source"] = "brochure_llm"
+        profile = ProductCapabilityProfile.model_validate(data)
+        profile.extraction_usage_status = "reported"
+        if cache_dir is not None:
+            cache_file = cache_dir / f"{product_key}_{sha[:12]}.profile.json"
+            cache_file.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+        return profile
+    except BudgetExceeded:
+        raise
+    except Exception:
+        return build_product_profile_from_brochure(
+            brochure_path,
+            product_key=product_key,
+            cache_dir=cache_dir,
+            use_llm=False,
+        )

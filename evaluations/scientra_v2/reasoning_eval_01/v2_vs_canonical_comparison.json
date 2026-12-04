@@ -1,0 +1,97 @@
+{
+  "evaluated_at": "2026-12-04T08:48:48.834922+00:00",
+  "elapsed_seconds": 47.384,
+  "budget": {
+    "schema_version": 2,
+    "max_calls": 4,
+    "max_tokens": 60000,
+    "max_tool_calls": 1,
+    "calls_reserved": 4,
+    "tokens_reserved": 40029,
+    "tool_calls_used": 0,
+    "actual_tokens_reported": 5366,
+    "prompt_tokens_reported": 3803,
+    "completion_tokens_reported": 1563,
+    "unknown_usage_calls": 0,
+    "over_budget_usage": false,
+    "tool_breakdown": {},
+    "requests": [
+      {
+        "reservation_id": 1,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 7695,
+        "output_cap": 1200,
+        "reserved_tokens": 9151,
+        "status": "completed"
+      },
+      {
+        "reservation_id": 2,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 8290,
+        "output_cap": 1200,
+        "reserved_tokens": 9746,
+        "status": "completed",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      {
+        "reservation_id": 3,
+        "role": "eval:scientra_v2_coordinator",
+        "request_bytes": 10754,
+        "output_cap": 1200,
+        "reserved_tokens": 12210,
+        "status": "completed",
+        "prompt_tokens": 2238,
+        "completion_tokens": 525,
+        "total_tokens": 2763
+      },
+      {
+        "reservation_id": 4,
+        "role": "eval:canonical_v1_instructions",
+        "request_bytes": 7466,
+        "output_cap": 1200,
+        "reserved_tokens": 8922,
+        "status": "completed",
+        "prompt_tokens": 1565,
+        "completion_tokens": 1038,
+        "total_tokens": 2603
+      }
+    ],
+    "elapsed_seconds": 48.057
+  },
+  "results": [
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "canonical_v1_instructions",
+      "prompt_sha256": "f8227a967247b9e7659122959adcd206382416858500106013e0a25a257682df",
+      "status": "ok",
+      "response": "from a fetched `source_id`; therefore I cannot claim primary-source verification or completed tool-based checks. Assessment below is limited to the frozen synthetic packet.\n\n1. **Relevance —** The 2026-10-15 abstract reports current RF sputtering of multilayer oxide films. That is scientifically relevant to PREVAC’s RF sputtering configurations. The abstract does not state process details or equipment.\n2. **Need —** **Unresolved.** The 2024-06-01 facility catalogue lists a shared DC sputtering system, but its model, configuration, access, and adequacy are unknown. A need for additional equipment is plausible, not established.\n3. **Why Now —** **Unresolved.** The only stated grant ended 2020-03-31; the packet gives no current funding, lab setup, or procurement timeline.\n4. **Financial/Institutional Capacity —** **Unresolved.** No current funding or purchasing pathway is provided. The expired award is historical evidence only.\n5. **Existing Equipment —** The catalogue lists shared DC sputtering, with limited detail. The abstract reports RF sputtering but does not identify the equipment or its ownership.\n6. **Not Already Satisfied —** **Unresolved.** No evidence confirms a recent lab-specific installation or award of an equivalent system; the partial shared-equipment listing is insufficient to complete that check. This does not establish that the opportunity is unsatisfied.\n7. **Practical Next Sales Action —** Verify the researcher’s current appointment and experimental lab, then establish whether RF sputtering is available through a shared system and whether access or capability is a constraint. Seek current funding or lab-expansion evidence before qualifying a purchase timeline.\n\nRelocation is unverified; the packet provides no direct-source evidence or quotation.",
+      "elapsed_seconds": 27.202
+    },
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "scientra_v2_coordinator",
+      "prompt_sha256": "0ea18f86e650f45ca216841422e9d3108324d5c250e0f5a05535dcddc5e84b34",
+      "status": "ok",
+      "response": "{\n  \"next_question\": \"What limitation, if any, in the current RF sputtering workflow—such as multilayer repeatability, reactive-process control, substrate handling, or access to the shared system—is motivating the current oxide-film research?\",\n  \"capability_gap_hypothesis\": \"The 2026 abstract indicates current RF sputtering of multilayer oxide films, which is technically aligned with a PREVAC sputtering system configured for RF operation. A gap is plausible only if the current setup or access does not meet the workflow’s needs; the available evidence does not establish that gap. The older catalogue’s shared DC system does not establish RF capability, current access, or adequacy.\",\n  \"commercial_disposition\": \"Pursue technical discovery, not a purchase-qualified sales opportunity. The current research supports scientific relevance, but there is no evidence of procurement intent or an equipment budget. The 2020 award documents past funding only and does not indicate current activity or funding.\",\n  \"qualification_level\": \"L2\",\n  \"recommended_sales_action\": \"Offer a focused technical discussion about the multilayer oxide workflow and ask about current RF configuration, shared-system access, process-control requirements, and unmet needs. Map any identified requirements to PREVAC options only after confirming the required configuration.\",\n  \"material_uncertainties\": [\n    \"The abstract does not describe the sputtering system, process parameters, experimental objectives, or workflow limitations.\",\n    \"The shared DC system’s model, configuration, ownership, access, and current status are unknown; its catalogue entry dates from before the 24-month evaluation window.\",\n    \"No current funding, procurement activity, budget, or purchase timeline is evidenced.\",\n    \"Researcher identity, current affiliation, and decision-making or technical role are unverified.\",\n    \"PREVAC capabilities are configuration-specific; no system configuration has been matched to this application.\"\n  ]\n}",
+      "elapsed_seconds": 6.94
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "canonical_v1_instructions",
+      "prompt_sha256": "6cc0accc383258fb260eccc104373ab3e907e2b4383b8ec83d98aca064c83f46",
+      "status": "ok",
+      "response": "**Scope:** Reasoning-only assessment from the frozen synthetic case; no external retrieval was performed. The requested search, source-reading, observation-recording, and decision tools were not available here, so this is not an independently verified investigation.\n\n1. **Relevance — Unresolved.** Battery-interface research could be compatible with sputter-deposited coatings or interfaces, but the packet gives no experimental methods or deposition requirements.\n2. **Need — Unresolved.** The appointment and funded programme may indicate a developing lab, but the notice explicitly says it does not report equipment purchases or lab commissioning. A specific equipment gap is not established.\n3. **Why Now — Unresolved.** The appointment notice is dated **2025-08-01** and the grant announcement **2025-11-01**. They may justify a timely discovery conversation, but neither gives procurement timing; early-stage buying is not verified.\n4. **Financial/Institutional Capacity — Limited support.** A programme was announced as funded for battery-interface research. Its amount, equipment allocation, purchasing pathway, and decision-maker are not reported.\n5. **Existing Equipment — Unknown.** The packet does not identify lab or shared-facility equipment; absence of information is not evidence that relevant equipment is absent.\n6. **Not Already Satisfied — Unresolved.** No check of recent installations or awards was possible. Do not treat the opportunity as confirmed or disqualified.\n7. **Practical Next Sales Action —** Ask whether the group is conducting experimental thin-film/interface work, what deposition capabilities it can access through shared facilities, and whether the programme has an equipment allocation or planned procurement. Confirm the institution’s purchasing route before proposing a configuration.\n\n**Relocation:** No direct-source evidence or exact passage establishing a move from a prior institution is present in the packet; relocation remains unresolved.",
+      "elapsed_seconds": 12.005
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "scientra_v2_coordinator",
+      "prompt_sha256": "06c16ce6cd07fecbdd8084b77f0561e4b079ab6ca5c839f5bdbb6c052a0feb93",
+      "status": "failed",
+      "error": "RuntimeError: Hermes returned without crossing the request budget fence",
+      "elapsed_seconds": 1.237
+    }
+  ]
+}

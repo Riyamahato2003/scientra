@@ -129,6 +129,10 @@ class V2ExecutionBudget:
         envelope = request_bytes + self.FRAMING_TOKENS + output_tokens
         with self._locked():
             data = self._read()
+            if data.get("over_budget_usage"):
+                raise BudgetExceeded(
+                    "aggregate budget previously violated; blocking further requests"
+                )
             if data["calls_reserved"] >= self.max_calls:
                 raise BudgetExceeded("model call ceiling reached")
             if data["tokens_reserved"] + envelope > self.max_tokens:
@@ -207,6 +211,13 @@ class V2ExecutionBudget:
                     row["status"] = "usage_unknown"
                     data["unknown_usage_calls"] += 1
             self._write(data)
+
+    def remaining_calls(self) -> int:
+        with self._locked():
+            data = self._read()
+            if data.get("over_budget_usage"):
+                return 0
+            return max(0, self.max_calls - int(data["calls_reserved"]))
 
     def snapshot(self) -> dict[str, Any]:
         with self._locked():

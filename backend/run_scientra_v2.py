@@ -11,8 +11,10 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 _BACKEND_ROOT = str(Path(__file__).resolve().parent)
 if _BACKEND_ROOT not in sys.path:
@@ -27,6 +29,7 @@ from app.scientra_v2.hermes_adapter import (
     _HermesTurnTransport,
 )
 from app.scientra_v2.models import ResearchStateV2, compute_dynamic_window_start
+from app.scientra_v2.runtime import build_v2_retrieval_gateway
 from app.scientra_v2.tools import ScientraV2Tools, load_product_profile
 
 
@@ -38,6 +41,7 @@ def build_initial_state(
     objective: str,
     out_dir: Path,
     use_llm_profile: bool,
+    transport: Any | None = None,
 ) -> ResearchStateV2:
     eval_date = datetime.now(UTC).date().isoformat()
     profile = load_product_profile(
@@ -45,6 +49,7 @@ def build_initial_state(
         product_key=product_key,
         cache_dir=out_dir / "profile_cache",
         use_llm=use_llm_profile,
+        transport=transport,
     )
     return ResearchStateV2(
         run_id=f"v2_{product_key}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}",
@@ -58,6 +63,48 @@ def build_initial_state(
         product_profile_summary=profile.to_prompt_summary(max_chars=4000),
         manufacturer_profile=profile.model_dump(mode="json"),
     )
+
+
+def bootstrap_live_v2_components(
+    *,
+    out_dir: Path,
+    max_calls: int,
+    max_tokens: int,
+    max_tool_calls: int,
+    fetch_transport: Callable[..., Any] | None = None,
+    provider: Any | None = None,
+    openalex_client: Any | None = None,
+    model: str | None = None,
+    endpoint: str | None = None,
+    api_key: str | None = None,
+) -> dict[str, Any]:
+    """Bootstrap budget, transport, coordinator, specialist, verifier, and live gateway."""
+    budget = V2ExecutionBudget(
+        out_dir / "v2_budget.json",
+        max_calls=max_calls,
+        max_tokens=max_tokens,
+        max_tool_calls=max_tool_calls,
+    )
+    transport = _HermesTurnTransport(budget=budget, model=model, endpoint=endpoint, api_key=api_key)
+    coordinator = HermesCoordinatorModel(transport)
+    specialist = HermesSpecialistWorker(transport)
+    verifier = HermesVerifier(transport)
+    gateway = build_v2_retrieval_gateway(
+        out_dir / "retrieval",
+        fetch_transport=fetch_transport,
+        provider=provider,
+        openalex_client=openalex_client,
+    )
+    tools = ScientraV2Tools(gateway, budget=budget)
+    return {
+        "budget": budget,
+        "transport": transport,
+        "coordinator": coordinator,
+        "specialist": specialist,
+        "verifier": verifier,
+        "gateway": gateway,
+        "tools": tools,
+    }
 
 
 def main() -> int:
@@ -78,18 +125,18 @@ def main() -> int:
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    state = build_initial_state(
-        brochure_path=args.brochure,
-        product_key=args.product_key,
-        geography=args.geography,
-        objective=args.objective,
-        out_dir=args.out_dir,
-        use_llm_profile=args.execute_model,
-    )
     state_path = args.out_dir / "v2_state.json"
-    state_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
 
     if not args.execute_model:
+        state = build_initial_state(
+            brochure_path=args.brochure,
+            product_key=args.product_key,
+            geography=args.geography,
+            objective=args.objective,
+            out_dir=args.out_dir,
+            use_llm_profile=False,
+        )
+        state_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
         print(
             json.dumps(
                 {
@@ -104,49 +151,30 @@ def main() -> int:
         )
         return 0
 
-    from app.discovery.fetch import DirectFetcher, urllib_fetch_transport
-    from app.discovery.providers import OpenAlexClient
-    from app.research_harness.hermes_gateway import (
-        ObservationStore,
-        ScientraRetrievalGateway,
-        TaskStore,
-    )
-    from app.research_harness.opportunity_models import DecisionJournalStore
-    from app.research_harness.web import KeenableTinyFishProvider, Limits, WebResearch
-
-    budget = V2ExecutionBudget(
-        args.out_dir / "v2_budget.json",
+    components = bootstrap_live_v2_components(
+        out_dir=args.out_dir,
         max_calls=args.max_calls,
         max_tokens=args.max_tokens,
         max_tool_calls=args.max_tool_calls,
     )
-    transport = _HermesTurnTransport(budget=budget)
-    coordinator = HermesCoordinatorModel(transport)
-    specialist = HermesSpecialistWorker(transport)
-    verifier = HermesVerifier(transport)
-
-    web = WebResearch(
-        provider=KeenableTinyFishProvider(),
-        fetcher=DirectFetcher(urllib_fetch_transport),
-        limits=Limits(),
-    )
-    gateway = ScientraRetrievalGateway(
-        web=web,
-        task_store=TaskStore(args.out_dir / "task_store.json"),
-        obs_store=ObservationStore(args.out_dir / "obs_store.json"),
-        decision_journal=DecisionJournalStore(args.out_dir / "decision_journal.json"),
-        openalex_client=OpenAlexClient(),
+    state = build_initial_state(
+        brochure_path=args.brochure,
+        product_key=args.product_key,
+        geography=args.geography,
+        objective=args.objective,
         out_dir=args.out_dir,
+        use_llm_profile=True,
+        transport=components["transport"],
     )
-    tools = ScientraV2Tools(gateway, budget=budget)
+    state_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
 
     final_state = run_scientra_v2(
         state,
-        coordinator=coordinator,
-        tools=tools,
-        specialist=specialist,
-        verifier=verifier,
-        budget=budget,
+        coordinator=components["coordinator"],
+        tools=components["tools"],
+        specialist=components["specialist"],
+        verifier=components["verifier"],
+        budget=components["budget"],
         state_path=state_path,
         deadline=time.monotonic() + args.max_wall_seconds,
     )

@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "max_calls": 4,
+  "max_tokens": 60000,
+  "max_tool_calls": 1,
+  "calls_reserved": 4,
+  "tokens_reserved": 40029,
+  "tool_calls_used": 0,
+  "actual_tokens_reported": 5366,
+  "prompt_tokens_reported": 3803,
+  "completion_tokens_reported": 1563,
+  "unknown_usage_calls": 0,
+  "over_budget_usage": false,
+  "tool_breakdown": {},
+  "requests": [
+    {
+      "reservation_id": 1,
+      "role": "eval:canonical_v1_instructions",
+      "request_bytes": 7695,
+      "output_cap": 1200,
+      "reserved_tokens": 9151,
+      "status": "completed"
+    },
+    {
+      "reservation_id": 2,
+      "role": "eval:canonical_v1_instructions",
+      "request_bytes": 8290,
+      "output_cap": 1200,
+      "reserved_tokens": 9746,
+      "status": "completed",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    },
+    {
+      "reservation_id": 3,
+      "role": "eval:scientra_v2_coordinator",
+      "request_bytes": 10754,
+      "output_cap": 1200,
+      "reserved_tokens": 12210,
+      "status": "completed",
+      "prompt_tokens": 2238,
+      "completion_tokens": 525,
+      "total_tokens": 2763
+    },
+    {
+      "reservation_id": 4,
+      "role": "eval:canonical_v1_instructions",
+      "request_bytes": 7466,
+      "output_cap": 1200,
+      "reserved_tokens": 8922,
+      "status": "completed",
+      "prompt_tokens": 1565,
+      "completion_tokens": 1038,
+      "total_tokens": 2603
+    }
+  ]
+}

@@ -6,8 +6,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FuturesTimeoutError
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -23,6 +22,7 @@ from app.scientra_v2.models import (
     OpportunityRecord,
     ProcurementRecord,
     PublicationRecord,
+    RecommendedSalesAction,
     ResearcherRecord,
     ResearchStateV2,
     SpecialistResult,
@@ -228,22 +228,39 @@ def _apply_coverage_update(state: ResearchStateV2, update: dict[str, Any]) -> No
                     target.append(v)
 
 
+def _has_supported_evidence(
+    evidence_ids: list[str], state: ResearchStateV2, allowed_ids: set[str]
+) -> bool:
+    for eid in evidence_ids:
+        if eid not in allowed_ids:
+            continue
+        item = state.evidence_ledger.get(eid)
+        if item is not None and item.status in {"verified", "partial"}:
+            return True
+    return False
+
+
 def enforce_deterministic_gates(
     dossier: OpportunityDossierV2, state: ResearchStateV2
 ) -> OpportunityDossierV2:
-    """Enforce provenance integrity and L1-L5 deterministic qualification rules."""
+    """Enforce provenance, opportunity-scoped evidence, and L1-L5 qualification rules."""
+    opp = _find_opportunity(state, dossier.opportunity_id)
     known_evidence = set(state.evidence_ledger.keys())
-    valid_ids = [eid for eid in dossier.supporting_evidence_ids if eid in known_evidence]
-    missing_ids = [eid for eid in dossier.supporting_evidence_ids if eid not in known_evidence]
-    if missing_ids:
+    opp_evidence = set(opp.evidence_ids) if opp and opp.evidence_ids else known_evidence
+    allowed_evidence = known_evidence & opp_evidence
+
+    valid_ids = [eid for eid in dossier.supporting_evidence_ids if eid in allowed_evidence]
+    missing_or_foreign = [
+        eid for eid in dossier.supporting_evidence_ids if eid not in allowed_evidence
+    ]
+    if missing_or_foreign:
         dossier.supporting_evidence_ids = valid_ids
-        note = "Cited evidence IDs missing from persisted ledger: " + ", ".join(
-            sorted(set(missing_ids))
+        note = "Cited evidence IDs missing or not scoped to this opportunity: " + ", ".join(
+            sorted(set(missing_or_foreign))
         )
         if note not in dossier.material_uncertainties:
             dossier.material_uncertainties.append(note)
 
-    opp = _find_opportunity(state, dossier.opportunity_id)
     opp_procs = [
         state.procurement_records[pid]
         for pid in (opp.procurement_ids if opp else [])
@@ -255,26 +272,38 @@ def enforce_deterministic_gates(
         if fid in state.funding_records
     ]
     has_open_procurement = any(
-        p.lifecycle_status in {"open", "under_evaluation", "re_tendered"} for p in opp_procs
+        p.lifecycle_status in {"open", "under_evaluation", "re_tendered"}
+        and _has_supported_evidence(p.evidence_ids, state, allowed_evidence)
+        for p in opp_procs
     )
     has_equipment_budget = any(
-        f.equipment_budget_status == "confirmed_equipment_allocation" for f in opp_funds
+        f.equipment_budget_status == "confirmed_equipment_allocation"
+        and _has_supported_evidence(f.evidence_ids, state, allowed_evidence)
+        for f in opp_funds
     )
-    has_active_funding = any(f.status in {"active", "announced"} for f in opp_funds)
+    has_active_funding = any(
+        f.status in {"active", "announced"}
+        and _has_supported_evidence(f.evidence_ids, state, allowed_evidence)
+        for f in opp_funds
+    )
 
     level = dossier.qualification_level
     if level == "L5" and not has_open_procurement:
         downgraded = "L4" if has_equipment_budget else ("L3" if has_active_funding else "L2")
         dossier.qualification_level = downgraded  # type: ignore[assignment]
-        msg = "Deterministic gate: L5 requires an open/active procurement record; downgraded."
+        msg = (
+            "Deterministic gate: L5 requires an open/active procurement record "
+            "backed by supported evidence; downgraded."
+        )
         if msg not in dossier.material_uncertainties:
             dossier.material_uncertainties.append(msg)
     elif level == "L4" and not (has_equipment_budget or has_open_procurement):
-        # Allow L4 only if explicit equipment demand claim is supported with evidence
         has_demand_claim = any(
             state.claims[cid].domain in {"procurement", "capability_gap"}
             and state.claims[cid].status == "supported"
-            and bool(state.claims[cid].supporting_evidence_ids)
+            and _has_supported_evidence(
+                state.claims[cid].supporting_evidence_ids, state, allowed_evidence
+            )
             for cid in (opp.claim_ids if opp else [])
             if cid in state.claims
         )
@@ -284,20 +313,109 @@ def enforce_deterministic_gates(
             )
             msg = (
                 "Deterministic gate: L4 requires documented equipment demand or "
-                "sanctioned equipment budget; downgraded."
+                "sanctioned equipment budget backed by evidence; downgraded."
             )
             if msg not in dossier.material_uncertainties:
                 dossier.material_uncertainties.append(msg)
     elif level == "L3" and not has_active_funding:
         dossier.qualification_level = "L2"
         msg = (
-            "Deterministic gate: L3 requires verified active or announced funding; "
-            "downgraded to L2."
+            "Deterministic gate: L3 requires verified active or announced funding "
+            "backed by evidence; downgraded to L2."
         )
         if msg not in dossier.material_uncertainties:
             dossier.material_uncertainties.append(msg)
 
     return dossier
+
+
+def _apply_verifier_enforcement(
+    dossier: OpportunityDossierV2, vres: VerificationResultV2, state: ResearchStateV2
+) -> OpportunityDossierV2:
+    """Enforce verifier contradictions & unresolved buying claims on the dossier."""
+    dossier.verification_status = vres.status
+    for cid in vres.contradicted_claim_ids:
+        if cid in state.claims:
+            state.claims[cid].status = "contradicted"
+            stmt = state.claims[cid].statement
+            if stmt not in dossier.contradictory_findings:
+                dossier.contradictory_findings.append(stmt)
+    for mc in vres.material_contradictions:
+        if mc and mc not in dossier.contradictory_findings:
+            dossier.contradictory_findings.append(mc)
+
+    buying_domains = {"procurement", "funding", "commercial", "capability_gap"}
+    contradicted_or_unresolved_buying = any(
+        (cid in vres.contradicted_claim_ids or cid in vres.unresolved_claim_ids)
+        and cid in state.claims
+        and state.claims[cid].domain in buying_domains
+        for cid in (vres.contradicted_claim_ids + vres.unresolved_claim_ids)
+    )
+    if (
+        vres.contradicted_claim_ids
+        or vres.material_contradictions
+        or contradicted_or_unresolved_buying
+    ):
+        if dossier.qualification_level in {"L4", "L5"}:
+            dossier.qualification_level = "L2"
+            note = (
+                "Verification gate: unsupported or contradicted buying/procurement "
+                "claims prevent L4/L5 qualification."
+            )
+            if note not in dossier.material_uncertainties:
+                dossier.material_uncertainties.append(note)
+        if dossier.disposition == "direct_purchasing_opportunity":
+            dossier.disposition = "unresolved"
+            note = (
+                "Verification gate: direct purchasing disposition downgraded due to "
+                "contradicted or unresolved material claims."
+            )
+            if note not in dossier.material_uncertainties:
+                dossier.material_uncertainties.append(note)
+
+    if vres.unresolved_claim_ids:
+        note = "Verification completed with unresolved claims: " + ", ".join(
+            sorted(set(vres.unresolved_claim_ids))
+        )
+        if note not in dossier.material_uncertainties:
+            dossier.material_uncertainties.append(note)
+
+    return enforce_deterministic_gates(dossier, state)
+
+
+def _synthesize_partial_dossiers(state: ResearchStateV2) -> list[OpportunityDossierV2]:
+    """Synthesize deterministic partial dossiers from accumulated state on interruption."""
+    out: list[OpportunityDossierV2] = []
+    for opp in state.opportunities:
+        if opp.status in ("deferred", "rejected"):
+            continue
+        opp_claims = [state.claims[cid] for cid in opp.claim_ids if cid in state.claims]
+        partial_dossier = OpportunityDossierV2(
+            opportunity_id=opp.opportunity_id,
+            institution_and_account=opp.institution or opp.account_id,
+            current_scientific_research=opp.initial_signal or "Interrupted during research.",
+            disposition="unresolved",
+            qualification_level="L1" if opp.evidence_ids else "none",
+            qualification_rationale="Partial synthesis from accumulated state before completion.",
+            recommended_next_sales_action=RecommendedSalesAction(
+                target_contact=opp.researcher_summary or "unresolved",
+                engagement_format="monitor_only",
+                rationale="Resume investigation before outreach.",
+            ),
+            supporting_evidence_ids=list(opp.evidence_ids),
+            contradictory_findings=list(opp.contradictions),
+            material_uncertainties=list(opp.unresolved_questions)
+            + [f"Partial synthesis due to: {state.stopping_reason or state.execution_status}"],
+            revisit_conditions=list(opp.revisit_conditions),
+            verification_status="not_run",
+        )
+        if opp_claims:
+            partial_dossier.documented_or_hypothesized_capability_gap = (
+                "; ".join(c.statement for c in opp_claims if c.domain == "capability_gap")
+                or "unknown"
+            )
+        out.append(enforce_deterministic_gates(partial_dossier, state))
+    return out
 
 
 def _run_specialist_safe(
@@ -357,6 +475,7 @@ def run_scientra_v2(
     deadline: float | None = None,
     max_concurrent_specialists: int = 3,
     specialist_timeout_s: float = 45.0,
+    max_verification_revisit_rounds: int = 1,
 ) -> ResearchStateV2:
     """Run the Scientra V2 coordinator-led adaptive commercial intelligence loop."""
     if not state.dynamic_window_start:
@@ -365,6 +484,7 @@ def run_scientra_v2(
     state.status = "running"
     state.execution_status = "running"
     _write_state(state_path, state)
+    revisit_rounds_used = 0
 
     try:
         while True:
@@ -397,13 +517,17 @@ def run_scientra_v2(
                 )
                 if decision.dossiers:
                     processed: list[OpportunityDossierV2] = []
+                    requested_followups: list[tuple[str, str]] = []
                     for raw_dossier in decision.dossiers:
                         gated = enforce_deterministic_gates(raw_dossier, state)
                         if verifier is not None:
                             try:
                                 vres = verifier.verify(state, gated)
                                 state.verifications.append(vres)
-                                gated.verification_status = vres.status
+                                gated = _apply_verifier_enforcement(gated, vres, state)
+                                for check in vres.requested_checks:
+                                    if check:
+                                        requested_followups.append((gated.opportunity_id, check))
                             except BudgetExceeded:
                                 gated.verification_status = "incomplete"
                                 state.verification_status = "incomplete"
@@ -417,8 +541,27 @@ def run_scientra_v2(
                         opp = _find_opportunity(state, gated.opportunity_id)
                         if opp is not None and opp.status != "deferred":
                             opp.status = "assessed"
+
                     state.dossiers = processed
                     state.synthesis_status = "completed"
+
+                    # Allow verifier-requested follow-up checks to return to coordinator
+                    can_revisit = (
+                        bool(requested_followups)
+                        and revisit_rounds_used < max_verification_revisit_rounds
+                        and (deadline is None or time.monotonic() < deadline)
+                        and (budget is None or budget.remaining_calls() >= 2)
+                    )
+                    if can_revisit:
+                        revisit_rounds_used += 1
+                        for opp_id, check in requested_followups:
+                            opp = _find_opportunity(state, opp_id)
+                            if opp is not None:
+                                opp.status = "researching"
+                                _link_id(opp.unresolved_questions, f"Verifier check: {check}")
+                        _write_state(state_path, state)
+                        continue
+
                     if state.verification_status not in ("incomplete", "failed"):
                         if verifier is None:
                             state.verification_status = "not_run"
@@ -545,40 +688,34 @@ def run_scientra_v2(
                     )
                 else:
                     workers = max(1, min(max_concurrent_specialists, len(action.specialist_batch)))
+                    batch_deadline = time.monotonic() + specialist_timeout_s
+                    if deadline is not None:
+                        batch_deadline = min(batch_deadline, deadline)
+                    pool = ThreadPoolExecutor(max_workers=workers)
+                    future_map = {
+                        pool.submit(
+                            _run_specialist_safe,
+                            specialist,
+                            task,
+                            state,
+                            tools,
+                            deadline=batch_deadline,
+                            cancelled=cancelled,
+                            specialist_timeout_s=specialist_timeout_s,
+                        ): task
+                        for task in action.specialist_batch
+                    }
                     results: list[SpecialistResult] = []
                     budget_hit: BudgetExceeded | None = None
-                    with ThreadPoolExecutor(max_workers=workers) as pool:
-                        future_map = {
-                            pool.submit(
-                                _run_specialist_safe,
-                                specialist,
-                                task,
-                                state,
-                                tools,
-                                deadline=deadline,
-                                cancelled=cancelled,
-                                specialist_timeout_s=specialist_timeout_s,
-                            ): task
-                            for task in action.specialist_batch
-                        }
-                        for fut, task in future_map.items():
+                    try:
+                        remaining = max(0.0, batch_deadline - time.monotonic())
+                        done, not_done = wait(future_map.keys(), timeout=remaining)
+                        for fut in done:
+                            task = future_map[fut]
                             try:
-                                results.append(fut.result(timeout=specialist_timeout_s + 5.0))
+                                results.append(fut.result())
                             except BudgetExceeded as exc:
                                 budget_hit = exc
-                            except FuturesTimeoutError:
-                                results.append(
-                                    SpecialistResult(
-                                        task_id=task.task_id,
-                                        capability=task.capability,
-                                        opportunity_id=task.opportunity_id,
-                                        status="timed_out",
-                                        error_category="FuturesTimeoutError",
-                                        unresolved_questions=[
-                                            f"Specialist timed out: {task.objective}"
-                                        ],
-                                    )
-                                )
                             except Exception as exc:
                                 results.append(
                                     SpecialistResult(
@@ -589,13 +726,35 @@ def run_scientra_v2(
                                         error_category=type(exc).__name__,
                                     )
                                 )
+                        for fut in not_done:
+                            task = future_map[fut]
+                            fut.cancel()
+                            results.append(
+                                SpecialistResult(
+                                    task_id=task.task_id,
+                                    capability=task.capability,
+                                    opportunity_id=task.opportunity_id,
+                                    status="timed_out",
+                                    error_category="DeadlineExceeded",
+                                    summary=(
+                                        "Specialist exceeded batch deadline; background thread "
+                                        "detached and any in-flight usage marked unknown."
+                                    ),
+                                    unresolved_questions=[
+                                        f"Specialist timed out: {task.objective}"
+                                    ],
+                                )
+                            )
+                    finally:
+                        pool.shutdown(wait=False, cancel_futures=True)
+
                     for s_res in results:
                         _merge_specialist_result(state, s_res)
                     if budget_hit is not None:
                         raise budget_hit
             else:
                 try:
-                    receipt = tools.execute(action)
+                    receipt = tools.execute(action, deadline=deadline, cancelled=cancelled)
                 except BudgetExceeded:
                     raise
                 except Exception as exc:
@@ -623,6 +782,11 @@ def run_scientra_v2(
         state.error_category = type(exc).__name__
         state.stopping_reason = str(exc)[:300]
     finally:
+        if state.status in ("partial", "cancelled") and not state.dossiers and state.opportunities:
+            state.dossiers = _synthesize_partial_dossiers(state)
+            state.synthesis_status = "partial"
+            if state.verification_status == "not_started":
+                state.verification_status = "not_run"
         _write_state(state_path, state)
 
     return state
