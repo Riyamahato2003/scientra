@@ -80,7 +80,7 @@ These are deterministic regressions based on retained cases. They are not a reru
 
 At start: branch `codex/keenable-tinyfish-retrieval`, commit `d8e9860726481de595140ff2c222ced1ad8c9457`; branch matched its origin tracking ref. `main` and `origin/main` were both `4c952e38da1ad4401356c1a3f7b05cb669fd8cc5`. The user-owned untracked `inputs/` directory was left intact. No other implementation or research agent was active in the checkout.
 
-Final commit, push synchronization, and post-push status are recorded after commit below.
+Implementation closure commit: `00aa1812b0acd40d6a5cbeff17aebc6d3e2df8d8`, pushed to `origin/codex/keenable-tinyfish-retrieval`; local and remote refs matched after push. The branch is otherwise clean. The pre-existing untracked `inputs/` directory remains intact and unmodified. `main` and `origin/main` remain at `4c952e38da1ad4401356c1a3f7b05cb669fd8cc5`.
 
 ## H. Remaining risks and architecture-freeze recommendation
 
