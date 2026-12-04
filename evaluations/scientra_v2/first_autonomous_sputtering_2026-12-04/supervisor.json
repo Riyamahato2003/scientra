@@ -1,0 +1,18 @@
+{
+  "started_at": "2026-12-04T09:04:40.526310+00:00",
+  "ended_at": "2026-12-04T09:16:14.450777+00:00",
+  "elapsed_seconds": 693.939,
+  "external_wall_limit_seconds": 1800,
+  "child_pid": 8113,
+  "child_process_group": 8113,
+  "child_exit_code": 1,
+  "stop_reason": "operator_stopped_nonprogressing_model_request",
+  "tinyfish_disabled": true,
+  "successful_keenable_requests_observed": 2,
+  "local_child_process_group_terminated": true,
+  "command_secret_free": true,
+  "operator_stop_signal": "SIGINT",
+  "external_wall_deadline_reached": false,
+  "child_failure_detected": true,
+  "server_side_request_cancellation_confirmed": false
+}

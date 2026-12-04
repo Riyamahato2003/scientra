@@ -1,0 +1,60 @@
+Traceback (most recent call last):
+  File "/Users/devayushrout/Desktop/scientra/backend/run_scientra_v2.py", line 194, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/devayushrout/Desktop/scientra/backend/run_scientra_v2.py", line 171, in main
+    final_state = run_scientra_v2(
+                  ^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/Desktop/scientra/backend/app/scientra_v2/coordinator.py", line 503, in run_scientra_v2
+    decision = coordinator.decide(state, budget_snapshot=budget_snap)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/Desktop/scientra/backend/app/scientra_v2/hermes_adapter.py", line 225, in decide
+    text = self.transport.invoke(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/Desktop/scientra/backend/app/scientra_v2/hermes_adapter.py", line 151, in invoke
+    result = agent.run_conversation(prompt)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/turn_facade.py", line 146, in run_conversation
+    result = run_conversation(
+             ^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/conversation_loop.py", line 1710, in run_conversation
+    result = _run_conversation_turn(
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/conversation_loop.py", line 1641, in _run_conversation_turn
+    early_result = _run_api_retry_loop(agent, s)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/conversation_loop.py", line 1506, in _run_api_retry_loop
+    if _run_phase(perform_api_call, agent, s).action == "break":
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/conversation_loop.py", line 1480, in _run_phase
+    verdict = fn(agent, **{n: extra[n] if n in extra else getattr(state, n) for n in params})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/turn_api_call.py", line 133, in perform_api_call
+    response = run_llm_execution_middleware(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/hermes_cli/middleware.py", line 138, in run_llm_execution_middleware
+    return _run_execution_chain(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/hermes_cli/middleware.py", line 168, in _run_execution_chain
+    return terminal_call(kwargs[payload_key])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/turn_api_call.py", line 96, in _perform_api_call
+    return agent._interruptible_streaming_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/lazy_forward.py", line 22, in forwarder
+    return lazy_attr(module, name)(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/chat_completion_helpers.py", line 4079, in interruptible_streaming_api_call
+    return _StreamingCall(agent, api_kwargs, on_first_delta).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/chat_completion_helpers.py", line 4049, in run
+    self._monitor_loop()
+  File "/Users/devayushrout/.hermes/hermes-agent/agent/chat_completion_stream_monitor.py", line 68, in _monitor_loop
+    self._call_done.wait(timeout=0.3)
+  File "/Users/devayushrout/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/threading.py", line 655, in wait
+    signaled = self._cond.wait(timeout)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devayushrout/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/threading.py", line 359, in wait
+    gotit = waiter.acquire(True, timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

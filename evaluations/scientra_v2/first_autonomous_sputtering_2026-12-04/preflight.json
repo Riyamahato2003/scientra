@@ -1,0 +1,46 @@
+{
+  "campaign": "Scientra V2 first autonomous PREVAC Sputtering India evaluation",
+  "preflight_at": "2026-12-04T09:02:57.380669+00:00",
+  "branch": "feat/scientra-v2",
+  "head": "aa3f535f74741f9462a43649fccfd6eee08c16de",
+  "brochure": "inputs/PREVAC-Sputtering-Systems-v1.0.pdf",
+  "brochure_exists": true,
+  "limits": {
+    "model_requests": 60,
+    "conservative_tokens": 600000,
+    "logical_research_tools": 120,
+    "wall_seconds_external": 1800,
+    "wall_seconds_internal": 1620,
+    "concurrent_specialists": 3
+  },
+  "providers": {
+    "keenable": {
+      "auth_http_status": 200,
+      "billing_http_status": 200,
+      "available_balance_usd": 397.952,
+      "published_search_price_usd": 0.004,
+      "published_fetch_price_usd": 0.004,
+      "monthly_free_allowance_per_user_report": 100000,
+      "current_monthly_usage_or_remaining_allowance": "not exposed by billing endpoint",
+      "stop_condition": "stop the process if a successful Keenable request reports paid=true or omits paid/free usage status"
+    },
+    "tinyfish": {
+      "enabled": false,
+      "reason": "billing and free allowance not verified; SCIENTRA_DISABLE_TINYFISH=1"
+    },
+    "openalex": {
+      "key_present": true,
+      "expected_access": "existing configured API; no paid usage planned"
+    },
+    "model": {
+      "configured": true,
+      "deployment": "gpt-6-luna",
+      "remaining_credit_or_usd_cost": "not available from local endpoint credentials; bounded by model-call and conservative-token caps"
+    }
+  },
+  "campaign_started": true,
+  "historical_candidate_artifacts_provided_to_coordinator": false,
+  "main_or_v1_modified": false,
+  "campaign_run_id": "v2_prevac_sputtering_20261204T090625Z",
+  "campaign_closed_at": "2026-12-04T09:16:14.450777+00:00"
+}

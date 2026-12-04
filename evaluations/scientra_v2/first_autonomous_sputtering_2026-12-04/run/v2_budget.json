@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "max_calls": 60,
+  "max_tokens": 600000,
+  "max_tool_calls": 120,
+  "calls_reserved": 8,
+  "tokens_reserved": 205541,
+  "tool_calls_used": 4,
+  "actual_tokens_reported": 20595,
+  "prompt_tokens_reported": 18801,
+  "completion_tokens_reported": 1794,
+  "unknown_usage_calls": 1,
+  "over_budget_usage": false,
+  "tool_breakdown": {
+    "search_web": 2,
+    "fetch_source": 2
+  },
+  "requests": [
+    {
+      "reservation_id": 1,
+      "role": "brochure_profile",
+      "request_bytes": 28567,
+      "output_cap": 1600,
+      "reserved_tokens": 30423,
+      "status": "completed"
+    },
+    {
+      "reservation_id": 2,
+      "role": "brochure_profile",
+      "request_bytes": 33464,
+      "output_cap": 1600,
+      "reserved_tokens": 35320,
+      "status": "completed",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    },
+    {
+      "reservation_id": 3,
+      "role": "coordinator",
+      "request_bytes": 10460,
+      "output_cap": 1600,
+      "reserved_tokens": 12316,
+      "status": "usage_unknown"
+    },
+    {
+      "reservation_id": 4,
+      "role": "coordinator",
+      "request_bytes": 10540,
+      "output_cap": 1600,
+      "reserved_tokens": 12396,
+      "status": "completed",
+      "prompt_tokens": 2192,
+      "completion_tokens": 283,
+      "total_tokens": 2475
+    },
+    {
+      "reservation_id": 5,
+      "role": "coordinator",
+      "request_bytes": 20428,
+      "output_cap": 1600,
+      "reserved_tokens": 22284,
+      "status": "completed",
+      "prompt_tokens": 4496,
+      "completion_tokens": 471,
+      "total_tokens": 4967
+    },
+    {
+      "reservation_id": 6,
+      "role": "coordinator",
+      "request_bytes": 21261,
+      "output_cap": 1600,
+      "reserved_tokens": 23117,
+      "status": "completed",
+      "prompt_tokens": 4705,
+      "completion_tokens": 494,
+      "total_tokens": 5199
+    },
+    {
+      "reservation_id": 7,
+      "role": "coordinator",
+      "request_bytes": 31741,
+      "output_cap": 1600,
+      "reserved_tokens": 33597,
+      "status": "completed",
+      "prompt_tokens": 7408,
+      "completion_tokens": 546,
+      "total_tokens": 7954
+    },
+    {
+      "reservation_id": 8,
+      "role": "coordinator",
+      "request_bytes": 34232,
+      "output_cap": 1600,
+      "reserved_tokens": 36088,
+      "status": "reserved"
+    }
+  ]
+}

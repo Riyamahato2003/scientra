@@ -1,0 +1,9 @@
+Consider using the pymupdf_layout package for a greatly improved page layout analysis.
+⚠️  Response truncated (finish_reason='length') - model hit max output tokens
+↻ Requesting continuation (1/4)...
+⚠️ Iteration budget exhausted (1/1) — asking model to summarise
+⚠️  Reached maximum iterations (1). Requesting summary...
+⚠️  Attempt 1/1 failed: HTTP 500: Internal server error
+❌ API failed after 1 retries — HTTP 500: Internal server error
+   💀 Final error: HTTP 500: Internal server error
+🧾 Request debug dump written to: /Users/devayushrout/.hermes/sessions/request_dump_20261204_143625_9dadad_20261204_143627_887761.json
