@@ -1,0 +1,29 @@
+{
+  "source_profile": "prevac_product_profile_retry.json",
+  "reviewed_profile": "prevac_product_profile_reviewed.json",
+  "method": "generic holder-use and configuration/control statements are scoped to compatibility or system capability respectively",
+  "reclassified_evidence": [
+    {
+      "category": "technique",
+      "claim": "The described configuration allows deposition from individual magnetrons or all magnetrons simultaneously, at an angle up to 30 degrees.",
+      "source_locator": "PDF page 11",
+      "source_quote": "deposition from each magnetron separately or from all magnetrons simultaneously with up to 30 deg. angle.",
+      "reviewed_category": "capability"
+    },
+    {
+      "category": "technique",
+      "claim": "Plate-style substrate holders are dedicated to techniques including magnetron sputtering, thermal evaporation, and molecular beam epitaxy.",
+      "source_locator": "PDF page 15",
+      "source_quote": "dedicated for different deposition techniques, such as magnetron sputtering, thermal evaporation, molecular beam epitaxy and others.",
+      "reviewed_category": "compatibility"
+    },
+    {
+      "category": "technique",
+      "claim": "Synthesium supports automated control by predefined recipes or manual control of system elements.",
+      "source_locator": "PDF page 17",
+      "source_quote": "automated control by predefined recipes or manual control of all system elements.",
+      "reviewed_category": "capability"
+    }
+  ],
+  "usable_for_research": true
+}

@@ -24,6 +24,30 @@ class CapabilityItem(BaseModel):
     source_quote: str = ""
 
 
+class ProfileEvidence(BaseModel):
+    """One manufacturer-supported statement with a verifiable brochure locator."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    category: Literal[
+        "standard",
+        "optional",
+        "custom_engineering",
+        "unsupported_or_uncertain",
+        "technique",
+        "material",
+        "mechanism",
+        "application",
+        "specification",
+        "compatibility",
+        "limitation",
+        "capability",
+    ]
+    claim: str
+    source_locator: str
+    source_quote: str
+
+
 class ProductCapabilityProfile(BaseModel):
     """Structured product capability profile derived from an uploaded manufacturer brochure."""
 
@@ -46,6 +70,8 @@ class ProductCapabilityProfile(BaseModel):
     available_sources_and_configurations: list[str] = Field(default_factory=list)
     optional_modules: list[str] = Field(default_factory=list)
     environmental_requirements: list[str] = Field(default_factory=list)
+    compatibility_constraints: list[str] = Field(default_factory=list)
+    technical_specifications: list[str] = Field(default_factory=list)
     performance_limitations: list[str] = Field(default_factory=list)
     scientific_applications: list[str] = Field(default_factory=list)
     alternative_methods: list[str] = Field(default_factory=list)
@@ -55,12 +81,27 @@ class ProductCapabilityProfile(BaseModel):
     optional_configurations: list[CapabilityItem] = Field(default_factory=list)
     custom_engineering_possibilities: list[CapabilityItem] = Field(default_factory=list)
     unsupported_or_uncertain_capabilities: list[CapabilityItem] = Field(default_factory=list)
+    source_evidence: list[ProfileEvidence] = Field(default_factory=list)
 
     discovery_keywords: list[str] = Field(default_factory=list)
     experimental_method_terms: list[str] = Field(default_factory=list)
-    extraction_source: Literal["brochure_llm", "brochure_heuristic", "fallback_spec"] = "brochure_llm"
-    extraction_usage_status: Literal["reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"] = "not_attempted"
+    extraction_source: Literal["brochure_llm", "brochure_heuristic", "fallback_spec"] = (
+        "brochure_llm"
+    )
+    extraction_usage_status: Literal[
+        "reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"
+    ] = "not_attempted"
     extraction_usage: dict[str, Any] = Field(default_factory=dict)
+
+    def is_usable_for_research(self) -> bool:
+        """Require substantive, source-located brochure interpretation for live work."""
+        if self.extraction_source != "brochure_llm" or not self.source_evidence:
+            return False
+        substantive = [item for item in self.source_evidence if item.source_quote.strip()]
+        kinds = {item.category for item in substantive}
+        return len(substantive) >= 3 and bool(
+            kinds & {"standard", "optional", "technique", "application", "specification"}
+        )
 
     def to_prompt_summary(self, max_chars: int = 2400) -> str:
         """Render a compact, configuration-aware summary for agent prompts."""
@@ -78,6 +119,10 @@ class ProductCapabilityProfile(BaseModel):
             f"Unsupported/uncertain: {', '.join(c.name for c in self.unsupported_or_uncertain_capabilities[:6])}",
             f"Applications: {', '.join(self.scientific_applications[:10])}",
             f"Problems addressed: {', '.join(self.addressable_experimental_problems[:8])}",
+            "Source-located brochure evidence: "
+            + "; ".join(
+                f"{item.claim} [{item.source_locator}]" for item in self.source_evidence[:8]
+            ),
         ]
         return "\n".join(lines)[:max_chars]
 
@@ -96,6 +141,9 @@ class ProductCapabilityProfile(BaseModel):
             terms = ["experimental", "fabrication", "characterization", "synthesis", "measurement"]
         escaped = sorted({re.escape(t.lower()) for t in terms[:40]}, key=len, reverse=True)
         return re.compile(r"\b(?:" + "|".join(escaped) + r")\b", re.IGNORECASE)
+
+
+ProductCapabilityProfile.model_rebuild()
 
 
 _BROCHURE_EXTRACT_PROMPT = """You are a senior scientific instrumentation engineer.
@@ -183,8 +231,12 @@ def build_product_profile_from_brochure(
         cache_file = cache_dir / f"{product_key}_{sha[:12]}.profile.json"
         if cache_file.exists():
             try:
-                cached = ProductCapabilityProfile.model_validate_json(cache_file.read_text(encoding="utf-8"))
-                cached.extraction_usage_status = "cached_reused" if cached.extraction_usage else "legacy_cache"
+                cached = ProductCapabilityProfile.model_validate_json(
+                    cache_file.read_text(encoding="utf-8")
+                )
+                cached.extraction_usage_status = (
+                    "cached_reused" if cached.extraction_usage else "legacy_cache"
+                )
                 return cached
             except Exception:
                 pass
@@ -194,7 +246,9 @@ def build_product_profile_from_brochure(
 
     profile: ProductCapabilityProfile | None = None
     extraction_usage: dict[str, Any] = {}
-    extraction_usage_status: Literal["reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"] = "not_attempted"
+    extraction_usage_status: Literal[
+        "reported", "unknown", "cached_reused", "not_attempted", "legacy_cache"
+    ] = "not_attempted"
     if use_llm and brochure_text:
         try:
             from app.research_harness.hermes_runner import _init_hermes, _load_env
@@ -216,7 +270,9 @@ def build_product_profile_from_brochure(
             extraction_usage_status = "unknown"
             extraction_usage = {"attempted_calls": 1}
             res = agent.run_conversation(
-                _BROCHURE_EXTRACT_PROMPT.format(brochure_name=path.name, brochure_text=brochure_text)
+                _BROCHURE_EXTRACT_PROMPT.format(
+                    brochure_name=path.name, brochure_text=brochure_text
+                )
             )
             extraction_usage = {
                 "attempted_calls": 1,
@@ -243,7 +299,9 @@ def build_product_profile_from_brochure(
     if profile is None:
         # Heuristic fallback directly from extracted brochure text (still brochure-grounded, never hardcoded)
         full = "\n".join(getattr(p, "text", "") or "" for p in doc.pages)
-        first_line = next((ln.strip() for ln in full.splitlines() if len(ln.strip()) > 4), path.stem)
+        first_line = next(
+            (ln.strip() for ln in full.splitlines() if len(ln.strip()) > 4), path.stem
+        )
         profile = ProductCapabilityProfile(
             product_key=product_key,
             manufacturer=path.stem.split("-")[0].split(" ")[0],
@@ -252,7 +310,14 @@ def build_product_profile_from_brochure(
             brochure_sha256=sha,
             summary=f"{first_line} (extracted heuristically from {path.name}, {len(doc.pages)} pages).",
             discovery_keywords=[w for w in re.findall(r"[A-Za-z0-9-]{4,}", first_line)[:10]],
-            experimental_method_terms=["deposition", "epitaxy", "sputtering", "evaporation", "thin film", "vacuum"],
+            experimental_method_terms=[
+                "deposition",
+                "epitaxy",
+                "sputtering",
+                "evaporation",
+                "thin film",
+                "vacuum",
+            ],
             extraction_source="brochure_heuristic",
         )
 

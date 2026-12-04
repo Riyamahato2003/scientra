@@ -526,7 +526,9 @@ class ResearchStateV2(BaseModel):
     deferred_or_rejected: list[dict[str, Any]] = Field(default_factory=list)
     verifications: list[VerificationResultV2] = Field(default_factory=list)
 
-    status: Literal["pending", "running", "completed", "partial", "failed", "cancelled"] = "pending"
+    status: Literal[
+        "pending", "running", "completed", "partial", "failed", "cancelled", "interrupted"
+    ] = "pending"
     execution_status: str = "not_started"
     synthesis_status: str = "not_started"
     verification_status: str = "not_started"

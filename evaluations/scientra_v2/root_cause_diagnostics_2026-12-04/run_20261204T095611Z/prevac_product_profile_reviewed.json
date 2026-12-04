@@ -1,0 +1,506 @@
+{
+  "product_key": "prevac_sputtering",
+  "manufacturer": "PREVAC",
+  "product_family": "PREVAC-Sputtering-Systems-v1.0",
+  "models": [
+    "032 PRIMS",
+    "MS2 63C1",
+    "M600DC-PS",
+    "M600DC-PSE",
+    "Synthesium",
+    "TMC13",
+    "MG15",
+    "QO 40A1",
+    "TM13",
+    "TM14"
+  ],
+  "brochure_path": "/Users/devayushrout/Desktop/scientra/inputs/PREVAC-Sputtering-Systems-v1.0.pdf",
+  "brochure_sha256": "3d50a4c900a2faa2a7061fdfbd940f03910934becd6414e22d35b1924105f0e4",
+  "summary": "Manufacturer brochure documents: Technical specifications and details can be customized to customer needs and specific applications.; The system family supports several sputter-deposition techniques in a single chamber.; Each system features a universal mounting flange configurable for magnetron sputtering or a combination of thin-film deposition techniques.; The stated base-vacuum options are 10-7 mbar, 5×10-8 mbar, or UHV pressures, with the listed door configurations.; The process chamber has UHV-standard connecting flanges in different sizes for current and future equipment.",
+  "supported_techniques": [
+    "The system family supports several sputter-deposition techniques in a single chamber.",
+    "The semi-industrial solution is for DC/RF magnetron sputtering, reactive sputtering, and electron-beam evaporation.",
+    "The described magnetron sources are suitable for DC, RF/pulsed DC, or reactive DC sputtering.",
+    "The systems operate in DC, RF, and pulsed-DC modes."
+  ],
+  "materials_compatibility": [],
+  "deposition_growth_or_measurement_mechanisms": [
+    "A basic sputter-up configuration has a motorised shutter following the substrate for deposition with a thickness gradient.",
+    "The transferring-tunnel trolley moves by an external linear magnetic drive and an internal rail transfer."
+  ],
+  "vacuum_requirements": [
+    "The stated base-vacuum options are 10-7 mbar, 5×10-8 mbar, or UHV pressures, with the listed door configurations.",
+    "A basic sputter-up configuration is described as UHV-standard and specifies a base pressure range of 10-10 mbar.",
+    "A listed radial-distribution configuration has a base-pressure range of 10-10 mbar.",
+    "The TMC13 has up to six channel inputs, two additional vacuum gauge channels, and a 7″ TFT display.",
+    "The MG15 supports four active gauges and up to three passive gauges, with measurement range extending to 2×10-12 mbar."
+  ],
+  "temperature_ranges": [
+    "A basic sputter-down configuration specifies substrate heating up to 650 °C.",
+    "A listed multi-technique system heats the substrate up to 1200 °C, including in oxygen and other reactive-gas atmospheres.",
+    "The sputtering manipulator station is prepared to heat the substrate up to 1200°C with ±0.5°C accuracy.",
+    "The standard manipulator has a solid-SiC heater element and receiving station for temperatures up to 1200 °C.",
+    "In-situ characterization tools may include a plasma emission monitor, ellipsometer, reflectometer, quartz balance, or pyrometer temperature measurement system."
+  ],
+  "sample_dimensions": [
+    "A basic sputter-down configuration specifies substrate heating up to 650 °C.",
+    "A basic sputter-up configuration has a motorised shutter following the substrate for deposition with a thickness gradient.",
+    "A listed multi-technique system heats the substrate up to 1200 °C, including in oxygen and other reactive-gas atmospheres.",
+    "The transferring tunnel can carry up to 15 PTS or flag-style sample holders.",
+    "The sputtering manipulator station is prepared to heat the substrate up to 1200°C with ±0.5°C accuracy.",
+    "Plate-style substrate holders are available in 1-, 2-, 3-, and 4-inch diameters as standard, with 6-inch and larger sizes on request.",
+    "Plate-style substrate holders are dedicated to techniques including magnetron sputtering, thermal evaporation, and molecular beam epitaxy.",
+    "Standard storage chambers store up to 10 sample holders under UHV conditions.",
+    "The systems accommodate substrate holders from 10×10 mm to 6 inches, other sizes on request, and holders from other manufacturers."
+  ],
+  "available_sources_and_configurations": [
+    "Technical specifications and details can be customized to customer needs and specific applications.",
+    "Each system features a universal mounting flange configurable for magnetron sputtering or a combination of thin-film deposition techniques.",
+    "An optional plasma emission monitor uses optical emission spectroscopy for real-time plasma monitoring without affecting it.",
+    "A top-flange lift option allows magnetron targets or the manipulator to be changed easily and quickly.",
+    "The described configuration allows deposition from individual magnetrons or all magnetrons simultaneously, at an angle up to 30 degrees.",
+    "A described special-design system has a mechanically hinged chamber top.",
+    "The brochure describes a special-design magnetron sputtering system with automated chamber opening.",
+    "The M600DC-PS power can be extended to 1200 W, 1800 W, or 2400 W using additional modules.",
+    "The HMI is mounted in an electronic rack as standard.",
+    "Synthesium supports automated control by predefined recipes or manual control of system elements.",
+    "The wedge plate can be fitted with masks adapted to customer requirements.",
+    "The standard manipulator has a solid-SiC heater element and receiving station for temperatures up to 1200 °C.",
+    "In-situ characterization tools may include a plasma emission monitor, ellipsometer, reflectometer, quartz balance, or pyrometer temperature measurement system.",
+    "A fully automated transferring system is an option."
+  ],
+  "optional_modules": [
+    "An optional plasma emission monitor uses optical emission spectroscopy for real-time plasma monitoring without affecting it.",
+    "A top-flange lift option allows magnetron targets or the manipulator to be changed easily and quickly.",
+    "The M600DC-PS power can be extended to 1200 W, 1800 W, or 2400 W using additional modules.",
+    "In-situ characterization tools may include a plasma emission monitor, ellipsometer, reflectometer, quartz balance, or pyrometer temperature measurement system.",
+    "A fully automated transferring system is an option."
+  ],
+  "environmental_requirements": [],
+  "compatibility_constraints": [
+    "The process chamber has UHV-standard connecting flanges in different sizes for current and future equipment.",
+    "A basic sputter-down configuration is stated as compatible with photolithographic lift-off process technology.",
+    "The MS2 63C1 is compatible with the M600DC-PS and DC, RF, and pulsed DC power supplies.",
+    "Plate-style substrate holders are dedicated to techniques including magnetron sputtering, thermal evaporation, and molecular beam epitaxy.",
+    "The process-control software supports remote access by VNC protocol.",
+    "The systems accommodate substrate holders from 10×10 mm to 6 inches, other sizes on request, and holders from other manufacturers."
+  ],
+  "technical_specifications": [
+    "The stated base-vacuum options are 10-7 mbar, 5×10-8 mbar, or UHV pressures, with the listed door configurations.",
+    "The listed gas-dosing system has 2–4 process-gas lines and mass-flow control for four gases.",
+    "The 032 PRIMS power supply is rated at 600 W and can be extended to 2400 W with additional modules.",
+    "A basic sputter-down configuration specifies substrate heating up to 650 °C.",
+    "A basic sputter-down configuration includes load-lock/storage for up to six holders.",
+    "A basic sputter-up configuration is described as UHV-standard and specifies a base pressure range of 10-10 mbar.",
+    "A listed multi-technique system heats the substrate up to 1200 °C, including in oxygen and other reactive-gas atmospheres.",
+    "A listed radial-distribution configuration has a base-pressure range of 10-10 mbar.",
+    "The transferring tunnel can carry up to 15 PTS or flag-style sample holders.",
+    "The sputtering manipulator station is prepared to heat the substrate up to 1200°C with ±0.5°C accuracy.",
+    "Plate-style substrate holders are available in 1-, 2-, 3-, and 4-inch diameters as standard, with 6-inch and larger sizes on request.",
+    "The TMC13 has up to six channel inputs, two additional vacuum gauge channels, and a 7″ TFT display.",
+    "The MG15 supports four active gauges and up to three passive gauges, with measurement range extending to 2×10-12 mbar.",
+    "The QO 40A1 has a customized insertion length of 130–500 mm, with other lengths available on request.",
+    "Standard storage chambers store up to 10 sample holders under UHV conditions.",
+    "Magnetron sputtering sources range from 1 to 6 inches in diameter."
+  ],
+  "performance_limitations": [],
+  "scientific_applications": [
+    "Listed applications include single and multilayer metal conductor films for microelectronics and semiconductor devices.",
+    "The systems are suited to depositing metal and dielectric thin films in sputter-up and sputter-down arrangements."
+  ],
+  "alternative_methods": [],
+  "addressable_experimental_problems": [],
+  "standard_capabilities": [
+    {
+      "name": "Each system features a universal mounting flange configurable for magnetron sputtering or a combination of thin-film deposition techniques.",
+      "category": "standard",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 2",
+      "source_quote": "Each system features a universal mounting flange which can be configured for magnetron sputtering deposition or combination of other thin film deposition techniques."
+    },
+    {
+      "name": "The HMI is mounted in an electronic rack as standard.",
+      "category": "standard",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 16",
+      "source_quote": "As standard, the HMI is mounted in an electronic rack"
+    },
+    {
+      "name": "The standard manipulator has a solid-SiC heater element and receiving station for temperatures up to 1200 °C.",
+      "category": "standard",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 20",
+      "source_quote": "Standard manipulator with stable, long-life heater element made of solid SiC and receiving station to achieve high temperatures up to 1200 °C."
+    }
+  ],
+  "optional_configurations": [
+    {
+      "name": "An optional plasma emission monitor uses optical emission spectroscopy for real-time plasma monitoring without affecting it.",
+      "category": "optional",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 3",
+      "source_quote": "Plasma emission monitor (PEM) - optical emission spectroscopy technique for real-time plasma monitoring without affecting it."
+    },
+    {
+      "name": "A top-flange lift option allows magnetron targets or the manipulator to be changed easily and quickly.",
+      "category": "optional",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 4",
+      "source_quote": "System can be equipped with lift option for the top flange what allows to change the magnetron targets or manipulator easily and quickly."
+    },
+    {
+      "name": "The M600DC-PS power can be extended to 1200 W, 1800 W, or 2400 W using additional modules.",
+      "category": "optional",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 13",
+      "source_quote": "Easy to extend power up to 1200 W/1800 W/2400 W with additional modules"
+    },
+    {
+      "name": "In-situ characterization tools may include a plasma emission monitor, ellipsometer, reflectometer, quartz balance, or pyrometer temperature measurement system.",
+      "category": "optional",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 20",
+      "source_quote": "Possibility for In-situ characterisation tools, e.g. plasma emission monitor (PEM), ellipsometer, reflectometer, quartz balance or pyrometer temperature measurement system."
+    },
+    {
+      "name": "A fully automated transferring system is an option.",
+      "category": "optional",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 20",
+      "source_quote": "Fully automated transferring system (option)."
+    }
+  ],
+  "custom_engineering_possibilities": [
+    {
+      "name": "Technical specifications and details can be customized to customer needs and specific applications.",
+      "category": "custom_engineering",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 2",
+      "source_quote": "All technical specification and details of sputtering equipment presented on the following pages can be customized to the customer needs and for specific applications."
+    },
+    {
+      "name": "A described special-design system has a mechanically hinged chamber top.",
+      "category": "custom_engineering",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 11",
+      "source_quote": "The top of the chamber is mechanically hinged providing a large, unobstructed internal working area."
+    },
+    {
+      "name": "The brochure describes a special-design magnetron sputtering system with automated chamber opening.",
+      "category": "custom_engineering",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 11",
+      "source_quote": "Special design magnetron sputtering system with automated chamber opening."
+    },
+    {
+      "name": "The wedge plate can be fitted with masks adapted to customer requirements.",
+      "category": "custom_engineering",
+      "details": "",
+      "configuration_dependency": "",
+      "source_locator": "PDF page 18",
+      "source_quote": "The wedge plate can be equipped with a set of masks adapted to customer's requirements."
+    }
+  ],
+  "unsupported_or_uncertain_capabilities": [],
+  "source_evidence": [
+    {
+      "category": "custom_engineering",
+      "claim": "Technical specifications and details can be customized to customer needs and specific applications.",
+      "source_locator": "PDF page 2",
+      "source_quote": "All technical specification and details of sputtering equipment presented on the following pages can be customized to the customer needs and for specific applications."
+    },
+    {
+      "category": "technique",
+      "claim": "The system family supports several sputter-deposition techniques in a single chamber.",
+      "source_locator": "PDF page 2",
+      "source_quote": "Our family of sputtering systems offer the flexibility of several sputter deposition techniques in a single chamber."
+    },
+    {
+      "category": "standard",
+      "claim": "Each system features a universal mounting flange configurable for magnetron sputtering or a combination of thin-film deposition techniques.",
+      "source_locator": "PDF page 2",
+      "source_quote": "Each system features a universal mounting flange which can be configured for magnetron sputtering deposition or combination of other thin film deposition techniques."
+    },
+    {
+      "category": "specification",
+      "claim": "The stated base-vacuum options are 10-7 mbar, 5×10-8 mbar, or UHV pressures, with the listed door configurations.",
+      "source_locator": "PDF page 2",
+      "source_quote": "base vacuum in the range of 10-7 mbar (with viton sealed door), 5×10-8 mbar (with viton sealed and differientially pumped door) or UHV pressures"
+    },
+    {
+      "category": "compatibility",
+      "claim": "The process chamber has UHV-standard connecting flanges in different sizes for current and future equipment.",
+      "source_locator": "PDF page 3",
+      "source_quote": "The chamber is equipped with connecting flanges in UHV standard in different sizes for connecting current and future equipment"
+    },
+    {
+      "category": "specification",
+      "claim": "The listed gas-dosing system has 2–4 process-gas lines and mass-flow control for four gases.",
+      "source_locator": "PDF page 3",
+      "source_quote": "gas dosing system (process gas 2-4 lines, mass flow control for 4 gases)"
+    },
+    {
+      "category": "optional",
+      "claim": "An optional plasma emission monitor uses optical emission spectroscopy for real-time plasma monitoring without affecting it.",
+      "source_locator": "PDF page 3",
+      "source_quote": "Plasma emission monitor (PEM) - optical emission spectroscopy technique for real-time plasma monitoring without affecting it."
+    },
+    {
+      "category": "optional",
+      "claim": "A top-flange lift option allows magnetron targets or the manipulator to be changed easily and quickly.",
+      "source_locator": "PDF page 4",
+      "source_quote": "System can be equipped with lift option for the top flange what allows to change the magnetron targets or manipulator easily and quickly."
+    },
+    {
+      "category": "technique",
+      "claim": "The semi-industrial solution is for DC/RF magnetron sputtering, reactive sputtering, and electron-beam evaporation.",
+      "source_locator": "PDF page 5",
+      "source_quote": "Semi-Industrial solution for sputter deposition techniques: DC/RF magnetron sputtering, reactive sputtering and evaporation using electron beam."
+    },
+    {
+      "category": "specification",
+      "claim": "The 032 PRIMS power supply is rated at 600 W and can be extended to 2400 W with additional modules.",
+      "source_locator": "PDF page 5",
+      "source_quote": "Power supply’s power of 600W can be extended to up to 2400W with additional modules."
+    },
+    {
+      "category": "specification",
+      "claim": "A basic sputter-down configuration specifies substrate heating up to 650 °C.",
+      "source_locator": "PDF page 6",
+      "source_quote": "Substrate temperature: heating up to 650 °C,"
+    },
+    {
+      "category": "compatibility",
+      "claim": "A basic sputter-down configuration is stated as compatible with photolithographic lift-off process technology.",
+      "source_locator": "PDF page 6",
+      "source_quote": "Compatible with photolithographic lift-off process technology."
+    },
+    {
+      "category": "specification",
+      "claim": "A basic sputter-down configuration includes load-lock/storage for up to six holders.",
+      "source_locator": "PDF page 6",
+      "source_quote": "Load-Lock/storage chamber for up to 6 holders,"
+    },
+    {
+      "category": "mechanism",
+      "claim": "A basic sputter-up configuration has a motorised shutter following the substrate for deposition with a thickness gradient.",
+      "source_locator": "PDF page 7",
+      "source_quote": "Motorised shutter (following the substrate) for sputter deposition with thickness gradient,"
+    },
+    {
+      "category": "specification",
+      "claim": "A basic sputter-up configuration is described as UHV-standard and specifies a base pressure range of 10-10 mbar.",
+      "source_locator": "PDF page 7",
+      "source_quote": "Sputtering system designed in UHV standard."
+    },
+    {
+      "category": "specification",
+      "claim": "A listed multi-technique system heats the substrate up to 1200 °C, including in oxygen and other reactive-gas atmospheres.",
+      "source_locator": "PDF page 8",
+      "source_quote": "Substrate temperature: heating up to 1200 °C (also in O2 and other reactive gases atmosphere),"
+    },
+    {
+      "category": "specification",
+      "claim": "A listed radial-distribution configuration has a base-pressure range of 10-10 mbar.",
+      "source_locator": "PDF page 9",
+      "source_quote": "Base pressure range 10-10 mbar,"
+    },
+    {
+      "category": "specification",
+      "claim": "The transferring tunnel can carry up to 15 PTS or flag-style sample holders.",
+      "source_locator": "PDF page 10",
+      "source_quote": "Up to 15 PTS (or flag style) sample holders can be loaded and transferred via the dedicated sample holder trolley,"
+    },
+    {
+      "category": "mechanism",
+      "claim": "The transferring-tunnel trolley moves by an external linear magnetic drive and an internal rail transfer.",
+      "source_locator": "PDF page 10",
+      "source_quote": "The movement of the trolley is realized through linear magnetic drive (outside the vacuum) and rail transfer inside tube,"
+    },
+    {
+      "category": "technique",
+      "claim": "The described magnetron sources are suitable for DC, RF/pulsed DC, or reactive DC sputtering.",
+      "source_locator": "PDF page 11",
+      "source_quote": "suitable for DC sputtering, RF/pulsed DC sputtering or reactive DC sputtering"
+    },
+    {
+      "category": "capability",
+      "claim": "The described configuration allows deposition from individual magnetrons or all magnetrons simultaneously, at an angle up to 30 degrees.",
+      "source_locator": "PDF page 11",
+      "source_quote": "deposition from each magnetron separately or from all magnetrons simultaneously with up to 30 deg. angle."
+    },
+    {
+      "category": "custom_engineering",
+      "claim": "A described special-design system has a mechanically hinged chamber top.",
+      "source_locator": "PDF page 11",
+      "source_quote": "The top of the chamber is mechanically hinged providing a large, unobstructed internal working area."
+    },
+    {
+      "category": "custom_engineering",
+      "claim": "The brochure describes a special-design magnetron sputtering system with automated chamber opening.",
+      "source_locator": "PDF page 11",
+      "source_quote": "Special design magnetron sputtering system with automated chamber opening."
+    },
+    {
+      "category": "compatibility",
+      "claim": "The MS2 63C1 is compatible with the M600DC-PS and DC, RF, and pulsed DC power supplies.",
+      "source_locator": "PDF page 12",
+      "source_quote": "fully compatible with our M600DC-PS power supply as well as all other DC, RF and pulsed DC power supplies available on the market."
+    },
+    {
+      "category": "optional",
+      "claim": "The M600DC-PS power can be extended to 1200 W, 1800 W, or 2400 W using additional modules.",
+      "source_locator": "PDF page 13",
+      "source_quote": "Easy to extend power up to 1200 W/1800 W/2400 W with additional modules"
+    },
+    {
+      "category": "specification",
+      "claim": "The sputtering manipulator station is prepared to heat the substrate up to 1200°C with ±0.5°C accuracy.",
+      "source_locator": "PDF page 14",
+      "source_quote": "It is prepared to heat the substrate up to 1200°C with accuracy +/- 0.5 °C."
+    },
+    {
+      "category": "specification",
+      "claim": "Plate-style substrate holders are available in 1-, 2-, 3-, and 4-inch diameters as standard, with 6-inch and larger sizes on request.",
+      "source_locator": "PDF page 15",
+      "source_quote": "Available in 1\", 2\", 3\", 4\" diameter size as standard (6\" and larger on request)."
+    },
+    {
+      "category": "compatibility",
+      "claim": "Plate-style substrate holders are dedicated to techniques including magnetron sputtering, thermal evaporation, and molecular beam epitaxy.",
+      "source_locator": "PDF page 15",
+      "source_quote": "dedicated for different deposition techniques, such as magnetron sputtering, thermal evaporation, molecular beam epitaxy and others."
+    },
+    {
+      "category": "standard",
+      "claim": "The HMI is mounted in an electronic rack as standard.",
+      "source_locator": "PDF page 16",
+      "source_quote": "As standard, the HMI is mounted in an electronic rack"
+    },
+    {
+      "category": "capability",
+      "claim": "Synthesium supports automated control by predefined recipes or manual control of system elements.",
+      "source_locator": "PDF page 17",
+      "source_quote": "automated control by predefined recipes or manual control of all system elements."
+    },
+    {
+      "category": "compatibility",
+      "claim": "The process-control software supports remote access by VNC protocol.",
+      "source_locator": "PDF page 17",
+      "source_quote": "Remote access by VNC protocol"
+    },
+    {
+      "category": "specification",
+      "claim": "The TMC13 has up to six channel inputs, two additional vacuum gauge channels, and a 7″ TFT display.",
+      "source_locator": "PDF page 18",
+      "source_quote": "Up to six channel inputs and two additional vacuum gauge channels together with 7″ TFT display"
+    },
+    {
+      "category": "specification",
+      "claim": "The MG15 supports four active gauges and up to three passive gauges, with measurement range extending to 2×10-12 mbar.",
+      "source_locator": "PDF page 18",
+      "source_quote": "support four active gauges and up to three passive gauges, extending the measurement range to 2×10-12 mbar."
+    },
+    {
+      "category": "specification",
+      "claim": "The QO 40A1 has a customized insertion length of 130–500 mm, with other lengths available on request.",
+      "source_locator": "PDF page 18",
+      "source_quote": "Customized insertion length 130 - 500 mm (other on request)."
+    },
+    {
+      "category": "custom_engineering",
+      "claim": "The wedge plate can be fitted with masks adapted to customer requirements.",
+      "source_locator": "PDF page 18",
+      "source_quote": "The wedge plate can be equipped with a set of masks adapted to customer's requirements."
+    },
+    {
+      "category": "application",
+      "claim": "Listed applications include single and multilayer metal conductor films for microelectronics and semiconductor devices.",
+      "source_locator": "PDF page 16",
+      "source_quote": "Single and multilayer metal conductor films (for microelectronics and semiconductor devices)"
+    },
+    {
+      "category": "specification",
+      "claim": "Standard storage chambers store up to 10 sample holders under UHV conditions.",
+      "source_locator": "PDF page 19",
+      "source_quote": "The standard storage chambers allow to store up to 10 sample holders under UHV conditions."
+    },
+    {
+      "category": "application",
+      "claim": "The systems are suited to depositing metal and dielectric thin films in sputter-up and sputter-down arrangements.",
+      "source_locator": "PDF page 20",
+      "source_quote": "ideally suited for depositing metal and dielectric thin films in both, sputter-up and sputter-down arrangement."
+    },
+    {
+      "category": "technique",
+      "claim": "The systems operate in DC, RF, and pulsed-DC modes.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Operated in DC, RF and pulsed-DC modes."
+    },
+    {
+      "category": "specification",
+      "claim": "Magnetron sputtering sources range from 1 to 6 inches in diameter.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Magnetron sputtering sources range in size from 1\" to 6\" in diameter."
+    },
+    {
+      "category": "compatibility",
+      "claim": "The systems accommodate substrate holders from 10×10 mm to 6 inches, other sizes on request, and holders from other manufacturers.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Systems for a wide range of substrate holders size (from 10×10 mm to 6\", other on request) and shape (also for other manufacturer’s holders)."
+    },
+    {
+      "category": "standard",
+      "claim": "The standard manipulator has a solid-SiC heater element and receiving station for temperatures up to 1200 °C.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Standard manipulator with stable, long-life heater element made of solid SiC and receiving station to achieve high temperatures up to 1200 °C."
+    },
+    {
+      "category": "optional",
+      "claim": "In-situ characterization tools may include a plasma emission monitor, ellipsometer, reflectometer, quartz balance, or pyrometer temperature measurement system.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Possibility for In-situ characterisation tools, e.g. plasma emission monitor (PEM), ellipsometer, reflectometer, quartz balance or pyrometer temperature measurement system."
+    },
+    {
+      "category": "optional",
+      "claim": "A fully automated transferring system is an option.",
+      "source_locator": "PDF page 20",
+      "source_quote": "Fully automated transferring system (option)."
+    }
+  ],
+  "discovery_keywords": [
+    "The system family supports several sputter-deposition techniques in a single chamber.",
+    "The semi-industrial solution is for DC/RF magnetron sputtering, reactive sputtering, and electron-beam evaporation.",
+    "The described magnetron sources are suitable for DC, RF/pulsed DC, or reactive DC sputtering.",
+    "The systems operate in DC, RF, and pulsed-DC modes.",
+    "Listed applications include single and multilayer metal conductor films for microelectronics and semiconductor devices.",
+    "The systems are suited to depositing metal and dielectric thin films in sputter-up and sputter-down arrangements."
+  ],
+  "experimental_method_terms": [
+    "The system family supports several sputter-deposition techniques in a single chamber.",
+    "The semi-industrial solution is for DC/RF magnetron sputtering, reactive sputtering, and electron-beam evaporation.",
+    "The described magnetron sources are suitable for DC, RF/pulsed DC, or reactive DC sputtering.",
+    "The systems operate in DC, RF, and pulsed-DC modes."
+  ],
+  "extraction_source": "brochure_llm",
+  "extraction_usage_status": "reported",
+  "extraction_usage": {
+    "attempted_calls": 6,
+    "usage_status": "reported",
+    "unknown_usage_calls": 0,
+    "prompt_tokens": 9225,
+    "completion_tokens": 10474,
+    "total_tokens": 19699
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "diagnostic_failure": {
+    "error_type": "ModelTransportError",
+    "error": "model transport failed: http_error (HTTP 400)",
+    "elapsed_seconds": 5.006
+  },
+  "direct_short": {
+    "status": "completed",
+    "elapsed_seconds": 5.428,
+    "response": "{\"diagnostic\":\"ok\",\"schema_version\":1}",
+    "valid_structured_response": true,
+    "usage": {
+      "prompt_tokens": 26,
+      "completion_tokens": 14,
+      "total_tokens": 40
+    }
+  },
+  "brochure_profile": {
+    "status": "incomplete",
+    "elapsed_seconds": 58.186,
+    "is_usable_for_research": false,
+    "source_evidence_count": 0,
+    "extraction_source": "brochure_heuristic",
+    "extraction_usage_status": "unknown",
+    "extraction_usage": {
+      "attempted_calls": 1,
+      "usage_status": "unknown",
+      "failure_type": "JSONDecodeError"
+    }
+  },
+  "coordinator_packet": {
+    "status": "completed",
+    "elapsed_seconds": 9.014,
+    "action": {
+      "operation": "read_source",
+      "opportunity_id": "iit-ropar-multi-source-rfdc-sputtering-tender-2026",
+      "question": "Read the full IIT Ropar tender and extract the technical specifications, required configuration and capabilities, tender dates and current procurement lifecycle, eligibility/Make-in-India requirements, delivery/installation expectations, and any named department or end-user. Compare requirements only against documented PREVAC brochure/product evidence available in this state; mark unverified fit as unknown.",
+      "rationale": "IIT Ropar is a current, institution-specific open-tender lead with a primary-source tender document and an explicitly multi-source confocal RF/DC requirement. Its detailed specification and lifecycle are necessary to judge PREVAC configuration fit and immediate sales action. This is more decision-relevant than secondary-source tender snippets or broad discovery before the existing primary document is examined.",
+      "query": "",
+      "url": "",
+      "source_id": "source:77d0ffea09e05a913313e2e0dbed8ac838bd3af00c3f1c7ff31b358fa4c493b7",
+      "researcher": "",
+      "institution": "Indian Institute of Technology Ropar",
+      "author_id": "",
+      "specialist_task": null,
+      "specialist_batch": [],
+      "candidate": null,
+      "claim": null,
+      "entity_payload": {},
+      "deferred_reason": "",
+      "revisit_conditions": [],
+      "coverage_update": {}
+    },
+    "comparative_rationale": "Prioritize verification of the primary IIT Ropar tender before pursuing other tender hits: the multi-source RF/DC configuration could be a meaningful PREVAC match, but the supplied brochure extraction is incomplete and no specific compatibility, procurement status, or sales contact should be asserted without reading the tender details. Other hits include potentially relevant IIT Bhilai and CSIR-NAL notices, but their primary specifications and lifecycle remain unverified; retain them for subsequent investigation rather than treating snippets as qualified opportunities.",
+    "dossier_count": 0
+  },
+  "retained_evidence_packet": {
+    "status": "completed",
+    "elapsed_seconds": 7.447,
+    "response": "{\n  \"historical_or_current_status\": \"The BRNS-funded AlN ceramic RF-window project for 3.7 GHz is documented as completed on 31 March 2020, with a grant of ₹35.75 lakh. The packet’s description of it as ongoing conflicts with the supplied official-page observation; the completion date is the supported status. No current project or buying trigger is established.\",\n  \"verified_product_relevance\": \"Pamu’s documented use of DC and RF sputtering and IIT Guwahati’s listed RF magnetron sputtering facility show relevant existing capabilities. However, the evidence does not establish that sputtering was needed for the ceramic-window project or that a PREVAC system is relevant to an active requirement.\",\n  \"documented_need\": \"No project-specific deposition recipe, film stack, substrate requirement, unmet capability, equipment allocation, or procurement budget is documented. Existing sputtering access is listed, but its availability and adequacy are unknown.\",\n  \"commercial_disposition\": \"hold\",\n  \"next_research_question\": \"Is there a current, funded project or procurement requirement associated with Pamu that specifies a deposition capability not met by IIT Guwahati’s existing sputtering facilities?\",\n  \"unsupported_claims\": [\n    \"That the BRNS project is ongoing or creates a current buying trigger.\",\n    \"That sputtering was required for the AlN ceramic RF-window project.\",\n    \"That Pamu or the project needs, prefers, or is procuring a PREVAC system.\",\n    \"That the listed existing sputtering facilities are unavailable or inadequate.\",\n    \"That the 2025 Department of Physics RF-DC UHV sputtering tender was connected to Pamu or his project, or that its award status is known.\",\n    \"That a current equipment budget, grant, or procurement timeline exists.\"\n  ]\n}",
+    "valid_structured_response": true,
+    "usage": {
+      "prompt_tokens": 845,
+      "completion_tokens": 525,
+      "total_tokens": 1370
+    },
+    "source_artifact": "evaluations/v1_runs/bounded_live_validation_2026-12-04/prevac_sputtering/dossiers.json",
+    "source_dossier_opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_"
+  },
+  "legacy_hermes": {
+    "status": "completed",
+    "elapsed_seconds": 4.719,
+    "response": "{\"diagnostic\":\"ok\",\"schema_version\":1}"
+  },
+  "campaign": {
+    "status": "completed_diagnostics",
+    "elapsed_seconds": 80.357,
+    "live_retrieval_calls": 0,
+    "live_commercial_research": false
+  },
+  "brochure_profile_retry": {
+    "status": "completed",
+    "elapsed_seconds": 123.744,
+    "is_usable_for_research": true,
+    "source_evidence_count": 44,
+    "extraction_source": "brochure_llm",
+    "extraction_usage_status": "reported",
+    "extraction_usage": {
+      "attempted_calls": 6,
+      "usage_status": "reported",
+      "unknown_usage_calls": 0,
+      "prompt_tokens": 9225,
+      "completion_tokens": 10474,
+      "total_tokens": 19699
+    }
+  }
+}

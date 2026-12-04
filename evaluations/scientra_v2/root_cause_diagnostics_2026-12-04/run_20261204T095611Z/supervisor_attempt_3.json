@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-12-04T10:06:05.210376+00:00",
+  "ended_at": "2026-12-04T10:07:38.801093+00:00",
+  "elapsed_seconds": 93.593,
+  "absolute_deadline_seconds": 900,
+  "stop_reason": "completed",
+  "child_exit_code": 1,
+  "child_pid": 14995,
+  "local_process_group_terminated": true,
+  "command": [
+    "python",
+    "model_diagnostics.py",
+    "--out-dir",
+    "/Users/devayushrout/Desktop/scientra/evaluations/scientra_v2/root_cause_diagnostics_2026-12-04/run_20261204T095611Z"
+  ],
+  "repository_branch": "feat/scientra-v2",
+  "repository_head": "9f285cf525bc001c1b34e5571296705ce9dc4a0a",
+  "attempt": 3
+}

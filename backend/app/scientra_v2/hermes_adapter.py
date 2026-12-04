@@ -174,7 +174,11 @@ def _parse_json_model(text: str, model_cls: Any) -> Any:
 
 
 class HermesCoordinatorModel:
-    """CoordinatorPort backed by Hermes with bounded 1-retry JSON repair."""
+    """CoordinatorPort with bounded 1-retry JSON repair.
+
+    The default V2 entry point supplies DirectChatCompletionsTransport. The
+    retained Hermes conversation transport remains injectable for comparison.
+    """
 
     def __init__(self, transport: _HermesTurnTransport) -> None:
         self.transport = transport

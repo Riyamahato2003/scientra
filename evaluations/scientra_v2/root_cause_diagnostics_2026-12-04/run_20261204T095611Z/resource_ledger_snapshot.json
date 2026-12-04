@@ -1,0 +1,202 @@
+{
+  "schema_version": 2,
+  "max_calls": 20,
+  "max_tokens": 300000,
+  "max_tool_calls": 1,
+  "calls_reserved": 17,
+  "tokens_reserved": 194101,
+  "tool_calls_used": 0,
+  "actual_tokens_reported": 52145,
+  "prompt_tokens_reported": 27139,
+  "completion_tokens_reported": 25006,
+  "unknown_usage_calls": 1,
+  "over_budget_usage": false,
+  "tool_breakdown": {},
+  "requests": [
+    {
+      "reservation_id": 1,
+      "role": "direct_transport_short",
+      "request_bytes": 352,
+      "output_cap": 1600,
+      "reserved_tokens": 2208,
+      "status": "usage_unknown"
+    },
+    {
+      "reservation_id": 2,
+      "role": "direct_transport_short",
+      "request_bytes": 352,
+      "output_cap": 1600,
+      "reserved_tokens": 2208,
+      "status": "completed",
+      "prompt_tokens": 26,
+      "completion_tokens": 14,
+      "total_tokens": 40
+    },
+    {
+      "reservation_id": 3,
+      "role": "brochure_profile",
+      "request_bytes": 6204,
+      "output_cap": 1600,
+      "reserved_tokens": 8060,
+      "status": "completed",
+      "prompt_tokens": 1381,
+      "completion_tokens": 1600,
+      "total_tokens": 2981
+    },
+    {
+      "reservation_id": 4,
+      "role": "coordinator",
+      "request_bytes": 31139,
+      "output_cap": 1600,
+      "reserved_tokens": 32995,
+      "status": "completed",
+      "prompt_tokens": 7389,
+      "completion_tokens": 471,
+      "total_tokens": 7860
+    },
+    {
+      "reservation_id": 5,
+      "role": "direct_retained_evidence",
+      "request_bytes": 4224,
+      "output_cap": 1600,
+      "reserved_tokens": 6080,
+      "status": "completed",
+      "prompt_tokens": 845,
+      "completion_tokens": 525,
+      "total_tokens": 1370
+    },
+    {
+      "reservation_id": 6,
+      "role": "legacy_hermes_comparison",
+      "request_bytes": 2239,
+      "output_cap": 300,
+      "reserved_tokens": 2795,
+      "status": "completed",
+      "prompt_tokens": 478,
+      "completion_tokens": 14,
+      "total_tokens": 492
+    },
+    {
+      "reservation_id": 7,
+      "role": "brochure_profile",
+      "request_bytes": 6204,
+      "output_cap": 3200,
+      "reserved_tokens": 9660,
+      "status": "completed",
+      "prompt_tokens": 1381,
+      "completion_tokens": 3165,
+      "total_tokens": 4546
+    },
+    {
+      "reservation_id": 8,
+      "role": "brochure_profile",
+      "request_bytes": 6904,
+      "output_cap": 3200,
+      "reserved_tokens": 10360,
+      "status": "completed",
+      "prompt_tokens": 1563,
+      "completion_tokens": 3200,
+      "total_tokens": 4763
+    },
+    {
+      "reservation_id": 9,
+      "role": "brochure_profile",
+      "request_bytes": 6494,
+      "output_cap": 6000,
+      "reserved_tokens": 12750,
+      "status": "completed",
+      "prompt_tokens": 1433,
+      "completion_tokens": 2626,
+      "total_tokens": 4059
+    },
+    {
+      "reservation_id": 10,
+      "role": "brochure_profile",
+      "request_bytes": 7194,
+      "output_cap": 6000,
+      "reserved_tokens": 13450,
+      "status": "completed",
+      "prompt_tokens": 1615,
+      "completion_tokens": 1198,
+      "total_tokens": 2813
+    },
+    {
+      "reservation_id": 11,
+      "role": "brochure_profile",
+      "request_bytes": 7925,
+      "output_cap": 6000,
+      "reserved_tokens": 14181,
+      "status": "completed",
+      "prompt_tokens": 1803,
+      "completion_tokens": 1719,
+      "total_tokens": 3522
+    },
+    {
+      "reservation_id": 12,
+      "role": "brochure_profile",
+      "request_bytes": 6494,
+      "output_cap": 6000,
+      "reserved_tokens": 12750,
+      "status": "completed",
+      "prompt_tokens": 1433,
+      "completion_tokens": 2093,
+      "total_tokens": 3526
+    },
+    {
+      "reservation_id": 13,
+      "role": "brochure_profile",
+      "request_bytes": 7194,
+      "output_cap": 6000,
+      "reserved_tokens": 13450,
+      "status": "completed",
+      "prompt_tokens": 1615,
+      "completion_tokens": 1932,
+      "total_tokens": 3547
+    },
+    {
+      "reservation_id": 14,
+      "role": "brochure_profile",
+      "request_bytes": 7925,
+      "output_cap": 6000,
+      "reserved_tokens": 14181,
+      "status": "completed",
+      "prompt_tokens": 1803,
+      "completion_tokens": 1532,
+      "total_tokens": 3335
+    },
+    {
+      "reservation_id": 15,
+      "role": "brochure_profile",
+      "request_bytes": 6995,
+      "output_cap": 6000,
+      "reserved_tokens": 13251,
+      "status": "completed",
+      "prompt_tokens": 1616,
+      "completion_tokens": 2025,
+      "total_tokens": 3641
+    },
+    {
+      "reservation_id": 16,
+      "role": "brochure_profile",
+      "request_bytes": 7383,
+      "output_cap": 6000,
+      "reserved_tokens": 13639,
+      "status": "completed",
+      "prompt_tokens": 1585,
+      "completion_tokens": 1560,
+      "total_tokens": 3145
+    },
+    {
+      "reservation_id": 17,
+      "role": "brochure_profile",
+      "request_bytes": 5827,
+      "output_cap": 6000,
+      "reserved_tokens": 12083,
+      "status": "completed",
+      "prompt_tokens": 1173,
+      "completion_tokens": 1332,
+      "total_tokens": 2505
+    }
+  ],
+  "elapsed_seconds": 123.745
+}

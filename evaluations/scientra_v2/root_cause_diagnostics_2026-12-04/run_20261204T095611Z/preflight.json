@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-12-04T10:01:07.646428+00:00",
+  "limits": {
+    "max_calls": 20,
+    "max_tokens": 300000,
+    "max_tool_calls": 1,
+    "absolute_wall_seconds": 900
+  },
+  "model": {
+    "configured_model_deployment": "gpt-6-luna",
+    "endpoint_configured": true,
+    "credential_configured": true,
+    "model_service_cost_or_credit": "not exposed by configured endpoint credentials"
+  },
+  "brochure_exists": true,
+  "v1_retained_evidence_exists": true,
+  "live_retrieval_enabled": false,
+  "tinyfish_enabled": false
+}

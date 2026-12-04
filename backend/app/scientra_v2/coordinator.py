@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import threading
 import time
@@ -36,7 +37,12 @@ from app.scientra_v2.tools import V2ToolPort
 
 class CoordinatorPort(Protocol):
     def decide(
-        self, state: ResearchStateV2, *, budget_snapshot: dict[str, Any] | None = None
+        self,
+        state: ResearchStateV2,
+        *,
+        budget_snapshot: dict[str, Any] | None = None,
+        deadline: float | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> CoordinatorDecision: ...
 
 
@@ -54,8 +60,24 @@ class SpecialistPort(Protocol):
 
 class VerifierPort(Protocol):
     def verify(
-        self, state: ResearchStateV2, dossier: OpportunityDossierV2
+        self,
+        state: ResearchStateV2,
+        dossier: OpportunityDossierV2,
+        *,
+        deadline: float | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> VerificationResultV2: ...
+
+
+def _invoke_port(method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Pass lifecycle controls to capable adapters while keeping simple test ports valid."""
+    try:
+        signature = inspect.signature(method)
+        if not any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
+            kwargs = {key: value for key, value in kwargs.items() if key in signature.parameters}
+    except (TypeError, ValueError):
+        pass
+    return method(*args, **kwargs)
 
 
 def _write_state(path: Path | None, state: ResearchStateV2) -> None:
@@ -500,7 +522,25 @@ def run_scientra_v2(
                 break
 
             budget_snap = budget.snapshot() if budget is not None else None
-            decision = coordinator.decide(state, budget_snapshot=budget_snap)
+            decision = _invoke_port(
+                coordinator.decide,
+                state,
+                budget_snapshot=budget_snap,
+                deadline=deadline,
+                cancelled=cancelled,
+            )
+            if cancelled and cancelled():
+                state.status = "cancelled"
+                state.execution_status = "cancelled"
+                state.stopping_reason = "execution_cancelled_during_model_decision"
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                state.status = (
+                    "partial" if state.evidence_ledger or state.opportunities else "failed"
+                )
+                state.execution_status = "deadline_exhausted"
+                state.stopping_reason = "harness_deadline_reached_during_model_decision"
+                break
             action = decision.action
             _apply_coverage_update(state, action.coverage_update)
             state.decisions.append(
@@ -522,7 +562,13 @@ def run_scientra_v2(
                         gated = enforce_deterministic_gates(raw_dossier, state)
                         if verifier is not None:
                             try:
-                                vres = verifier.verify(state, gated)
+                                vres = _invoke_port(
+                                    verifier.verify,
+                                    state,
+                                    gated,
+                                    deadline=deadline,
+                                    cancelled=cancelled,
+                                )
                                 state.verifications.append(vres)
                                 gated = _apply_verifier_enforcement(gated, vres, state)
                                 for check in vres.requested_checks:
@@ -772,17 +818,34 @@ def run_scientra_v2(
                     opp.status = "researching"
 
             _write_state(state_path, state)
+    except KeyboardInterrupt:
+        state.status = "interrupted"
+        state.execution_status = "interrupted"
+        state.stopping_reason = "local_execution_interrupted"
+    except TimeoutError as exc:
+        state.status = "partial" if state.evidence_ledger or state.opportunities else "failed"
+        state.execution_status = (
+            "deadline_exhausted"
+            if deadline is not None and time.monotonic() >= deadline
+            else "failed"
+        )
+        state.error_category = "TimeoutError"
+        state.stopping_reason = str(exc)[:300] or "model_or_tool_timeout"
     except BudgetExceeded as exc:
         state.status = "partial"
         state.execution_status = "budget_exhausted"
         state.stopping_reason = str(exc)
     except Exception as exc:
-        state.status = "failed"
+        state.status = "partial" if state.evidence_ledger or state.opportunities else "failed"
         state.execution_status = "failed"
         state.error_category = type(exc).__name__
         state.stopping_reason = str(exc)[:300]
     finally:
-        if state.status in ("partial", "cancelled") and not state.dossiers and state.opportunities:
+        if (
+            state.status in ("partial", "cancelled", "interrupted")
+            and not state.dossiers
+            and state.opportunities
+        ):
             state.dossiers = _synthesize_partial_dossiers(state)
             state.synthesis_status = "partial"
             if state.verification_status == "not_started":

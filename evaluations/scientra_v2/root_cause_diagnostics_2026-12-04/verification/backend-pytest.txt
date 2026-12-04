@@ -1,0 +1,63 @@
+......................sssssssssssssssssssssssssssssssssssssssss.....ss.. [  9%]
+........................................................................ [ 19%]
+.....................................................................ss. [ 28%]
+....................................s..sss.............................. [ 38%]
+....................................ss....ss..ss.....s.............. [ 47%]
+....ss.sss.................................s............................ [ 57%]
+........................................................................ [ 66%]
+........................................................................ [ 76%]
+...............s........................................................ [ 86%]
+........................................................................ [ 95%]
+..........................s....                                          [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:446: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:483: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:590: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:619: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:645: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [26] tests/test_adaptive_graph_persistence.py:668: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:791: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:818: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:844: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [2] tests/test_adaptive_graph_persistence.py:869: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:902: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:934: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:952: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:978: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:1027: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:1114: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adaptive_graph_persistence.py:1132: Set SCIENTRA_TEST_DATABASE_URL to a disposable migrated PostgreSQL database
+SKIPPED [1] tests/test_adversarial_a4_a6_a9.py:730: saved r4 artifact is not available in this checkout
+SKIPPED [1] tests/test_adversarial_a4_a6_a9.py:753: saved r4 artifact is not available in this checkout
+SKIPPED [1] tests/test_cp2_direct_evidence_metric.py:17: Retained CP2-R4 corpus unavailable; set SCIENTRA_HISTORICAL_FIXTURE_ROOT
+SKIPPED [3] tests/test_cp5_replay_adversarial.py:44: Frozen CP2-R4 fixtures unavailable; set SCIENTRA_CP2_R4_FIXTURE_ROOT to the read-only fixture directory.
+SKIPPED [1] tests/test_foundation_activation_restore.py:52: frozen activation artifacts are not present in this checkout
+SKIPPED [1] tests/test_foundation_activation_restore.py:70: Retained CP4 source corpus unavailable
+SKIPPED [1] tests/test_foundation_activation_restore.py:157: frozen activation artifacts are not present in this checkout
+SKIPPED [1] tests/test_foundation_activation_restore.py:219: set SCIENTRA_TEST_DATABASE_URL to a disposable local PostgreSQL database
+SKIPPED [1] tests/test_foundation_product_blocks.py:28: Retained original AJA brochure unavailable
+SKIPPED [1] tests/test_foundation_product_blocks.py:124: Retained AJA evaluation bundle unavailable
+SKIPPED [1] tests/test_health.py:34: requires PostgreSQL
+SKIPPED [1] tests/test_knowledge_graph.py:21: Retained CP2-R4 corpus unavailable
+SKIPPED [1] tests/test_knowledge_graph.py:33: Retained CP4 corpus unavailable
+SKIPPED [1] tests/test_knowledge_graph.py:80: Retained CP2/CP4 corpus unavailable
+SKIPPED [1] tests/test_knowledge_graph.py:231: Set SCIENTRA_TEST_DATABASE_URL to a disposable database with migrations applied
+SKIPPED [1] tests/test_knowledge_graph.py:340: Set SCIENTRA_TEST_DATABASE_URL to a disposable database with migrations applied
+SKIPPED [1] tests/test_product_intelligence.py:137: Retained CP4 corpus unavailable
+SKIPPED [1] tests/test_scientific_tools.py:115: Retained CP4 corpus unavailable
+SKIPPED [1] tests/test_workflow_execution.py:487: requires disposable PostgreSQL with migrations
+683 passed, 64 skipped, 5 warnings, 4 subtests passed in 25.07s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute

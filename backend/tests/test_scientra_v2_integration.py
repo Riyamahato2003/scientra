@@ -105,7 +105,12 @@ def test_live_bootstrap_path_with_mocked_network_boundary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake_provider_request(
-        self, provider: str, operation: str, url: str, method: str, body: dict[str, Any] | None = None
+        self,
+        provider: str,
+        operation: str,
+        url: str,
+        method: str,
+        body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return {
             "results": [
@@ -338,12 +343,22 @@ def test_budget_blocks_after_over_budget_usage_and_brochure_llm_uses_budget(tmp_
     )
 
     class _FakeTransport:
-        def invoke(self, prompt: str, *, role: str) -> str:
+        def invoke(
+            self,
+            prompt: str,
+            *,
+            role: str,
+            deadline: float | None = None,
+            cancelled: Any | None = None,
+        ) -> str:
             r = budget2.reserve(len(prompt.encode()), 500, role=role)
             budget2.record_aggregate_usage(
                 [r], prompt_tokens=50, completion_tokens=50, total_tokens=100
             )
-            return '{"manufacturer": "Acme", "product_family": "X1", "models": ["X1"], "summary": "Test"}'
+            return (
+                '{"manufacturer": "Acme", "product_family": "X1", '
+                '"models": ["X1"], "summary": "Test"}'
+            )
 
     brochure = tmp_path / "Acme-X1.html"
     brochure.write_text("<html><body><h1>Acme X1</h1><p>Specs</p></body></html>", encoding="utf-8")

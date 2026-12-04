@@ -1,0 +1,49 @@
+{
+  "product_key": "prevac_sputtering",
+  "manufacturer": "PREVAC",
+  "product_family": "PREVAC-Sputtering-Systems-v1.0",
+  "models": [],
+  "brochure_path": "/Users/devayushrout/Desktop/scientra/inputs/PREVAC-Sputtering-Systems-v1.0.pdf",
+  "brochure_sha256": "3d50a4c900a2faa2a7061fdfbd940f03910934becd6414e22d35b1924105f0e4",
+  "summary": "Precision and Vacuum Technology (extracted heuristically from PREVAC-Sputtering-Systems-v1.0.pdf, 20 pages).",
+  "supported_techniques": [],
+  "materials_compatibility": [],
+  "deposition_growth_or_measurement_mechanisms": [],
+  "vacuum_requirements": [],
+  "temperature_ranges": [],
+  "sample_dimensions": [],
+  "available_sources_and_configurations": [],
+  "optional_modules": [],
+  "environmental_requirements": [],
+  "compatibility_constraints": [],
+  "technical_specifications": [],
+  "performance_limitations": [],
+  "scientific_applications": [],
+  "alternative_methods": [],
+  "addressable_experimental_problems": [],
+  "standard_capabilities": [],
+  "optional_configurations": [],
+  "custom_engineering_possibilities": [],
+  "unsupported_or_uncertain_capabilities": [],
+  "source_evidence": [],
+  "discovery_keywords": [
+    "Precision",
+    "Vacuum",
+    "Technology"
+  ],
+  "experimental_method_terms": [
+    "deposition",
+    "epitaxy",
+    "sputtering",
+    "evaporation",
+    "thin film",
+    "vacuum"
+  ],
+  "extraction_source": "brochure_heuristic",
+  "extraction_usage_status": "unknown",
+  "extraction_usage": {
+    "attempted_calls": 1,
+    "usage_status": "unknown",
+    "failure_type": "JSONDecodeError"
+  }
+}

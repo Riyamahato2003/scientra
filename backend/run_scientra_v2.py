@@ -20,8 +20,10 @@ _BACKEND_ROOT = str(Path(__file__).resolve().parent)
 if _BACKEND_ROOT not in sys.path:
     sys.path.insert(0, _BACKEND_ROOT)
 
+from app.research_harness.product_profile import ProductCapabilityProfile
 from app.scientra_v2.budget import V2ExecutionBudget
 from app.scientra_v2.coordinator import run_scientra_v2
+from app.scientra_v2.direct_transport import DirectChatCompletionsTransport
 from app.scientra_v2.hermes_adapter import (
     HermesCoordinatorModel,
     HermesSpecialistWorker,
@@ -42,6 +44,7 @@ def build_initial_state(
     out_dir: Path,
     use_llm_profile: bool,
     transport: Any | None = None,
+    deadline: float | None = None,
 ) -> ResearchStateV2:
     eval_date = datetime.now(UTC).date().isoformat()
     profile = load_product_profile(
@@ -50,6 +53,7 @@ def build_initial_state(
         cache_dir=out_dir / "profile_cache",
         use_llm=use_llm_profile,
         transport=transport,
+        deadline=deadline,
     )
     return ResearchStateV2(
         run_id=f"v2_{product_key}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}",
@@ -77,6 +81,7 @@ def bootstrap_live_v2_components(
     model: str | None = None,
     endpoint: str | None = None,
     api_key: str | None = None,
+    model_transport: str = "direct",
 ) -> dict[str, Any]:
     """Bootstrap budget, transport, coordinator, specialist, verifier, and live gateway."""
     budget = V2ExecutionBudget(
@@ -85,7 +90,20 @@ def bootstrap_live_v2_components(
         max_tokens=max_tokens,
         max_tool_calls=max_tool_calls,
     )
-    transport = _HermesTurnTransport(budget=budget, model=model, endpoint=endpoint, api_key=api_key)
+    if model_transport == "hermes":
+        transport = _HermesTurnTransport(
+            budget=budget, model=model, endpoint=endpoint, api_key=api_key
+        )
+    elif model_transport == "direct":
+        transport = DirectChatCompletionsTransport(
+            budget=budget,
+            model=model,
+            endpoint=endpoint,
+            api_key=api_key,
+            role_output_token_caps={"brochure_profile": 6000},
+        )
+    else:
+        raise ValueError("model_transport must be 'direct' or 'hermes'")
     coordinator = HermesCoordinatorModel(transport)
     specialist = HermesSpecialistWorker(transport)
     verifier = HermesVerifier(transport)
@@ -122,7 +140,10 @@ def main() -> int:
     parser.add_argument("--max-tool-calls", type=int, default=60)
     parser.add_argument("--max-wall-seconds", type=int, default=900)
     parser.add_argument("--execute-model", action="store_true")
+    parser.add_argument("--model-transport", choices=("direct", "hermes"), default="direct")
     args = parser.parse_args()
+
+    absolute_deadline = time.monotonic() + args.max_wall_seconds
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     state_path = args.out_dir / "v2_state.json"
@@ -156,6 +177,7 @@ def main() -> int:
         max_calls=args.max_calls,
         max_tokens=args.max_tokens,
         max_tool_calls=args.max_tool_calls,
+        model_transport=args.model_transport,
     )
     state = build_initial_state(
         brochure_path=args.brochure,
@@ -165,8 +187,22 @@ def main() -> int:
         out_dir=args.out_dir,
         use_llm_profile=True,
         transport=components["transport"],
+        deadline=absolute_deadline,
     )
     state_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+
+    profile = ProductCapabilityProfile.model_validate(state.manufacturer_profile)
+    if not profile.is_usable_for_research():
+        state.status = "failed"
+        state.execution_status = "product_profile_unusable"
+        state.stopping_reason = (
+            "Manufacturer product profile lacks source-backed substantive extraction; "
+            "autonomous research was not started."
+        )
+        state.error_category = "ProductProfileUnusable"
+        state_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+        print(f"V2 run not started: {state.stopping_reason}", file=sys.stderr)
+        return 2
 
     final_state = run_scientra_v2(
         state,
@@ -176,7 +212,7 @@ def main() -> int:
         verifier=components["verifier"],
         budget=components["budget"],
         state_path=state_path,
-        deadline=time.monotonic() + args.max_wall_seconds,
+        deadline=absolute_deadline,
     )
     (args.out_dir / "v2_dossiers.json").write_text(
         json.dumps(
@@ -186,8 +222,8 @@ def main() -> int:
         ),
         encoding="utf-8",
     )
-    print(f"Completed V2 run {final_state.run_id} with status={final_state.status}")
-    return 0
+    print(f"Finished V2 run {final_state.run_id} with status={final_state.status}")
+    return 130 if final_state.status == "interrupted" else 0
 
 
 if __name__ == "__main__":
