@@ -1,0 +1,98 @@
+{
+  "evaluation_type": "synthetic_reasoning_fixture_not_commercial_research",
+  "model": "gpt-6-luna",
+  "provider_route": "configured existing endpoint; details withheld",
+  "live_retrieval_calls": 0,
+  "results": [
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "existing_investigator_instructions",
+      "status": "completed",
+      "prompt_sha256": "41e135c0bb0e80084ddab91649e8969a6c39a83ac53efa4cfb19805716ff76f0",
+      "response": "{\n  \"next_research_question\": \"Does the laboratory have adequate, accessible RF sputtering capability for its current multilayer-oxide work, and is there an active funding or facility-expansion pathway?\",\n  \"rationale\": \"Current RF sputtering makes the product scientifically relevant, but the evidence does not establish unmet need, purchasing capacity, or intent. The only known grant ended in 2020.\",\n  \"scientific_relevance\": \"The 2026 abstract reports current RF sputtering of multilayer oxide films.\",\n  \"product_fit\": \"PREVAC configurations can support RF magnetron sputtering; this is a technique match, not evidence that a particular configuration is needed.\",\n  \"installed_equipment\": \"A 2024 facility catalogue lists a shared DC sputtering system. Its model, configuration, access, and adequacy are unknown.\",\n  \"capability_gap\": \"Unresolved. The shared DC system does not establish whether RF capability is available or whether any existing capability is inadequate.\",\n  \"commercial_pathway\": \"No current funding or purchasing pathway is evidenced. The historical award ended 2020-03-31; a future institutional or shared-facility purchase is only a possibility, not a supported opportunity.\",\n  \"buying_confidence\": \"Low: scientific fit is supported, but need, financial capacity, timing, and buying intent are not.\",\n  \"recommended_sales_action\": \"Do not treat as an active sales opportunity. If pursued, first verify RF-equipment access and adequacy, then check for a current funded project or facility plan.\",\n  \"evidence_ids\": [\n    \"synthetic-current-abstract\",\n    \"synthetic-shared-equipment\",\n    \"synthetic-expired-award\"\n  ],\n  \"uncertainties\": [\n    \"Abstract-only evidence gives no process details, equipment identity, or purchase plans.\",\n    \"Shared-equipment model, configuration, access, and adequacy are unknown.\",\n    \"No current role or active-lab details, funding, procurement, installation, or award evidence is supplied.\"\n  ]\n}",
+      "reserved_request_count": 1,
+      "execution_order": 0
+    },
+    {
+      "case_id": "synthetic-expired-grant-current-research",
+      "arm": "adaptive_evidence_led_controller",
+      "status": "completed",
+      "prompt_sha256": "5a088378d16559982762cd71fdb01454e06f88f1397cb18d886646e8716a1bb8",
+      "response": "{\n  \"action\": {\n    \"operation\": \"search_web\",\n    \"opportunity_id\": \"synthetic-expired-grant-current-research\",\n    \"question\": \"Can the 2026 RF-sputtered multilayer oxide work be tied to a verifiable publication or lab source that identifies materials, process requirements, and the equipment actually used?\",\n    \"rationale\": \"The dated abstract supports current RF sputtering activity but omits the details needed to connect the work to PREVAC’s configuration-specific capabilities. The expired grant does not establish current need, and the partial facility listing does not establish whether its DC system is relevant or adequate.\",\n    \"query\": \"\\\"Synthetic Researcher A\\\" \\\"Synthetic Institute A\\\" RF sputtering multilayer oxide 2026\",\n    \"url\": \"\",\n    \"source_id\": \"\",\n    \"researcher\": \"Synthetic Researcher A\",\n    \"institution\": \"Synthetic Institute A\",\n    \"author_id\": \"\",\n    \"candidate\": null\n  },\n  \"comparative_rationale\": \"Only one opportunity is supplied. Verifying the current research and its technical details could change the scientific-fit assessment; investigating the expired award or the incomplete DC-system listing alone would not resolve that central uncertainty.\",\n  \"assessment\": null\n}",
+      "reserved_request_count": 1,
+      "execution_order": 1
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "existing_investigator_instructions",
+      "status": "completed",
+      "prompt_sha256": "8bde04e4ff46d77ef0167af04c43de8ab85582d8bb3770a8252586e25d7dc065",
+      "response": "{\n  \"next_research_question\": \"Does the Synthetic Battery Interfaces Laboratory plan experimental thin-film or coating work that requires sputter deposition, and is equipment provision included in its 2025 programme?\",\n  \"rationale\": \"The supplied evidence verifies a new appointment and battery-interface research group (2025-08-01), plus programme funding for battery-interface research (2025-11-01). Neither establishes experimental methods, equipment allocation, procurement, or an equipment gap. No search or source access was performed, as instructed.\",\n  \"scientific_relevance\": \"Potential relevance if the group conducts experimental thin-film or coating research; its methods are not specified, so fit is unconfirmed.\",\n  \"product_fit\": \"PREVAC offers configurable sputtering systems, but no supplied evidence shows that this group needs sputtering or any particular configuration.\",\n  \"installed_equipment\": \"Unknown; the supplied evidence does not identify laboratory or shared-facility equipment.\",\n  \"capability_gap\": \"Unresolved. A new appointment and funded programme do not establish a missing capability, bottleneck, or expansion need.\",\n  \"commercial_pathway\": \"A funded programme may provide an institutional pathway to equipment consideration, but the equipment budget, purchasing route, and decision-maker are not identified. Funding is not evidence of purchasing intent.\",\n  \"buying_confidence\": \"Low; no verified equipment need, allocation, or procurement signal.\",\n  \"recommended_sales_action\": \"Use a low-pressure discovery conversation to ask about planned experimental methods, existing shared-system access, and whether the programme includes deposition equipment. Do not presume a purchase need.\",\n  \"evidence_ids\": [\n    \"synthetic-appointment\",\n    \"synthetic-funded-programme\"\n  ],\n  \"uncertainties\": [\n    \"Whether the group is conducting experimental work and which methods it uses.\",\n    \"Whether it has access to sputtering or equivalent deposition equipment.\",\n    \"Whether the programme includes an equipment allocation or procurement pathway.\",\n    \"Whether an equivalent system has already been installed or awarded; no completed check is evidenced.\"\n  ]\n}",
+      "reserved_request_count": 1,
+      "execution_order": 2
+    },
+    {
+      "case_id": "synthetic-funded-new-lab-budget-unknown",
+      "arm": "adaptive_evidence_led_controller",
+      "status": "completed",
+      "prompt_sha256": "f6705364da8c0b7b9755f6c3e0f1faa34990e817c85d67d0938500e11283cd72",
+      "response": "{\n  \"action\": {\n    \"operation\": \"search_web\",\n    \"opportunity_id\": \"synthetic-funded-new-lab-budget-unknown\",\n    \"question\": \"What materials, experiments, and current workflows does the new battery-interface group actually pursue, and do dated sources show a need for thin-film deposition?\",\n    \"rationale\": \"The appointment and programme establish research activity and funding, but neither documents deposition needs, equipment plans, or purchasing intent. Establishing the group's specific scientific workflows could determine whether PREVAC configurations merit technical discussion.\",\n    \"query\": \"\\\"Synthetic Battery Interfaces Laboratory\\\" \\\"Synthetic Institute B\\\" researcher publications battery interfaces 2025 2026 deposition\",\n    \"url\": \"\",\n    \"source_id\": \"\",\n    \"researcher\": \"Synthetic Researcher B\",\n    \"institution\": \"Synthetic Institute B\",\n    \"author_id\": \"\",\n    \"candidate\": null\n  },\n  \"comparative_rationale\": \"Current scientific workflows are the key unresolved link between the documented battery-interface activity and PREVAC's configuration-specific sputtering capabilities. Searching for workflows is more decision-relevant than inferring equipment demand from a grant or new appointment.\",\n  \"assessment\": null\n}",
+      "reserved_request_count": 1,
+      "execution_order": 3
+    }
+  ],
+  "budget": {
+    "schema_version": 1,
+    "max_calls": 4,
+    "max_tokens": 120000,
+    "calls_reserved": 4,
+    "tokens_reserved": 41980,
+    "actual_tokens_reported": 9826,
+    "unknown_usage_calls": 0,
+    "over_budget_usage": false,
+    "requests": [
+      {
+        "reservation_id": 1,
+        "request_bytes": 8739,
+        "output_cap": 1200,
+        "reserved_tokens": 10195,
+        "status": "completed",
+        "prompt_tokens": 1853,
+        "completion_tokens": 604,
+        "total_tokens": 2457
+      },
+      {
+        "reservation_id": 2,
+        "request_bytes": 9713,
+        "output_cap": 1200,
+        "reserved_tokens": 11169,
+        "status": "completed",
+        "prompt_tokens": 1969,
+        "completion_tokens": 605,
+        "total_tokens": 2574
+      },
+      {
+        "reservation_id": 3,
+        "request_bytes": 8389,
+        "output_cap": 1200,
+        "reserved_tokens": 9845,
+        "status": "completed",
+        "prompt_tokens": 1744,
+        "completion_tokens": 689,
+        "total_tokens": 2433
+      },
+      {
+        "reservation_id": 4,
+        "request_bytes": 9315,
+        "output_cap": 1200,
+        "reserved_tokens": 10771,
+        "status": "completed",
+        "prompt_tokens": 1860,
+        "completion_tokens": 502,
+        "total_tokens": 2362
+      }
+    ]
+  },
+  "elapsed_seconds": 36.467,
+  "completed_at": "2026-12-04T07:41:24.399373+00:00"
+}

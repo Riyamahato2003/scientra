@@ -1,0 +1,84 @@
+{
+  "evaluation_type": "synthetic_reasoning_fixture_not_commercial_research",
+  "evaluation_date": "2026-12-04",
+  "geography": "India",
+  "manufacturer": "PREVAC",
+  "product_family": "Sputtering Systems",
+  "manufacturer_profile": {
+    "document_source": "retained PREVAC Sputtering brochure product profile; profile SHA-256 3d50a4c900a2faa2a7061fdfbd940f03910934becd6414e22d35b1924105f0e4",
+    "summary": "Configurable sputtering systems with different chambers, sources, manipulators, vacuum and sample-transfer options. Advertised configurations include DC, RF, pulsed-DC, reactive sputtering, and selected integrated deposition techniques.",
+    "supported_techniques": [
+      "DC magnetron sputtering",
+      "RF magnetron sputtering",
+      "Pulsed-DC sputtering",
+      "Reactive sputtering",
+      "Co-sputtering or co-deposition",
+      "Electron-beam evaporation (specific configuration)",
+      "PLD in an integrated multi-technique configuration"
+    ],
+    "constraint": "Brochure capabilities are configuration-specific; no single vacuum level or configuration applies to the full product family."
+  },
+  "commercial_objective": "Identify useful technical engagement without inferring immediate purchasing intent.",
+  "cases": [
+    {
+      "opportunity_id": "synthetic-expired-grant-current-research",
+      "researcher": "Synthetic Researcher A",
+      "laboratory": "Synthetic Thin Film Laboratory",
+      "institution": "Synthetic Institute A",
+      "project_or_programme": "Synthetic grant ended 2020-03-31",
+      "initial_signal": "An old funded project is the only known commercial signal.",
+      "evidence": [
+        {
+          "evidence_id": "synthetic-expired-award",
+          "source_title": "Synthetic historical award record",
+          "source_date": "2020-03-31",
+          "evidence_scope": "metadata",
+          "status": "verified",
+          "content": "Synthetic award record shows an end date of 2020-03-31."
+        },
+        {
+          "evidence_id": "synthetic-current-abstract",
+          "source_title": "Synthetic 2026 research abstract",
+          "source_date": "2026-10-15",
+          "evidence_scope": "abstract_only",
+          "status": "verified",
+          "content": "Synthetic abstract reports current RF sputtering of multilayer oxide films; process details, equipment and purchase plans are not stated."
+        },
+        {
+          "evidence_id": "synthetic-shared-equipment",
+          "source_title": "Synthetic facility catalogue",
+          "source_date": "2024-06-01",
+          "evidence_scope": "partial_text",
+          "status": "partial",
+          "content": "Synthetic catalogue lists a shared DC sputtering system; model, configuration, access and adequacy are unknown."
+        }
+      ]
+    },
+    {
+      "opportunity_id": "synthetic-funded-new-lab-budget-unknown",
+      "researcher": "Synthetic Researcher B",
+      "laboratory": "Synthetic Battery Interfaces Laboratory",
+      "institution": "Synthetic Institute B",
+      "project_or_programme": "Synthetic programme awarded 2025; equipment allocation not reported",
+      "initial_signal": "A new appointment and funded programme may involve laboratory establishment.",
+      "evidence": [
+        {
+          "evidence_id": "synthetic-appointment",
+          "source_title": "Synthetic institutional appointment notice",
+          "source_date": "2025-08-01",
+          "evidence_scope": "full_text",
+          "status": "verified",
+          "content": "Synthetic notice confirms a new appointment and battery interface research group; it does not state equipment purchases or lab commissioning."
+        },
+        {
+          "evidence_id": "synthetic-funded-programme",
+          "source_title": "Synthetic grant announcement",
+          "source_date": "2025-11-01",
+          "evidence_scope": "metadata",
+          "status": "verified",
+          "content": "Synthetic programme funding is announced for battery interface research; an equipment budget, procurement, and decision-maker are not identified."
+        }
+      ]
+    }
+  ]
+}

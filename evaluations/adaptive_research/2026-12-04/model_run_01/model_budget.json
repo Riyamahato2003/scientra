@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "max_calls": 4,
+  "max_tokens": 120000,
+  "calls_reserved": 4,
+  "tokens_reserved": 41980,
+  "actual_tokens_reported": 9826,
+  "unknown_usage_calls": 0,
+  "over_budget_usage": false,
+  "requests": [
+    {
+      "reservation_id": 1,
+      "request_bytes": 8739,
+      "output_cap": 1200,
+      "reserved_tokens": 10195,
+      "status": "completed",
+      "prompt_tokens": 1853,
+      "completion_tokens": 604,
+      "total_tokens": 2457
+    },
+    {
+      "reservation_id": 2,
+      "request_bytes": 9713,
+      "output_cap": 1200,
+      "reserved_tokens": 11169,
+      "status": "completed",
+      "prompt_tokens": 1969,
+      "completion_tokens": 605,
+      "total_tokens": 2574
+    },
+    {
+      "reservation_id": 3,
+      "request_bytes": 8389,
+      "output_cap": 1200,
+      "reserved_tokens": 9845,
+      "status": "completed",
+      "prompt_tokens": 1744,
+      "completion_tokens": 689,
+      "total_tokens": 2433
+    },
+    {
+      "reservation_id": 4,
+      "request_bytes": 9315,
+      "output_cap": 1200,
+      "reserved_tokens": 10771,
+      "status": "completed",
+      "prompt_tokens": 1860,
+      "completion_tokens": 502,
+      "total_tokens": 2362
+    }
+  ]
+}

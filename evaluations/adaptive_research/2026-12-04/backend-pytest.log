@@ -1,0 +1,25 @@
+......................sssssssssssssssssssssssssssssssssssssssss.....ss.. [ 10%]
+........................................................................ [ 20%]
+.....................................................................ss. [ 30%]
+....................................s..sss.............................. [ 41%]
+....................................ss....ss..ss.....s.............. [ 50%]
+....ss.sss.................................s............................ [ 61%]
+........................................................................ [ 71%]
+........................................................................ [ 81%]
+...............s........................................................ [ 92%]
+...................................................s....                 [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+636 passed, 64 skipped, 5 warnings, 4 subtests passed in 9.10s
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
