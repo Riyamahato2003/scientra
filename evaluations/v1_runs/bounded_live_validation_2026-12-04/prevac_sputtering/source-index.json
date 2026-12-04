@@ -1,0 +1,105 @@
+{
+  "generated_from": "observations.json",
+  "source_snapshots_included": false,
+  "observations": [
+    {
+      "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+      "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:54:45.574115+00:00",
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "dimension": "role_activity",
+      "status": "supported",
+      "summary": "IIT Mandi faculty profile identifies Ajay Soni as Professor in the School of Physical Sciences.",
+      "quote": "Professor, School of Physical Sciences\nIndian Institute of Technology Mandi"
+    },
+    {
+      "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+      "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:54:45.574115+00:00",
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "dimension": "scientific_fit",
+      "status": "partial",
+      "summary": "Profile research interests establish thermoelectric and layered-material focus; do not by themselves document sputter process requirements.",
+      "quote": "Thermoelectric and Optoelectronic Materials\nCharge Transport in Layered 2D Materials"
+    },
+    {
+      "source_id": "source:4d16f70f9909e67a548ea1e003a89f9099a633441071006b0812c539d554738e",
+      "source_url": "https://sric.iitmandi.ac.in/projects",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:54:47.483621+00:00",
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "dimension": "funding",
+      "status": "supported",
+      "summary": "SRIC records grant project title, PI, participating schools, amount and dates; title does not earmark deposition equipment.",
+      "quote": "Development of ductile nanostructures for flexible thermoelectric generator for wearable electronics\nANRF\nProf. Ajay Soni\nSPS & SCS\n90,56,160.00\n3 years\n21.03.26\n20.03.29"
+    },
+    {
+      "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+      "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:54:48.976253+00:00",
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "dimension": "equipment_compatibility",
+      "status": "supported",
+      "summary": "IIT Mandi C4DFED publicly offers a sputtering deposition service with DC/RF power and Ar/N2/O2 options, indicating existing institutional access but not its exact configuration or project group's access.",
+      "quote": "Power:\n□ DC\n□ RF\nc. Gas:\n□ Argon: ___sccm\n□ Nitrogen: __sccm\n□ Oxygen: __sccm"
+    },
+    {
+      "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+      "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:54:48.976253+00:00",
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "dimension": "disqualifying_evidence",
+      "status": "supported",
+      "summary": "Facility service is mediated by operators for users; this is a possible control/access constraint, not proof that the PI lacks internal access or needs a dedicated system.",
+      "quote": "External users will not be allowed to handle instruments under any circumstances"
+    },
+    {
+      "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+      "source_url": "https://iitg.ac.in/pamu/research.html",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:56:44.428268+00:00",
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "dimension": "scientific_fit",
+      "status": "supported",
+      "summary": "Research page documents DC and RF magnetron sputtering as existing experimental technique.",
+      "quote": "Physical vapour deposition of metallic and oxide thin films using direct-current and radio-frequency magnetron sputtering systems for"
+    },
+    {
+      "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+      "source_url": "https://iitg.ac.in/pamu/research.html",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:56:44.428268+00:00",
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "dimension": "funding",
+      "status": "contradicted",
+      "summary": "Seed framed the BRNS project as ongoing; current official researcher page says completed in March 2020.",
+      "quote": "Development of Pill Box Type RF Window Based on AlN Ceramics for 3.7 GHz\nBRNS\n35.75\n01/04/2018 – 31/03/2020\nCompleted"
+    },
+    {
+      "source_id": "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+      "source_url": "https://iitg.ac.in/nano/cfn/facilities4.html",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:56:47.833766+00:00",
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "dimension": "equipment_compatibility",
+      "status": "supported",
+      "summary": "Centre for Nanotechnology facility list documents QPREP400 RF magnetron sputtering facility with Pamu as faculty in-charge (jointly listed).",
+      "quote": "RF Magetron Sputtering\nModel: QPREP400"
+    },
+    {
+      "source_id": "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830",
+      "source_url": "https://iitg.ac.in/iitg_archive_tenders?archive=eVdvMCt2b25qK1Jrcm91RlcvbXVMdz09",
+      "source_route": "direct_public_source",
+      "retrieved_at": "2026-12-04T04:56:49.276139+00:00",
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "dimension": "disqualifying_evidence",
+      "status": "partial",
+      "summary": "Historical 2025 tender is for Department of Physics; no award evidence was established and it is not tied to Pamu's BRNS project.",
+      "quote": "Notice inviting quotation for supply and installation of RF-DC UHV Compatible Sputtering system for the Department of Physics, IIT Guwahati as per details mentioned below has been published in E-Procurement Portal."
+    }
+  ]
+}

@@ -1,0 +1,447 @@
+[
+  {
+    "rank": 1,
+    "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+    "score": 26,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "identified research programme",
+      "source has a reported date",
+      "screen scientific_fit: moderate (+3)",
+      "screen research_recency: current_2y (+4)",
+      "screen new_programme: verified (+5)",
+      "screen financial_pathway: awarded_funding (+3)",
+      "screen investigation_value: medium (+1)"
+    ],
+    "decision": "promoted_for_targeted_investigation",
+    "decision_reason": "The supplied profile and current research context make experimental quantum/materials work plausible, so there is no affirmative basis to reject. The search found an ANRF Advanced Research Grant (2025–2028; INR 90,56,160) on the faculty profile and a 2026 paper snippet acknowledging that grant, but the author-publication lookup could not resolve Ajay Soni confidently. Neither the grant nor available papers establish a sputtering purchase, equipment gap, or buying intent. One bounded follow-up could clarify the grant’s scope or facilities, but the evidence so far is limited."
+  },
+  {
+    "rank": 2,
+    "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+    "score": 21,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date",
+      "screen scientific_fit: moderate (+3)",
+      "screen new_programme: suggested (+2)",
+      "screen financial_pathway: awarded_funding (+3)",
+      "screen source_quality: primary (+3)",
+      "screen investigation_value: medium (+1)"
+    ],
+    "decision": "promoted_for_targeted_investigation",
+    "decision_reason": "The supplied researcher profile reports DC/RF sputtering experience, and the BRNS-funded AlN RF-window programme is plausibly aligned with thin-film deposition. The evidence does not show that this project needs a sputtering system or intends to buy one; no supplied paper records establish further method or product-specific relevance."
+  },
+  {
+    "rank": 3,
+    "opportunity_id": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+    "score": 18,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date",
+      "screen scientific_fit: strong (+5)",
+      "screen new_programme: suggested (+2)",
+      "screen lab_development: suggested (+2)",
+      "screen existing_equipment: adequate (-4)",
+      "screen financial_pathway: awarded_funding (+3)",
+      "screen investigation_value: medium (+1)"
+    ],
+    "decision": "deferred_for_bounded_investigation_capacity",
+    "decision_reason": "The supplied and surfaced evidence supports experimental thin-film research relevant to sputtering: the lab identifies sputtering as a core method and reports CEFIPRA-supported complex oxide/nitride work. However, the lab also reports operational DC/RF sputtering equipment, and there is no verified procurement signal. The author search did not resolve Anand Das at IISc, so attribution should be treated cautiously; no product-specific need or buying intent is established."
+  },
+  {
+    "rank": 4,
+    "opportunity_id": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+    "score": 14,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "identified research programme",
+      "source has a reported date",
+      "screen scientific_fit: moderate (+3)",
+      "screen investigation_value: medium (+1)"
+    ],
+    "decision": "deferred_for_bounded_investigation_capacity",
+    "decision_reason": "IIT (BHU)’s profile identifies Sanjay Singh as an Associate Professor leading research in quantum and advanced functional materials, including quantum materials, magnetism, and topological materials. This supports plausible scientific alignment, but does not establish sputtering use or equipment demand. The author-publication search could not verify his identity in OpenAlex; no source-matched paper records were supplied. No verified funding or procurement signal surfaced, so further investigation may help establish commercial relevance but buying intent remains unknown."
+  },
+  {
+    "rank": 5,
+    "opportunity_id": "dr_debanjan_polley_bits_pilani_hyderabad_campus__anrf_funded_project_anrf_ecrg_20",
+    "score": 9,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 7,
+    "opportunity_id": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore__all_solid_state_lithium_ion_batt",
+    "score": 9,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 9,
+    "opportunity_id": "geetha_priyadarshini_b_psg_institute_of_advanced_studies__process_structure_performance_ma",
+    "score": 9,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 11,
+    "opportunity_id": "jaivardhan_sinha_srm_institute_of_science_and_technology__anrf_funded_project_role_of_inte",
+    "score": 9,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 13,
+    "opportunity_id": "k_senthilkumar_national_institute_of_technology_meghalaya__dst_fist_project_fabrication_of_",
+    "score": 8,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "identified research programme",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 15,
+    "opportunity_id": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi__national_quantum_mission_quantum",
+    "score": 8,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "identified research programme",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 17,
+    "opportunity_id": "dr_sitaram_dash_vellore_institute_of_technology__brns_rrcat_regular_research_proj",
+    "score": 7,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 19,
+    "opportunity_id": "dr_umasankar_v_vellore_institute_of_technology_chennai__brns_funded_development_of_tungs",
+    "score": 7,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 21,
+    "opportunity_id": "mohit_saraf_srm_institute_of_science_and_technology__anrf_advanced_research_grant_und",
+    "score": 7,
+    "reasons": [
+      "potential funding or mission signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 23,
+    "opportunity_id": "monika_tomar_university_of_delhi__rf_sputtered_moo3_thin_film_matr",
+    "score": 7,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "identified research programme",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 25,
+    "opportunity_id": "prabhat_kumar_ugc_dae_consortium_for_scientific_research__co_sputtered_fe_c_thin_films_and",
+    "score": 7,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "identified research programme",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 27,
+    "opportunity_id": "prof_ramesh_chandra_indian_institute_of_technology_roorkee__development_of_gan_on_diamond_he",
+    "score": 7,
+    "reasons": [
+      "dated programme or laboratory formation signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 29,
+    "opportunity_id": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met__senior_project_associate_i_posit",
+    "score": 7,
+    "reasons": [
+      "dated programme or laboratory formation signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 31,
+    "opportunity_id": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met__project_th_sp_087_sponsored_by_m",
+    "score": 7,
+    "reasons": [
+      "dated programme or laboratory formation signal",
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 33,
+    "opportunity_id": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no__sputtered_zn_o_s_thin_films_for_",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 35,
+    "opportunity_id": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru__cleanroom_plan_for_200_mm_compat",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 37,
+    "opportunity_id": "not_identified_in_available_sources_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 39,
+    "opportunity_id": "parashurama_salunkhe_manipal_academy_of_higher_education__reactive_dc_magnetron_sputtering",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 41,
+    "opportunity_id": "somnath_ladhane_savitribai_phule_pune_university__rf_magnetron_sputtering_of_mos2_",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 43,
+    "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_bhilai__tender_iitbh_goods_msme_2026_27_",
+    "score": 6,
+    "reasons": [
+      "product-adjacent experimental method",
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 45,
+    "opportunity_id": "not_specified_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+    "score": 4,
+    "reasons": [
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 47,
+    "opportunity_id": "susmita_basak_indian_institute_of_technology_bombay__sputtered_nio_hole_transport_lay",
+    "score": 4,
+    "reasons": [
+      "product-adjacent experimental method",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "rank": 49,
+    "opportunity_id": "not_specified_indian_institute_of_science__planned_200_mm_compatible_semico",
+    "score": 3,
+    "reasons": [
+      "equipment or infrastructure change signal",
+      "source has a reported date"
+    ],
+    "decision": "deferred_for_bounded_capacity",
+    "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+  },
+  {
+    "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+    "decision": "consolidated_into_opportunity",
+    "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+    "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+    "associated_researchers_preserved": [
+      {
+        "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+        "researcher_name": "Not specified",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Not specified",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+        "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ]
+      },
+      {
+        "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+        "researcher_name": "Mukesh Kumar",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Functional and Renewable Energy Materials Laboratory",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Strong match: the group’s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+          "https://iitrpr.ac.in/mkumar/facilities.html",
+          "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+        ]
+      },
+      {
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+        "researcher_name": "Unidentified technical contact",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ]
+      }
+    ]
+  },
+  {
+    "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+    "decision": "consolidated_into_opportunity",
+    "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+    "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+    "associated_researchers_preserved": [
+      {
+        "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+        "researcher_name": "Not specified",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Not specified",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+        "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ]
+      },
+      {
+        "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+        "researcher_name": "Mukesh Kumar",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Functional and Renewable Energy Materials Laboratory",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Strong match: the group’s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+          "https://iitrpr.ac.in/mkumar/facilities.html",
+          "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+        ]
+      },
+      {
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+        "researcher_name": "Unidentified technical contact",
+        "researcher_identity_status": "candidate_name_unverified",
+        "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+        "institution": "Indian Institute of Technology Ropar",
+        "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+        "source_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ]
+      }
+    ]
+  }
+]

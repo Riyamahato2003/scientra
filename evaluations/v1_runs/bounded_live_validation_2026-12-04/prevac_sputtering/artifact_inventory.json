@@ -1,0 +1,38 @@
+{
+  "run_directory": "evaluations/v1_runs/bounded_live_validation_2026-12-04/prevac_sputtering",
+  "files": [
+    "run_manifest.json",
+    "supervisor_result.json",
+    "preflight_setup_failure.json",
+    "supervisor_events.jsonl",
+    "planner_result.json",
+    "planner_trace.json",
+    "product_profile.json",
+    "pipeline_report.json",
+    "waterfall_decisions.json",
+    "dossiers.json",
+    "observations.json",
+    "decision_journal.json",
+    "resource_ledger.json",
+    "tasks.json",
+    "source-index.json",
+    "provider-events-sanitized.jsonl",
+    "campaign_supervisor.py",
+    "workers/ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202.investigate.result.json",
+    "workers/ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202.screen.result.json",
+    "workers/anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_.screen.result.json",
+    "workers/dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_.investigate.result.json",
+    "workers/dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_.screen.result.json",
+    "workers/dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_.validate.result.json",
+    "workers/sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_.screen.result.json",
+    "candidate-waterfall-complete.json"
+  ],
+  "excluded_local_only": [
+    "journal/events.jsonl (provider account financial fields)",
+    "journal/sources/* (full fetched HTML/PDF snapshots)",
+    "*.lock",
+    "campaign.raw.log",
+    "inputs/*"
+  ],
+  "note": "Sanitized, credential-screened list. Provider financial/credential fields, email addresses and full fetched web_source bodies are removed from the derivative; full snapshots and the account-bearing raw event stream remain local. Verify an observation excerpt against its public-source locator."
+}

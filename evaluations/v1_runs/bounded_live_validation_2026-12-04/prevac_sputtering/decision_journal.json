@@ -1,0 +1,81 @@
+{
+  "updated_at": "2026-12-04T04:57:24.633432+00:00",
+  "decisions": [
+    {
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "step_index": 1,
+      "evidence_obtained": "OpenAlex author lookup for Ajay Soni at IIT Mandi returned author_unresolved; identity status ambiguous with multiple tied candidates at the same institution and no works.",
+      "outstanding_uncertainty": "Author identity and whether this researcher has a sputtering-relevant publication record are unresolved.",
+      "selected_follow_up_question": "Can primary IIT Mandi sources establish the researcher's role, grant scope, relevant lab process, and existing deposition access?",
+      "tool_used": "scientra_search_author_publications",
+      "search_objective": "Resolve named researcher's publication identity and obtain product-relevant works before general web research.",
+      "source_references": [],
+      "outcome": "unresolved",
+      "resulting_decision": "continue",
+      "rationale": "Attribution must stop unless primary sources disambiguate identity.",
+      "recorded_at": "2026-12-04T04:54:35.772739+00:00"
+    },
+    {
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "step_index": 2,
+      "evidence_obtained": "Primary IIT Mandi faculty profile establishes Ajay Soni's professor role and thermoelectric/layered materials research; SRIC lists the ANRF project as ductile nanostructures for flexible thermoelectric generators, INR 90,56,160 over 21 March 2026\u201320 March 2029. A C4DFED requisition form confirms institutional sputtering service with DC/RF and Ar/N2/O2 options, but says external users may not handle equipment.",
+      "outstanding_uncertainty": "No grant budget line or evidence that Ajay Soni's group lacks access to adequate sputtering. Public facility access could be service-based and is not mapped to the grant team; exact system geometry, sources, temperature, throughput and materials compatibility are not stated. OpenAlex identity remains ambiguous.",
+      "selected_follow_up_question": "Does the project's stated nanostructure growth method need capabilities absent in shared DC/RF sputtering, or does the grant explicitly fund deposition equipment?",
+      "tool_used": "scientra_fetch_source + scientra_read_source + scientra_web_search",
+      "search_objective": "Assess whether this specific funded project creates an incremental sputtering need despite existing IIT Mandi facility service.",
+      "source_references": [],
+      "outcome": "supported",
+      "resulting_decision": "continue",
+      "rationale": "The project gives a product-adjacent nanostructured thermoelectric application and active multi-year funding, but institutional sputtering access is already documented. No dedicated system opportunity should be asserted without verifying unmet requirements and grant equipment allocation.",
+      "recorded_at": "2026-12-04T04:55:15.681416+00:00"
+    },
+    {
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "step_index": 1,
+      "evidence_obtained": "OpenAlex author resolution for Dr. D. Pamu at IIT Guwahati returned author_unresolved with no candidates; no works can be attributed.",
+      "outstanding_uncertainty": "Whether the researcher\u2019s listed ongoing BRNS project and RF sputtering activity imply a specific deposition need, equipment gap, or procurement timing.",
+      "selected_follow_up_question": "Can the supplied IITG researcher page establish project scope, role, existing facilities, or contact details?",
+      "tool_used": "scientra_search_author_publications",
+      "search_objective": "Resolve identity and retrieve verified author publications relevant to sputtering profile",
+      "source_references": [],
+      "outcome": "unresolved",
+      "resulting_decision": "continue",
+      "rationale": "Follow the required named-author retrieval first; identity remained unresolved, so no publication attribution is permissible.",
+      "recorded_at": "2026-12-04T04:56:23.485525+00:00"
+    },
+    {
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "step_index": 2,
+      "evidence_obtained": "Official IITG researcher page confirms DC/RF magnetron sputtering methods, but lists the BRNS AlN RF window project as completed 2018\u20132020, not ongoing. IITG Centre for Nanotechnology lists an RF magnetron sputtering QPREP400 with Dr. D. Pamu as a faculty in-charge; a separate Physics RF-DC UHV system solicitation had an Aug. 4, 2025 deadline.",
+      "outstanding_uncertainty": "Whether any current research programme has a distinct unmet deposition requirement, whether the 2025 tender resulted in purchase, and whether existing facilities are accessible/sufficient for the candidate's workflow.",
+      "selected_follow_up_question": "No further lookup: after two targeted checks the principal gap and timing questions remain unanswered; retain only as a low-priority exploratory lead pending direct confirmation.",
+      "tool_used": "scientra_read_source",
+      "search_objective": "Check documented existing equivalent equipment, grant status and relevant procurement disqualifiers",
+      "source_references": [
+        "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+        "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+        "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+      ],
+      "outcome": "contradicted",
+      "resulting_decision": "deprioritize",
+      "rationale": "Evidence eliminates this specific completed BRNS grant as a near-term trigger and documents equivalent existing sputtering capability; do not infer buying demand from scientific fit or a different department's historical tender.",
+      "recorded_at": "2026-12-04T04:57:10.827266+00:00"
+    },
+    {
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "step_index": 3,
+      "evidence_obtained": "Follow-up search verified the 2025 RF-DC UHV sputtering notice was a Department of Physics procurement, not linked to Pamu's completed BRNS award or his listed programme; no award/installation result was found in the checked sources.",
+      "outstanding_uncertainty": "Whether the Physics tender was awarded and whether a genuinely new configuration is needed for any active Pamu project; no evidence connects either to the candidate opportunity.",
+      "selected_follow_up_question": "Close with low-priority disposition and recommend direct discovery to confirm current active project and any configuration-specific unmet need.",
+      "tool_used": "scientra_web_search",
+      "search_objective": "Clarify whether historical institute RF-DC sputtering tender represents candidate-specific buying demand or completed procurement",
+      "source_references": [
+        "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+      ],
+      "outcome": "unresolved",
+      "resulting_decision": "deprioritize",
+      "rationale": "The candidate-specific buying-timing question remains unsupported; further broad checks are not justified after the existing-equipment and grant-status contradictions.",
+      "recorded_at": "2026-12-04T04:57:24.632899+00:00"
+    }
+  ]
+}

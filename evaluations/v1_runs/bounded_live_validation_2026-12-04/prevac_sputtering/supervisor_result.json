@@ -1,0 +1,15 @@
+{
+  "status": "completed",
+  "reason": "process_exit",
+  "exit_status": 0,
+  "started_at_utc": "2026-12-04T04:46:13.369290+00:00",
+  "finished_at_utc": "2026-12-04T05:01:01.797445+00:00",
+  "elapsed_seconds": 888.46,
+  "resource_ledger_totals": {
+    "model_calls": 83,
+    "total_tokens": 749268,
+    "unknown_usage_calls": 1,
+    "failed_calls": 4
+  },
+  "raw_log": "/Users/devayushrout/Desktop/scientra/evaluations/v1_runs/bounded_live_validation_2026-12-04/prevac_sputtering/campaign.raw.log"
+}

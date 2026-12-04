@@ -1,0 +1,89 @@
+{
+  "updated_at": "2026-12-04T04:57:44.607773+00:00",
+  "tasks": {
+    "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202": {
+      "candidate_key": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "name": "Ajay Soni",
+      "institution": "Indian Institute of Technology Mandi",
+      "priority": "normal",
+      "status": "incomplete",
+      "attempts": 2,
+      "api_calls": 17,
+      "total_tokens": 190281,
+      "prompt_tokens": 185053,
+      "completion_tokens": 5228,
+      "elapsed_s": 139.63,
+      "stop_reason": "max_iterations",
+      "error": null,
+      "started_at": "2026-12-04T04:54:05.773469+00:00",
+      "stage_status": {
+        "screen": "completed",
+        "investigate": "incomplete"
+      },
+      "completed_at": "2026-12-04T04:56:02.013012+00:00",
+      "finalization_status": "synthesized_partial"
+    },
+    "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_": {
+      "candidate_key": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+      "name": "Sanjay Singh",
+      "institution": "Indian Institute of Technology (BHU), Varanasi",
+      "priority": "normal",
+      "status": "pending",
+      "attempts": 1,
+      "api_calls": 4,
+      "total_tokens": 20203,
+      "prompt_tokens": 19889,
+      "completion_tokens": 314,
+      "elapsed_s": 23.97,
+      "stop_reason": "screen_structured_response",
+      "error": null,
+      "started_at": "2026-12-04T04:52:55.325012+00:00",
+      "stage_status": {
+        "screen": "completed"
+      },
+      "completed_at": "2026-12-04T04:53:19.302346+00:00"
+    },
+    "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_": {
+      "candidate_key": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+      "name": "Anand Das",
+      "institution": "Indian Institute of Science (IISc), Materials Research Centre",
+      "priority": "normal",
+      "status": "pending",
+      "attempts": 1,
+      "api_calls": 4,
+      "total_tokens": 20515,
+      "prompt_tokens": 20230,
+      "completion_tokens": 285,
+      "elapsed_s": 25.79,
+      "stop_reason": "screen_structured_response",
+      "error": null,
+      "started_at": "2026-12-04T04:53:19.303957+00:00",
+      "stage_status": {
+        "screen": "completed"
+      },
+      "completed_at": "2026-12-04T04:53:45.102939+00:00"
+    },
+    "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_": {
+      "candidate_key": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "name": "Dr. D. Pamu",
+      "institution": "Indian Institute of Technology Guwahati",
+      "priority": "normal",
+      "status": "completed",
+      "attempts": 2,
+      "api_calls": 16,
+      "total_tokens": 193786,
+      "prompt_tokens": 189084,
+      "completion_tokens": 4702,
+      "elapsed_s": 120.81,
+      "stop_reason": "completed",
+      "error": null,
+      "started_at": "2026-12-04T04:56:02.014668+00:00",
+      "stage_status": {
+        "screen": "completed",
+        "investigate": "completed"
+      },
+      "completed_at": "2026-12-04T04:57:44.607726+00:00",
+      "finalization_status": "already_completed"
+    }
+  }
+}

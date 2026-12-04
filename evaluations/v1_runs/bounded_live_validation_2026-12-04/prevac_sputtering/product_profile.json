@@ -1,0 +1,317 @@
+{
+  "product_key": "prevac_sputtering",
+  "manufacturer": "PREVAC",
+  "product_family": "Sputtering Systems",
+  "models": [
+    "032 PRIMS"
+  ],
+  "brochure_path": "/Users/devayushrout/Desktop/scientra/inputs/PREVAC-Sputtering-Systems-v1.0.pdf",
+  "brochure_sha256": "3d50a4c900a2faa2a7061fdfbd940f03910934becd6414e22d35b1924105f0e4",
+  "summary": "PREVAC describes configurable sputtering systems for thin-film deposition, with chamber layouts and equipment that vary by configuration. The brochure lists DC, RF and pulsed-DC sputtering, optional or configuration-dependent deposition and diagnostic equipment, and multi-chamber extensions; most described systems are not given model names.",
+  "supported_techniques": [
+    "Magnetron sputtering: DC, RF and, on specified configurations, pulsed-DC or bipolar pulsed mode (pages 6–7, 20)",
+    "Reactive sputtering (pages 5, 11)",
+    "Co-sputtering and co-deposition (pages 3, 5, 20)",
+    "Planar and confocal magnetron geometries (pages 6–7, 11)",
+    "Sputter-up and sputter-down arrangements (pages 2, 20)",
+    "Electron-beam evaporation on a semi-industrial configuration (page 5)",
+    "Ion-source substrate cleaning, etching or surface activation (pages 3, 8)",
+    "Gradient deposition using a motorized substrate-following shutter (page 7)"
+  ],
+  "materials_compatibility": [
+    "Metal and inorganic thin-film materials are identified for magnetron sources (page 5)",
+    "Metallic and compound layers are identified for sputtering (page 11)",
+    "Metal and dielectric thin films are identified as applications (page 20)",
+    "Heating in oxygen and other reactive-gas atmospheres is specified for particular configurations (pages 8–9)",
+    "Substrate-material compatibility is not comprehensively specified"
+  ],
+  "deposition_growth_or_measurement_mechanisms": [
+    "Magnetron sputtering using planar or confocal geometry",
+    "Sputter-up or sputter-down source arrangements",
+    "Single-source deposition or deposition from multiple magnetrons simultaneously",
+    "Co-sputtering/co-deposition",
+    "Electron-beam evaporation on a specified semi-industrial configuration",
+    "Thickness and deposition-rate monitoring is available as an option or supported accessory, depending on configuration",
+    "Ellipsometry, reflectometry and plasma-emission monitoring are described as ancillary measurement options (page 3)"
+  ],
+  "vacuum_requirements": [
+    "The brochure gives configuration-dependent base pressures: 10⁻⁷ mbar, 5×10⁻⁸ mbar or UHV, depending on door and load-lock arrangement (page 2)",
+    "Named configurations specify base pressures ranging from 10⁻¹⁰ mbar to below 5×10⁻⁷ mbar (pages 5–11)",
+    "Load-lock chambers are described as designed for base pressures in the 10⁻⁷–10⁻⁹ mbar range (page 19)",
+    "The brochure does not state a single base-pressure specification applicable to every system"
+  ],
+  "temperature_ranges": [
+    "Named system configurations specify substrate heating limits from 300 °C to 1200 °C, depending on configuration (pages 5–8, 10–11)",
+    "Manipulator heating capability is stated as up to 1200 °C; the brochure notes that heating method and temperature depend on the manipulator (pages 14–15)",
+    "A 032 PRIMS heating option is specified up to 600 °C (page 5)"
+  ],
+  "sample_dimensions": [
+    "The brochure gives a family-level range of 10×10 mm to 6-inch substrate holders, with other sizes on request (page 20)",
+    "Plate-style holders are listed as standard in 1-, 2-, 3- and 4-inch sizes; 6-inch and larger are available on request (page 15)",
+    "Named configurations specify sample or holder capacities from 1-inch to 6-inch, with configuration-specific holder styles and dimensions (pages 5–11)",
+    "The 032 PRIMS substrate stage accommodates samples up to 2 inches in diameter (page 5)"
+  ],
+  "available_sources_and_configurations": [
+    "Magnetron sources from 1-inch to 6-inch diameter are stated as available across the product family (page 20)",
+    "DC power supply with switching for up to three magnetron sources is specified for 032 PRIMS (page 5)",
+    "Ports for two 3-inch magnetrons and a six-pocket electron-beam evaporator are listed for a semi-industrial configuration (page 5)",
+    "Multiple supplies or a single supply with switching networks are described for different source and co-deposition configurations (page 20)",
+    "RF, DC and pulsed-DC operating modes are described, but not as available on every configuration (pages 6–7, 20)",
+    "Ion source, PLD, MBE, organic evaporation, STM and analysis modules appear in multi-chamber extension diagrams or configuration descriptions (pages 8–10)"
+  ],
+  "optional_modules": [
+    "Substrate heating, stage rotation, deposition-rate measurement and co-deposition for 032 PRIMS (page 5)",
+    "Pyrometer, ellipsometer, reflectometer and plasma emission monitor (page 3)",
+    "Water-cooling shroud (page 3; brochure excerpt is truncated)",
+    "Ion source for substrate cleaning, etching or activation (pages 3, 8)",
+    "Load-lock, storage chamber, radial distribution chamber and transferring tunnel (pages 8–10, 19)",
+    "Glovebox preparation module and PLD chamber with substrate and target manipulators (page 8)",
+    "Additional power modules to extend the 032 PRIMS DC supply from 600 W up to 2400 W (pages 5, 13)",
+    "Manipulator options include H2O cooling, wedge shutter, XY movement and BIAS/DC/DC-RF (page 14)"
+  ],
+  "environmental_requirements": [
+    "One configuration is specified for heating in oxygen and other reactive-gas atmospheres (page 8)",
+    "Another configuration specifies heating in oxygen and other reactive-gas atmospheres (page 9)",
+    "Gas dosing is described as 2–4 process-gas lines with mass-flow control for four gases (page 3)",
+    "Reactive-gas compatibility and heater selection depend on the specific configuration and process (pages 8, 14)"
+  ],
+  "performance_limitations": [
+    "Base pressure, substrate temperature, holder size, manipulator axes and rotation speed differ among configurations (pages 5–11)",
+    "The 032 PRIMS base pressure is specified as 10⁻⁷ mbar; its included DC supply is 600 W, extendable with additional modules (page 5)",
+    "No universal deposition-rate, film-thickness, uniformity, or process-throughput numerical specification is provided",
+    "Several ancillary diagnostic devices are described as options rather than stated standard equipment (page 3)",
+    "The brochure states that technical specifications can be customized to customer needs and applications (page 2)"
+  ],
+  "scientific_applications": [
+    "Deposition of metal and dielectric thin films (page 20)",
+    "Deposition of metallic and compound layers (page 11)",
+    "Co-deposition to produce a range of film compositions (page 20)",
+    "Gradient deposition using a motorized shutter (page 7)",
+    "Thin-film growth in connected deposition and analysis chambers (pages 8–10)"
+  ],
+  "alternative_methods": [
+    "Electron-beam evaporation is listed for a semi-industrial configuration (page 5)",
+    "PLD is listed as a chamber module in a multi-technique system (pages 8–10)",
+    "MBE and organic evaporation are shown as modules in multi-chamber diagrams (pages 9–10)",
+    "Ion milling and plasma etching sources are listed for a specified process-chamber configuration (page 10)",
+    "These are configuration-dependent options or extensions, not evidence that every system includes them"
+  ],
+  "addressable_experimental_problems": [
+    "Substrate surface cleaning, etching or activation using an ion source (pages 3, 8)",
+    "Reducing cross-contamination using a chamber protection feature (page 3)",
+    "Depositing thickness gradients using a motorized substrate-following shutter (page 7)",
+    "Changing between planar and confocal geometry without breaking vacuum is stated as a family key point (page 20)",
+    "Introducing samples without breaking process-chamber vacuum using a load-lock configuration (pages 7, 19–20)",
+    "Transferring samples between UHV chambers using a transferring tunnel (page 10)",
+    "Monitoring deposition rate, film thickness, optical constants or plasma emission with optional diagnostics (page 3)"
+  ],
+  "standard_capabilities": [
+    {
+      "name": "Configurable sputtering-system architecture",
+      "category": "standard",
+      "details": "The family is described as using a universal mounting flange that can be configured for magnetron sputtering or combined deposition techniques; reconfiguration is described as changing the flange.",
+      "configuration_dependency": "Specific techniques and equipment depend on the selected flange and system configuration.",
+      "source_locator": "page 2",
+      "source_quote": "a universal mounting flange which can be configured for magnetron sputtering deposition or combination of other thin film deposition techniques"
+    },
+    {
+      "name": "DC, RF and pulsed-DC sputtering across the product family",
+      "category": "standard",
+      "details": "These operating modes are identified as family capabilities; individual configurations list different supported subsets.",
+      "configuration_dependency": "Do not infer that every system supports every mode; for example, page 7 specifies DC and RF for one configuration.",
+      "source_locator": "page 20",
+      "source_quote": "Operated in DC, RF and pulsed-DC modes."
+    },
+    {
+      "name": "Substrate manipulation and heating",
+      "category": "standard",
+      "details": "The brochure describes motorized manipulators with rotation and Z translation, and a standard manipulator heater capable of temperatures up to 1200 °C.",
+      "configuration_dependency": "Axis count, holder, heating limit and temperature depend on the manipulator and system configuration.",
+      "source_locator": "page 20",
+      "source_quote": "Standard manipulator with stable, long-life heater element made of solid SiC"
+    },
+    {
+      "name": "Recipe control and data recording",
+      "category": "standard",
+      "details": "Synthesium process-control software is described as supporting recipe writing, automated growth control and data recording.",
+      "configuration_dependency": "The brochure does not specify that every named system includes this software.",
+      "source_locator": "page 20",
+      "source_quote": "enables easy recipe writing, automated growth control and extensive data recording."
+    },
+    {
+      "name": "Substrate-holder size range",
+      "category": "standard",
+      "details": "The family key points state support for holder sizes from 10×10 mm to 6 inches, with other sizes on request.",
+      "configuration_dependency": "The holder sizes accepted by a particular system depend on its manipulator and receiving station.",
+      "source_locator": "page 20",
+      "source_quote": "from 10×10 mm to 6\", other on request"
+    }
+  ],
+  "optional_configurations": [
+    {
+      "name": "032 PRIMS substrate heating, rotation, rate measurement and co-deposition",
+      "category": "optional",
+      "details": "Options listed for the 032 PRIMS include substrate heating up to 600 °C, stage rotation, deposition-rate measurement and co-deposition.",
+      "configuration_dependency": "Listed as options for 032 PRIMS; not stated as included in its standard configuration.",
+      "source_locator": "page 5",
+      "source_quote": "Substrate heating up to 600 °C"
+    },
+    {
+      "name": "Higher-power DC supply modules",
+      "category": "optional",
+      "details": "The 032 PRIMS 600 W supply can be extended up to 2400 W with additional modules.",
+      "configuration_dependency": "Requires additional power modules; the brochure also lists 1200 W, 1800 W and 2400 W stages.",
+      "source_locator": "page 5",
+      "source_quote": "Power supply’s power of 600W can be extended to up to 2400W with additional modules."
+    },
+    {
+      "name": "Ancillary process diagnostics",
+      "category": "optional",
+      "details": "Pyrometer, ellipsometer, reflectometer and plasma emission monitor are listed as ancillary options.",
+      "configuration_dependency": "The brochure presents these as available options; installation is configuration-dependent.",
+      "source_locator": "page 3",
+      "source_quote": "Range of ancillary equipment for streamlining the sputter process is available:"
+    },
+    {
+      "name": "Sample transfer and storage modules",
+      "category": "optional",
+      "details": "Load-lock, storage, radial distribution and transferring-tunnel arrangements are described for system extensions.",
+      "configuration_dependency": "These are distinct extension configurations and are not stated to be included in every system.",
+      "source_locator": "pages 8–10",
+      "source_quote": "SPUTTERING SYSTEM EXTENSION POSSIBILITIES"
+    },
+    {
+      "name": "Manipulator accessories",
+      "category": "optional",
+      "details": "Listed manipulator options include H2O cooling, side or integrated wedge shutter, XY movement stage and BIAS, DC or DC/RF.",
+      "configuration_dependency": "Options depend on the selected manipulator and application.",
+      "source_locator": "page 14",
+      "source_quote": "Options: H2O cooling; Side or integrated wedge shutter; XY movement stage; BIAS, DC, DC/RF."
+    },
+    {
+      "name": "Electron-beam evaporation",
+      "category": "optional",
+      "details": "A semi-industrial configuration is described with ports for two 3-inch magnetrons and a six-pocket electron-beam evaporator.",
+      "configuration_dependency": "Specified for the semi-industrial solution, not for the product family generally.",
+      "source_locator": "page 5",
+      "source_quote": "Equipped with ports for two 3\" magnetrons and 6-pocket electron beam evaporator,"
+    },
+    {
+      "name": "PLD and glovebox extension",
+      "category": "optional",
+      "details": "One multi-technique system description includes a PLD chamber and glovebox preparation module.",
+      "configuration_dependency": "Specified for that multi-technique configuration only.",
+      "source_locator": "page 8",
+      "source_quote": "PLD chamber with substrate and target manipulators"
+    }
+  ],
+  "custom_engineering_possibilities": [
+    {
+      "name": "Customer-specific system specifications",
+      "category": "custom_engineering",
+      "details": "The brochure states that sputtering-equipment specifications and details can be customized for customer needs and applications.",
+      "configuration_dependency": "The brochure does not define the full scope, feasibility or limits of customization.",
+      "source_locator": "page 2",
+      "source_quote": "can be customized to the customer needs and for specific applications."
+    },
+    {
+      "name": "Non-standard substrate-holder sizes and materials",
+      "category": "custom_engineering",
+      "details": "Six-inch and larger plate-style holders and holder materials other than molybdenum or titanium are stated as available on request.",
+      "configuration_dependency": "Availability requires request and is not specified as standard.",
+      "source_locator": "page 15",
+      "source_quote": "6\" and larger on request"
+    },
+    {
+      "name": "Custom magnetron geometry and in-situ tilt",
+      "category": "custom_engineering",
+      "details": "The brochure describes customized system designs with angled magnetrons and in-situ tilt for deposition-profile adjustment.",
+      "configuration_dependency": "Described as customized solutions; no universal angle range or compatibility is specified.",
+      "source_locator": "page 11",
+      "source_quote": "In situ tilt is used for fine adjustments of the deposition profile"
+    },
+    {
+      "name": "HIPIMS reactor system",
+      "category": "custom_engineering",
+      "details": "A HIPIMS reactor system is mentioned for thin-film deposition and plasma-diagnostic investigation, without a detailed specification.",
+      "configuration_dependency": "The excerpt does not establish that HIPIMS is a standard or generally available configuration.",
+      "source_locator": "page 11",
+      "source_quote": "The HIPIMS reactor system for accurate and reproducible thin film layer deposition"
+    }
+  ],
+  "unsupported_or_uncertain_capabilities": [
+    {
+      "name": "Universal availability of every technique across all models",
+      "category": "unsupported_or_uncertain",
+      "details": "The brochure describes multiple techniques and options across a configurable family but does not state that each named or unnamed system supports all of them.",
+      "configuration_dependency": "",
+      "source_locator": "pages 2, 5–11",
+      "source_quote": "Our family of sputtering systems offer the flexibility of several sputter deposition techniques in a single chamber."
+    },
+    {
+      "name": "Substrate material compatibility",
+      "category": "unsupported_or_uncertain",
+      "details": "The excerpt does not provide a comprehensive list of compatible substrate materials.",
+      "configuration_dependency": "",
+      "source_locator": "",
+      "source_quote": ""
+    },
+    {
+      "name": "Numerical deposition-rate and film-uniformity guarantees",
+      "category": "unsupported_or_uncertain",
+      "details": "The brochure makes qualitative statements about deposition rate and uniformity, but gives no universal numerical performance limits or guarantees.",
+      "configuration_dependency": "",
+      "source_locator": "pages 3, 20",
+      "source_quote": "Excellent sputtering deposition uniformity."
+    },
+    {
+      "name": "HIPIMS availability as a standard family capability",
+      "category": "unsupported_or_uncertain",
+      "details": "HIPIMS is mentioned, but the excerpt does not establish standard availability, model compatibility or operating specifications.",
+      "configuration_dependency": "",
+      "source_locator": "page 11",
+      "source_quote": "The HIPIMS reactor system"
+    }
+  ],
+  "discovery_keywords": [
+    "magnetron sputtering",
+    "thin-film deposition",
+    "reactive sputtering",
+    "co-sputtering",
+    "co-deposition",
+    "DC sputtering",
+    "RF sputtering",
+    "pulsed-DC sputtering",
+    "UHV deposition",
+    "thin-film materials",
+    "PLD",
+    "MBE",
+    "surface science",
+    "plasma diagnostics"
+  ],
+  "experimental_method_terms": [
+    "planar magnetron sputtering",
+    "confocal magnetron sputtering",
+    "sputter-up deposition",
+    "sputter-down deposition",
+    "reactive magnetron sputtering",
+    "DC magnetron sputtering",
+    "RF magnetron sputtering",
+    "pulsed-DC sputtering",
+    "co-sputtering",
+    "electron-beam evaporation",
+    "ion-source cleaning",
+    "plasma etching",
+    "pulsed laser deposition",
+    "molecular beam epitaxy"
+  ],
+  "extraction_source": "brochure_llm",
+  "extraction_usage_status": "reported",
+  "extraction_usage": {
+    "attempted_calls": 1,
+    "model_calls": 1,
+    "input_tokens": 6555,
+    "output_tokens": 4655,
+    "total_tokens": 11210
+  }
+}

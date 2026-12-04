@@ -1,0 +1,1652 @@
+{
+  "run": "bounded_live_validation_2026-12-04/prevac_sputtering",
+  "raw_discovery_seed_count": 30,
+  "waterfall_row_count": 29,
+  "omitted_raw_seed_count": 1,
+  "rows": [
+    {
+      "discovery_seed": {
+        "opportunity_id": "prof_ramesh_chandra_indian_institute_of_technology_roorkee__development_of_gan_on_diamond_he",
+        "account_key": "prof_ramesh_chandra_indian_institute_of_technology_roorkee",
+        "discovery_strategy": "emerging_demand_first",
+        "researcher_name": "Prof. Ramesh Chandra",
+        "laboratory": "Institute Instrumentation Centre",
+        "institution": "Indian Institute of Technology Roorkee",
+        "institution_category": "IIT",
+        "project_or_programme": "Development of GaN-on-Diamond Heterostructures Using Magnetron Sputtered AlN Interfacial Layers for Advanced Electronic Devices",
+        "initial_signal": "Postdoctoral Fellowship seeking a researcher with thin-film fabrication and surface/interface engineering experience; the project uses magnetron-sputtered AlN layers.",
+        "seed_urls": [
+          "https://iitr.ac.in/Careers/static/Post_Doctoral_Fellowship/IIC/2026/adv26102026.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 27,
+        "opportunity_id": "prof_ramesh_chandra_indian_institute_of_technology_roorkee__development_of_gan_on_diamond_he",
+        "score": 7,
+        "reasons": [
+          "dated programme or laboratory formation signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met__senior_project_associate_i_posit",
+        "account_key": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met",
+        "discovery_strategy": "emerging_demand_first",
+        "researcher_name": "",
+        "laboratory": "Thin-film coatings and sputtering consultancy services",
+        "institution": "Centre for Materials for Electronics Technology (C-MET)",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "Senior Project Associate-I position in consultancy services sponsored by IIT Madras and an industry partner",
+        "initial_signal": "Recruitment requires a PhD in Physics specializing in thin-film coatings and deep technical expertise in DC/RF sputtering deposition.",
+        "seed_urls": [
+          "https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt-for-website.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 29,
+        "opportunity_id": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met__senior_project_associate_i_posit",
+        "score": 7,
+        "reasons": [
+          "dated programme or laboratory formation signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met__project_th_sp_087_sponsored_by_m",
+        "account_key": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met",
+        "discovery_strategy": "emerging_demand_first",
+        "researcher_name": "",
+        "laboratory": "Thin-film deposition and surface plasmon resonance applications",
+        "institution": "Centre for Materials for Electronics Technology (C-MET)",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "Project TH/SP/087, sponsored by MeitY",
+        "initial_signal": "Project Associate-I recruitment for preparing thin films by RF/DC sputtering for surface plasmon resonance applications; project duration runs through 2029-04-20.",
+        "seed_urls": [
+          "https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt10112026.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 31,
+        "opportunity_id": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met__project_th_sp_087_sponsored_by_m",
+        "score": 7,
+        "reasons": [
+          "dated programme or laboratory formation signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "not_specified_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+        "account_key": "not_specified_indian_institute_of_technology_bhilai",
+        "discovery_strategy": "infrastructure_first",
+        "researcher_name": "Not specified",
+        "laboratory": "Procurement",
+        "institution": "Indian Institute of Technology Bhilai",
+        "institution_category": "IIT",
+        "project_or_programme": "Supply and installation of a DC Sputtering System",
+        "initial_signal": "The institute issued an e-bid for a DC sputtering system; tender dated 2026-10-23.",
+        "seed_urls": [
+          "https://iitbhilai.ac.in/?pid=tender_261026"
+        ],
+        "source_date": "2026-10-23",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 45,
+        "opportunity_id": "not_specified_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+        "score": 4,
+        "reasons": [
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+        "account_key": "not_specified_indian_institute_of_technology_ropar",
+        "discovery_strategy": "infrastructure_first",
+        "researcher_name": "Not specified",
+        "laboratory": "Not specified",
+        "institution": "Indian Institute of Technology Ropar",
+        "institution_category": "IIT",
+        "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+        "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+        "seed_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "decision": "omitted_from_waterfall_output",
+        "decision_reason": "Raw planner seed has no corresponding row in pipeline_report.waterfall_decisions; see closure report."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "not_specified_indian_institute_of_science__planned_200_mm_compatible_semico",
+        "account_key": "not_specified_indian_institute_of_science",
+        "discovery_strategy": "infrastructure_first",
+        "researcher_name": "Not specified",
+        "laboratory": "Advanced semiconductor/microelectronics cleanroom and process-utility facility",
+        "institution": "Indian Institute of Science",
+        "institution_category": "IISc",
+        "project_or_programme": "Planned 200-mm-compatible semiconductor/microelectronics cleanroom in a new advanced technology building",
+        "initial_signal": "IISc proposes a new 100,000 sq. ft. cleanroom and process-utility facility for wafer-scale process development and pilot fabrication, indicating potential future process-equipment procurement.",
+        "seed_urls": [
+          "https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf"
+        ],
+        "source_date": "2026-08-20",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 49,
+        "opportunity_id": "not_specified_indian_institute_of_science__planned_200_mm_compatible_semico",
+        "score": 3,
+        "reasons": [
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+        "account_key": "mukesh_kumar_indian_institute_of_technology_ropar",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Mukesh Kumar",
+        "laboratory": "Functional and Renewable Energy Materials Laboratory",
+        "institution": "Indian Institute of Technology Ropar",
+        "institution_category": "IIT",
+        "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Strong match: the group’s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+        "seed_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+          "https://iitrpr.ac.in/mkumar/facilities.html",
+          "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+        "decision": "consolidated_into_opportunity",
+        "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+        "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+        "associated_researchers_preserved": [
+          {
+            "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+            "researcher_name": "Not specified",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Not specified",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+            "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+            ]
+          },
+          {
+            "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+            "researcher_name": "Mukesh Kumar",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Functional and Renewable Energy Materials Laboratory",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+            "initial_signal": "Strong match: the group’s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+              "https://iitrpr.ac.in/mkumar/facilities.html",
+              "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+            ]
+          },
+          {
+            "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+            "researcher_name": "Unidentified technical contact",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+            "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+            ]
+          }
+        ]
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "not_identified_in_available_sources_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+        "account_key": "not_identified_in_available_sources_indian_institute_of_technology_bhilai",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Not identified in available sources",
+        "laboratory": "IIT Bhilai Central Instrumentation Facility / Materials Science and Thin Film Research Facilities",
+        "institution": "Indian Institute of Technology Bhilai",
+        "institution_category": "IIT",
+        "project_or_programme": "Supply and installation of a DC sputtering system, tender IITBh/Goods/MSME/2026-27/504",
+        "initial_signal": "The official tender confirms a DC sputtering procurement, and the institute’s CIF lists an existing multi-target RF/DC/HiPIMS sputtering system. Search results did not establish a named researcher or tender technical requirements, so no person is inferred. The procurement may be complementary or intended for a distinct use case; fit cannot yet be assessed beyond generic DC thin-film deposition.",
+        "seed_urls": [
+          "https://iitbhilai.ac.in/?pid=tender_261026",
+          "https://iitbhilai.ac.in/?pid=cif_facilities",
+          "https://polaris.iitbhilai.ac.in/pdfs/Brochure_2026-27.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 37,
+        "opportunity_id": "not_identified_in_available_sources_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru__cleanroom_plan_for_200_mm_compat",
+        "account_key": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Not identified in available sources",
+        "laboratory": "Proposed advanced semiconductor/microelectronics cleanroom and process-utility facility",
+        "institution": "Indian Institute of Science (IISc), Bengaluru",
+        "institution_category": "IISc",
+        "project_or_programme": "Cleanroom plan for 200-mm-compatible process development and pilot fabrication",
+        "initial_signal": "The EOI describes a planned facility for wafer-scale integration, process development, demonstrators, metrology and external users, but the available search result did not name a deposition-tool lead or confirm sputtering as a requirement. PREVAC could be relevant if the equipment plan includes research or pilot-scale magnetron sputtering; 200-mm wafer handling, automation, uniformity, uptime and cleanroom integration would need to be checked against the eventual specification.",
+        "seed_urls": [
+          "https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf",
+          "https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Fab-Building.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 35,
+        "opportunity_id": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru__cleanroom_plan_for_200_mm_compat",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "monika_tomar_university_of_delhi__rf_sputtered_moo3_thin_film_matr",
+        "account_key": "monika_tomar_university_of_delhi",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Monika Tomar",
+        "laboratory": "Thin-film sensor research group (laboratory name not verified)",
+        "institution": "University of Delhi",
+        "institution_category": "Other University",
+        "project_or_programme": "RF-sputtered MoO3 thin-film matrix for electrochemical bilirubin sensing",
+        "initial_signal": "OpenAlex metadata identifies a 2026 experimental paper on RF-sputtered MoO3 films on ITO-coated glass, with deposition conditions varied. This is a direct RF-sputtering and oxide-sensor signal relevant to PREVAC’s configurable deposition capability; no facility-access limitation was verified.",
+        "seed_urls": [
+          "https://doi.org/10.1149/1945-7111/ae67a8"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 23,
+        "opportunity_id": "monika_tomar_university_of_delhi__rf_sputtered_moo3_thin_film_matr",
+        "score": 7,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "identified research programme",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "somnath_ladhane_savitribai_phule_pune_university__rf_magnetron_sputtering_of_mos2_",
+        "account_key": "somnath_ladhane_savitribai_phule_pune_university",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Somnath Ladhane",
+        "laboratory": "Thin-film research group (laboratory name not verified)",
+        "institution": "Savitribai Phule Pune University",
+        "institution_category": "State University",
+        "project_or_programme": "RF magnetron sputtering of MoS2 for photoelectrochemical water splitting",
+        "initial_signal": "OpenAlex metadata identifies a 2026 experimental study using RF magnetron sputtering to tune MoS2 morphology and photoelectrochemical performance. The emerging energy-material direction aligns with RF sputtering and reactive/compound-film capability; the metadata does not establish the deposition facility or a procurement need.",
+        "seed_urls": [
+          "https://doi.org/10.1002/admi.70513"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 41,
+        "opportunity_id": "somnath_ladhane_savitribai_phule_pune_university__rf_magnetron_sputtering_of_mos2_",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "susmita_basak_indian_institute_of_technology_bombay__sputtered_nio_hole_transport_lay",
+        "account_key": "susmita_basak_indian_institute_of_technology_bombay",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Susmita Basak",
+        "laboratory": "Perovskite solar-cell research group (laboratory name not verified)",
+        "institution": "Indian Institute of Technology Bombay",
+        "institution_category": "IIT",
+        "project_or_programme": "Sputtered NiO hole-transport layer for n–i–p perovskite solar cells",
+        "initial_signal": "OpenAlex metadata identifies a 2026 study using sputtered NiO in a device stack aimed at stability and efficiency. This is relevant to oxide thin-film deposition and device integration; the available metadata does not establish whether the work depends on shared facilities or identify a specific sputter configuration.",
+        "seed_urls": [
+          "https://doi.org/10.1002/aenm.202503291"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 47,
+        "opportunity_id": "susmita_basak_indian_institute_of_technology_bombay__sputtered_nio_hole_transport_lay",
+        "score": 4,
+        "reasons": [
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "parashurama_salunkhe_manipal_academy_of_higher_education__reactive_dc_magnetron_sputtering",
+        "account_key": "parashurama_salunkhe_manipal_academy_of_higher_education",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Parashurama Salunkhe",
+        "laboratory": "Thin-film materials research group (laboratory name not verified)",
+        "institution": "Manipal Academy of Higher Education",
+        "institution_category": "Private Research University",
+        "project_or_programme": "Reactive DC magnetron sputtering of NiO thin films",
+        "initial_signal": "OpenAlex metadata identifies experimental NiO deposition in argon/oxygen with oxygen partial pressure varied, making this a direct reactive-sputtering alignment. It indicates process-parameter-sensitive oxide-film work, but no facility-dependence or unmet equipment need was verified.",
+        "seed_urls": [
+          "https://doi.org/10.1088/2053-1591/ab69c5"
+        ],
+        "source_date": "2020",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 39,
+        "opportunity_id": "parashurama_salunkhe_manipal_academy_of_higher_education__reactive_dc_magnetron_sputtering",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "prabhat_kumar_ugc_dae_consortium_for_scientific_research__co_sputtered_fe_c_thin_films_and",
+        "account_key": "prabhat_kumar_ugc_dae_consortium_for_scientific_research",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Prabhat Kumar",
+        "laboratory": "Thin-film research group (laboratory name not verified)",
+        "institution": "UGC-DAE Consortium for Scientific Research",
+        "institution_category": "DAE",
+        "project_or_programme": "Co-sputtered Fe-C thin films and magnetic-property studies",
+        "initial_signal": "OpenAlex metadata identifies experimental co-sputtering of Fe and C using DC magnetron sputtering at varied substrate temperatures. This supports a potential match for multi-source co-deposition and substrate heating; the publication metadata does not demonstrate a present procurement requirement.",
+        "seed_urls": [
+          "https://doi.org/10.1103/physrevmaterials.4.013402"
+        ],
+        "source_date": "2020",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 25,
+        "opportunity_id": "prabhat_kumar_ugc_dae_consortium_for_scientific_research__co_sputtered_fe_c_thin_films_and",
+        "score": 7,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "identified research programme",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no__sputtered_zn_o_s_thin_films_for_",
+        "account_key": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no",
+        "discovery_strategy": "researcher_first",
+        "researcher_name": "Kuldeep Singh Gour",
+        "laboratory": "Thin-film research group (laboratory name not verified)",
+        "institution": "Council of Scientific and Industrial Research (publication affiliation; current laboratory/institute not verified)",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "Sputtered Zn(O,S) thin films for emerging solar-cell buffer-layer applications",
+        "initial_signal": "OpenAlex metadata identifies experimental work on sputtered zinc oxysulfide, an emerging compound buffer material for thin-film photovoltaics. This is relevant to compound-film deposition, but the result does not establish the sputtering mode, facility dependence or the researcher’s current institutional affiliation.",
+        "seed_urls": [
+          "https://doi.org/10.5185/amlett.2018.2125"
+        ],
+        "source_date": "2018",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 33,
+        "opportunity_id": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no__sputtered_zn_o_s_thin_films_for_",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+        "account_key": "anand_das_indian_institute_of_science_iisc_materials_research_centre",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Anand Das",
+        "laboratory": "Das Research Group — Advanced Thin Film Growth and Characterization Laboratory",
+        "institution": "Indian Institute of Science (IISc), Materials Research Centre",
+        "institution_category": "IISc",
+        "project_or_programme": "CEFIPRA-funded collaboration on complex oxide/nitride thin films; IISc cleanroom expansion plans provide an additional institutional signal, but the available sources do not establish this group as the cleanroom’s equipment destination",
+        "initial_signal": "The group identifies sputtering and pulsed-laser deposition as core methods and reports CEFIPRA support for complex oxide/nitride thin-film research. IISc separately issued 2026 cleanroom/facility expansion notices; these are facility plans, not evidence of a sputtering purchase for this lab.",
+        "seed_urls": [
+          "https://dasresearchlab-mrc.iisc.ac.in/",
+          "https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf",
+          "https://iisc.ac.in/wp-content/uploads/2026/03/Invitation-for-Expression-of-Interest-EOI-CeNSE-annex.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 3,
+        "opportunity_id": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+        "score": 18,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date",
+          "screen scientific_fit: strong (+5)",
+          "screen new_programme: suggested (+2)",
+          "screen lab_development: suggested (+2)",
+          "screen existing_equipment: adequate (-4)",
+          "screen financial_pathway: awarded_funding (+3)",
+          "screen investigation_value: medium (+1)"
+        ],
+        "decision": "deferred_for_bounded_investigation_capacity",
+        "decision_reason": "The supplied and surfaced evidence supports experimental thin-film research relevant to sputtering: the lab identifies sputtering as a core method and reports CEFIPRA-supported complex oxide/nitride work. However, the lab also reports operational DC/RF sputtering equipment, and there is no verified procurement signal. The author search did not resolve Anand Das at IISc, so attribution should be treated cautiously; no product-specific need or buying intent is established."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+        "account_key": "sanjay_singh_indian_institute_of_technology_bhu_varanasi",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Sanjay Singh",
+        "laboratory": "Quantum and Advanced Functional Materials research group, School of Materials Science and Technology",
+        "institution": "Indian Institute of Technology (BHU), Varanasi",
+        "institution_category": "IIT",
+        "project_or_programme": "Quantum and advanced functional materials research",
+        "initial_signal": "Institutional profile identifies research in quantum and advanced functional materials. The search result did not verify an active grant or a specific sputtering procurement, so this is a weaker research-fit lead rather than a confirmed funded equipment opportunity.",
+        "seed_urls": [
+          "https://iitbhu.ac.in/dept/mst/people/ssinghmst"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 4,
+        "opportunity_id": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+        "score": 14,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "identified research programme",
+          "source has a reported date",
+          "screen scientific_fit: moderate (+3)",
+          "screen investigation_value: medium (+1)"
+        ],
+        "decision": "deferred_for_bounded_investigation_capacity",
+        "decision_reason": "IIT (BHU)’s profile identifies Sanjay Singh as an Associate Professor leading research in quantum and advanced functional materials, including quantum materials, magnetism, and topological materials. This supports plausible scientific alignment, but does not establish sputtering use or equipment demand. The author-publication search could not verify his identity in OpenAlex; no source-matched paper records were supplied. No verified funding or procurement signal surfaced, so further investigation may help establish commercial relevance but buying intent remains unknown."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+        "account_key": "ajay_soni_indian_institute_of_technology_mandi",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Ajay Soni",
+        "laboratory": "Experimental Condensed Matter Physics research group",
+        "institution": "Indian Institute of Technology Mandi",
+        "institution_category": "IIT",
+        "project_or_programme": "ANRF Advanced Research Grant, 2025–2028",
+        "initial_signal": "Faculty profile lists an ANRF Advanced Research Grant and research spanning quantum materials, transport, and nanofunctional devices. The available result does not connect the grant to sputtering or establish equipment budget.",
+        "seed_urls": [
+          "https://faculty.iitmandi.ac.in/~ajay"
+        ],
+        "source_date": "2025",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 1,
+        "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+        "score": 26,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "identified research programme",
+          "source has a reported date",
+          "screen scientific_fit: moderate (+3)",
+          "screen research_recency: current_2y (+4)",
+          "screen new_programme: verified (+5)",
+          "screen financial_pathway: awarded_funding (+3)",
+          "screen investigation_value: medium (+1)"
+        ],
+        "decision": "promoted_for_targeted_investigation",
+        "decision_reason": "The supplied profile and current research context make experimental quantum/materials work plausible, so there is no affirmative basis to reject. The search found an ANRF Advanced Research Grant (2025–2028; INR 90,56,160) on the faculty profile and a 2026 paper snippet acknowledging that grant, but the author-publication lookup could not resolve Ajay Soni confidently. Neither the grant nor available papers establish a sputtering purchase, equipment gap, or buying intent. One bounded follow-up could clarify the grant’s scope or facilities, but the evidence so far is limited."
+      },
+      "investigation_and_validation": {
+        "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+        "account_key": "ajay_soni_indian_institute_of_technology_mandi",
+        "product_key": "prevac_sputtering",
+        "discovery_strategy": "funding_first",
+        "investigation_status": "incomplete",
+        "investigation_stop_reason": "max_iterations",
+        "finalization_status": "synthesized_partial",
+        "researcher_name": "Ajay Soni",
+        "researcher_role": "Professor, School of Physical Sciences, Indian Institute of Technology Mandi.",
+        "openalex_author_id": "",
+        "contact_info": "ajay@iitmandi.ac.in; +91-1905-267854",
+        "laboratory": "Experimental Condensed Matter Physics research group.",
+        "institution": "Indian Institute of Technology Mandi",
+        "institution_category": "IIT",
+        "consortium_roles": {
+          "funding_hub": "ANRF",
+          "spoke_institution": "Indian Institute of Technology Mandi; SRIC lists the project across SPS & SCS.",
+          "purchasing_organization": "Indian Institute of Technology Mandi, if project equipment is procured; no specific purchasing organization or procurement decision verified.",
+          "equipment_destination": "Not established; the project is associated with IIT Mandi, but no equipment destination is documented."
+        },
+        "previous_institution": "",
+        "relocation_detected": false,
+        "research_programme": "IIT Mandi’s SRIC lists ANRF project IITM/ANRF/AS/578, “Development of ductile nanostructures for flexible thermoelectric generator for wearable electronics,” with Prof. Ajay Soni as PI, SPS & SCS, INR 90,56,160, and dates 21 March 2026–20 March 2029. The faculty profile identifies thermoelectric materials and layered 2D materials among his research interests. The project title and amount do not specify a sputtering method or equipment budget.",
+        "materials_and_objectives": "The documented programme concerns ductile nanostructures for flexible thermoelectric generators and wearable electronics. The researcher’s profile lists thermoelectric and optoelectronic materials and charge transport in layered 2D materials. A faculty-profile search result also lists a 2026 paper on morphology-engineered silver-and-antimony-telluride films for flexible thermoelectric generators, but author attribution and paper methods were not independently verified through the required author-publication lookup. No publications are included because none were supplied as verified_publications.",
+        "existing_experimental_processes": "IIT Mandi’s C4DFED provides a sputtering requisition form covering DC or RF power, argon/nitrogen/oxygen gas, working pressure, deposition time, and temperature. Its policy states external users may not handle the instruments. Search results also surfaced a C4DFED Multi-Target Sputtering System page and a separate lab’s DC magnetron sputtering system; their current specifications and access for Soni’s project were not verified. A 2015 institutional tender for a chamber for an assembled sputtering system is historical, not proof of current capacity.",
+        "scientific_requirements_or_limitations": "Public evidence does not establish the project’s target materials, deposition recipes, substrate constraints, required temperature, throughput, multi-source needs, or whether sputtering is part of its workflow. C4DFED’s public form indicates DC/RF sputtering service and multiple gas options, but does not document system geometry, number of targets, pulsed-DC capability, configuration match, capacity, or the PI’s access conditions.",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "skipped",
+        "associated_researchers": [],
+        "consolidation_evidence": [],
+        "unattributed_topic_evidence": [],
+        "proposed_manufacturer_configuration": "No purchase configuration is yet substantiated. If a documented gap is identified, qualify a specific PREVAC 032 PRIMS configuration against the project’s target materials and throughput—potentially multi-magnetron co-deposition, reactive-gas operation, and substrate heating only if required and available in the proposed configuration. Confirm target count, source geometry, DC/RF or pulsed-DC supplies, substrate temperature range, and process-control needs with PREVAC before proposing a system.",
+        "expected_experimental_benefits": "A suitably configured dedicated system could offer greater control or scheduling autonomy for reproducible nanostructured thermoelectric films, but no project-specific benefit over existing C4DFED access is demonstrated. Treat this as a hypothesis pending process and facility qualification.",
+        "alternative_approaches": "Use IIT Mandi’s existing shared sputtering service if its capabilities, turnaround, and project access meet requirements; consider an upgrade or additional sources if a specific capability gap is documented; outsource deposition if service access is adequate. No evidence establishes that a new turnkey system is preferred.",
+        "technical_qualification": "plausible_hypothesis",
+        "commercial_opportunity_type": "watchlist_unresolved_rejected",
+        "emerging_demand_hypothesis": "The active, three-year ANRF project creates a plausible funded context for developing flexible thermoelectric nanostructures. However, the grant amount is not a confirmed equipment allocation, the method is unspecified, and IIT Mandi already documents sputtering access. Dedicated-system demand remains unverified.",
+        "existing_equipment_and_facility_access": "C4DFED publicly documents a sputtering service with DC/RF and Ar/N2/O2 options, and states external users cannot handle instruments. A search result identifies a C4DFED Multi-Target Sputtering System, but its details and the project group’s access were not inspected. Existing access is therefore established at the institution level, not as sufficient or directly available to this project.",
+        "incremental_equipment_rationale": "No incremental equipment rationale is established. A dedicated PREVAC system would need to solve a documented shortfall—such as insufficient target configuration, unavailable process control, throughput, or access—relative to the existing facility and project workflow. No grant budget line or current procurement was verified.",
+        "funding_and_financial_pathway": "SRIC lists the ANRF project at INR 90,56,160 for three years, 21 March 2026–20 March 2029. This confirms project funding but not an equipment allocation, balance, procurement route, or approval to buy a sputtering system.",
+        "commercial_timing": "The project is listed as active through 20 March 2029, so technical qualification could be timely if an equipment gap and budget pathway are confirmed. There is no evidence of a current sputtering tender or purchase decision. IIT Mandi’s historical 2015 sputtering tender is not evidence of current demand.",
+        "acquisition_strategy": "unknown",
+        "supplier_eligibility": "eligible",
+        "procurement_stage": "watchlist_or_unresolved",
+        "outreach_priority_score": 0,
+        "outreach_priority_breakdown": {
+          "scientific_and_product_compatibility": 0,
+          "emerging_research_activity": 0,
+          "proposed_equipment_value": 0,
+          "engagement_relevance_and_timing": 0,
+          "dimension_justifications": {}
+        },
+        "buying_confidence_score": null,
+        "buying_confidence_breakdown": {
+          "scientific_product_compatibility": 0,
+          "emerging_equipment_need": 0,
+          "commercial_timing": 0,
+          "financial_institutional_capacity": 0,
+          "dimension_justifications": {}
+        },
+        "applied_cap": null,
+        "applied_cap_reasons": [],
+        "evidence_confidence": "low",
+        "commercial_eligibility": "unresolved",
+        "commercial_disposition": "hold",
+        "supporting_evidence": [],
+        "contradictory_evidence": [],
+        "remaining_uncertainties": [
+          "Independent validator exceeded its stage time limit; assessment remains incomplete."
+        ],
+        "temporal_evidence": [
+          {
+            "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+            "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Professor, School of Physical Sciences\nIndian Institute of Technology Mandi",
+            "researcher_attribution": "Ajay Soni",
+            "institution_attribution": "Indian Institute of Technology Mandi",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:54:45.574115+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "low",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+            "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Thermoelectric and Optoelectronic Materials\nCharge Transport in Layered 2D Materials",
+            "researcher_attribution": "Ajay Soni",
+            "institution_attribution": "Indian Institute of Technology Mandi",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:54:45.574115+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "low",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:4d16f70f9909e67a548ea1e003a89f9099a633441071006b0812c539d554738e",
+            "source_url": "https://sric.iitmandi.ac.in/projects",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Development of ductile nanostructures for flexible thermoelectric generator for wearable electronics\nANRF\nProf. Ajay Soni\nSPS & SCS\n90,56,160.00\n3 years\n21.03.26\n20.03.29",
+            "researcher_attribution": "Ajay Soni",
+            "institution_attribution": "Indian Institute of Technology Mandi",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:54:47.483621+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "low",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+            "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Power:\n□ DC\n□ RF\nc. Gas:\n□ Argon: ___sccm\n□ Nitrogen: __sccm\n□ Oxygen: __sccm",
+            "researcher_attribution": "Ajay Soni",
+            "institution_attribution": "Indian Institute of Technology Mandi",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:54:48.976253+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "low",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+            "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "External users will not be allowed to handle instruments under any circumstances",
+            "researcher_attribution": "Ajay Soni",
+            "institution_attribution": "Indian Institute of Technology Mandi",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:54:48.976253+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "low",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          }
+        ],
+        "decision_journal": [
+          {
+            "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+            "step_index": 1,
+            "evidence_obtained": "OpenAlex author lookup for Ajay Soni at IIT Mandi returned author_unresolved; identity status ambiguous with multiple tied candidates at the same institution and no works.",
+            "outstanding_uncertainty": "Author identity and whether this researcher has a sputtering-relevant publication record are unresolved.",
+            "selected_follow_up_question": "Can primary IIT Mandi sources establish the researcher's role, grant scope, relevant lab process, and existing deposition access?",
+            "tool_used": "scientra_search_author_publications",
+            "search_objective": "Resolve named researcher's publication identity and obtain product-relevant works before general web research.",
+            "source_references": [],
+            "outcome": "unresolved",
+            "resulting_decision": "continue",
+            "rationale": "Attribution must stop unless primary sources disambiguate identity.",
+            "recorded_at": "2026-12-04T04:54:35.772739+00:00"
+          },
+          {
+            "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+            "step_index": 2,
+            "evidence_obtained": "Primary IIT Mandi faculty profile establishes Ajay Soni's professor role and thermoelectric/layered materials research; SRIC lists the ANRF project as ductile nanostructures for flexible thermoelectric generators, INR 90,56,160 over 21 March 2026–20 March 2029. A C4DFED requisition form confirms institutional sputtering service with DC/RF and Ar/N2/O2 options, but says external users may not handle equipment.",
+            "outstanding_uncertainty": "No grant budget line or evidence that Ajay Soni's group lacks access to adequate sputtering. Public facility access could be service-based and is not mapped to the grant team; exact system geometry, sources, temperature, throughput and materials compatibility are not stated. OpenAlex identity remains ambiguous.",
+            "selected_follow_up_question": "Does the project's stated nanostructure growth method need capabilities absent in shared DC/RF sputtering, or does the grant explicitly fund deposition equipment?",
+            "tool_used": "scientra_fetch_source + scientra_read_source + scientra_web_search",
+            "search_objective": "Assess whether this specific funded project creates an incremental sputtering need despite existing IIT Mandi facility service.",
+            "source_references": [],
+            "outcome": "supported",
+            "resulting_decision": "continue",
+            "rationale": "The project gives a product-adjacent nanostructured thermoelectric application and active multi-year funding, but institutional sputtering access is already documented. No dedicated system opportunity should be asserted without verifying unmet requirements and grant equipment allocation.",
+            "recorded_at": "2026-12-04T04:55:15.681416+00:00"
+          }
+        ],
+        "recommended_sales_action": "Make a low-pressure technical qualification approach through Prof. Soni or the project team: ask for the intended materials, deposition methods, substrate and temperature needs, target count, throughput, and access/turnaround requirements; then compare those needs with C4DFED’s current multi-target and DC/RF capabilities. Do not position a turnkey PREVAC purchase until a specific capability or access gap and eligible equipment budget are confirmed.",
+        "frozen_at": "2026-12-04T04:59:50.579791+00:00"
+      }
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "mohit_saraf_srm_institute_of_science_and_technology__anrf_advanced_research_grant_und",
+        "account_key": "mohit_saraf_srm_institute_of_science_and_technology",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Mohit Saraf",
+        "laboratory": "Physics and Nanotechnology research group",
+        "institution": "SRM Institute of Science and Technology",
+        "institution_category": "Private Research University",
+        "project_or_programme": "ANRF Advanced Research Grant: “Understanding Interfacial Charge Storage Dynamics at 2D MXene/Oxide Heterostructures: Effect on Electronic Conductivity and Ionic Transport”",
+        "initial_signal": "The department’s funded-project listing identifies an ANRF project for 2026–2029 on MXene/oxide heterostructures, a relevant thin-film and interface research area. Sputtering need is not explicitly stated in the available result.",
+        "seed_urls": [
+          "https://srmist.edu.in/department/department-of-physics-and-nanotechnology/external-funded-projects"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 21,
+        "opportunity_id": "mohit_saraf_srm_institute_of_science_and_technology__anrf_advanced_research_grant_und",
+        "score": 7,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "jaivardhan_sinha_srm_institute_of_science_and_technology__anrf_funded_project_role_of_inte",
+        "account_key": "jaivardhan_sinha_srm_institute_of_science_and_technology",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Jaivardhan Sinha",
+        "laboratory": "Physics and Nanotechnology research group",
+        "institution": "SRM Institute of Science and Technology",
+        "institution_category": "Private Research University",
+        "project_or_programme": "ANRF-funded project: “Role of interface electronic structure on non-reciprocity of charge to spin current interconversion in ferromagnetic thin film heterostructures”",
+        "initial_signal": "The department’s project listing identifies ANRF support for work on ferromagnetic thin-film heterostructures. This is a strong application fit for sputtered films, although the retrieved result does not confirm a new equipment requirement.",
+        "seed_urls": [
+          "https://srmist.edu.in/department/department-of-physics-and-nanotechnology/external-funded-projects"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 11,
+        "opportunity_id": "jaivardhan_sinha_srm_institute_of_science_and_technology__anrf_funded_project_role_of_inte",
+        "score": 9,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "geetha_priyadarshini_b_psg_institute_of_advanced_studies__process_structure_performance_ma",
+        "account_key": "geetha_priyadarshini_b_psg_institute_of_advanced_studies",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Geetha Priyadarshini B",
+        "laboratory": "Materials and surface engineering research group",
+        "institution": "PSG Institute of Advanced Studies",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "“Process–Structure–Performance Mapping and AI-Based Optimization of Sputtered Nanolaminate Coatings for Cutting Tool Applications”",
+        "initial_signal": "The institute lists this as a sanctioned 2026 project and identifies an existing DC/RF magnetron sputtering facility. The funded research is directly relevant, but existing equipment means the result does not by itself demonstrate a purchase opportunity.",
+        "seed_urls": [
+          "https://psgias.ac.in/research"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 9,
+        "opportunity_id": "geetha_priyadarshini_b_psg_institute_of_advanced_studies__process_structure_performance_ma",
+        "score": 9,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "k_senthilkumar_national_institute_of_technology_meghalaya__dst_fist_project_fabrication_of_",
+        "account_key": "k_senthilkumar_national_institute_of_technology_meghalaya",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "K. Senthilkumar",
+        "laboratory": "Physics Department research group",
+        "institution": "National Institute of Technology Meghalaya",
+        "institution_category": "NIT",
+        "project_or_programme": "DST-FIST project, “Fabrication of 2D Materials for Energy Harvesting Devices”",
+        "initial_signal": "The faculty profile lists the DST-FIST project as ongoing and reports sputtering work on iron pyrite and marcasite thin films. This supports application fit; the available source does not show that the project is buying a sputtering system.",
+        "seed_urls": [
+          "https://nitm.ac.in/faculty_profile.php?dept=physics&fac=86%2FK.+Senthilkumar"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 13,
+        "opportunity_id": "k_senthilkumar_national_institute_of_technology_meghalaya__dst_fist_project_fabrication_of_",
+        "score": 8,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "identified research programme",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+        "account_key": "unidentified_technical_contact_indian_institute_of_technology_ropar",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Unidentified technical contact",
+        "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+        "institution": "Indian Institute of Technology Ropar",
+        "institution_category": "IIT",
+        "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+        "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+        "seed_urls": [
+          "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+        "decision": "consolidated_into_opportunity",
+        "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+        "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+        "associated_researchers_preserved": [
+          {
+            "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+            "researcher_name": "Not specified",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Not specified",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+            "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+            ]
+          },
+          {
+            "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+            "researcher_name": "Mukesh Kumar",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Functional and Renewable Energy Materials Laboratory",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+            "initial_signal": "Strong match: the group’s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+              "https://iitrpr.ac.in/mkumar/facilities.html",
+              "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+            ]
+          },
+          {
+            "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+            "researcher_name": "Unidentified technical contact",
+            "researcher_identity_status": "candidate_name_unverified",
+            "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+            "institution": "Indian Institute of Technology Ropar",
+            "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+            "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+            "source_urls": [
+              "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+            ]
+          }
+        ]
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_bhilai__tender_iitbh_goods_msme_2026_27_",
+        "account_key": "unidentified_technical_contact_indian_institute_of_technology_bhilai",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Unidentified technical contact",
+        "laboratory": "IIT Bhilai equipment destination; technical laboratory not identified in retrieved material",
+        "institution": "Indian Institute of Technology Bhilai",
+        "institution_category": "IIT",
+        "project_or_programme": "Tender IITBh/Goods/MSME/2026-27/504 for supply and installation of a DC sputtering system",
+        "initial_signal": "The institute’s tender notice identifies a DC sputtering procurement. A tender aggregator reported technical bid opening on 2026-11-17, but the official tender listing only established the notice and deadline; award/procurement status and responsible technical contact remain unverified.",
+        "seed_urls": [
+          "https://iitbhilai.ac.in/?pid=tender_261026",
+          "https://iitbhilai.ac.in/?pid=ann_tenders"
+        ],
+        "source_date": "2026-10-23",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 43,
+        "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_bhilai__tender_iitbh_goods_msme_2026_27_",
+        "score": 6,
+        "reasons": [
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "dr_debanjan_polley_bits_pilani_hyderabad_campus__anrf_funded_project_anrf_ecrg_20",
+        "account_key": "dr_debanjan_polley_bits_pilani_hyderabad_campus",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Dr. Debanjan Polley",
+        "laboratory": "Not identified in the available search results",
+        "institution": "BITS Pilani, Hyderabad Campus",
+        "institution_category": "Private Research University",
+        "project_or_programme": "ANRF-funded project ANRF/ECRG/2025/003443/PMS; project title not shown in the available result",
+        "initial_signal": "An official BITS Pilani JRF notice names Dr. Polley as the project supervisor and says the project seeks experience in thin-film/nanostructure preparation. This is an active funding signal, but the result does not establish that sputtering equipment is needed.",
+        "seed_urls": [
+          "https://bits-pilani.ac.in/careers/junior-research-fellow-jrf-135"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 5,
+        "opportunity_id": "dr_debanjan_polley_bits_pilani_hyderabad_campus__anrf_funded_project_anrf_ecrg_20",
+        "score": 9,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore__all_solid_state_lithium_ion_batt",
+        "account_key": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Dr. Pravarthana Dhanapal",
+        "laboratory": "Not identified in the available search results",
+        "institution": "Indian Institute of Technology Indore",
+        "institution_category": "IIT",
+        "project_or_programme": "All-Solid-State Lithium-Ion Battery Technology Enabled Reversible Magnetic Skyrmion Switch in Magnetic Multilayers for Logic Data Storage Devices; ANRF/SERB-supported",
+        "initial_signal": "The India Science and Technology portal lists a 2023–2025 project on magnetic multilayers and identifies a reactive DC magnetron sputtering unit among its equipment. Project end date has passed, so current funding status is uncertain.",
+        "seed_urls": [
+          "https://indiascienceandtechnology.gov.in/research/all-solid-state-lithium-ion-battery-technology-enabled-reversible-magnetic-skyrmion-switch-magnetic"
+        ],
+        "source_date": "2023",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 7,
+        "opportunity_id": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore__all_solid_state_lithium_ion_batt",
+        "score": 9,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi__national_quantum_mission_quantum",
+        "account_key": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Prof. Rajendra Singh",
+        "laboratory": "Quantum Materials & Devices Hub, Technology Group 1",
+        "institution": "IIT Delhi (hub host; equipment destination indicated at IIT Delhi)",
+        "institution_category": "IIT",
+        "project_or_programme": "National Quantum Mission — Quantum Materials & Devices Hub; in-house InP semiconductor quantum-device fabrication",
+        "initial_signal": "The hub’s official technology-group page identifies Prof. Singh as PI and states an objective to develop in-house fabrication capability for InP quantum devices. This is an infrastructure/fabrication signal, not evidence of an allocated sputtering budget.",
+        "seed_urls": [
+          "https://qmdhub.co.in/technology-group-1",
+          "https://pib.gov.in/PressReleasePage.aspx?PRID=2205926&lang=1&reg=1"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 15,
+        "opportunity_id": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi__national_quantum_mission_quantum",
+        "score": 8,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "identified research programme",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "dr_umasankar_v_vellore_institute_of_technology_chennai__brns_funded_development_of_tungs",
+        "account_key": "dr_umasankar_v_vellore_institute_of_technology_chennai",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Dr. Umasankar V",
+        "laboratory": "Not identified in the available search results",
+        "institution": "Vellore Institute of Technology, Chennai",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "BRNS-funded development of tungsten–tantalum composite film as a first-wall coating for fusion blanket using RF sputtering",
+        "initial_signal": "VIT’s project page describes an RF-sputtered W–Ta coating for fusion-reactor plasma-facing material. The listed 2016–2019 project is historical, not a verified active opportunity.",
+        "seed_urls": [
+          "https://chennai.vit.ac.in/development-of-tungsten-tantalum-w-ta-composite-film-as-a-first-wall-coating-for-fusion-blanket-using-rf-sputtering-process"
+        ],
+        "source_date": "2019",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 19,
+        "opportunity_id": "dr_umasankar_v_vellore_institute_of_technology_chennai__brns_funded_development_of_tungs",
+        "score": 7,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+        "account_key": "dr_d_pamu_indian_institute_of_technology_guwahati",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Dr. D. Pamu",
+        "laboratory": "Not identified in the available search results",
+        "institution": "Indian Institute of Technology Guwahati",
+        "institution_category": "IIT",
+        "project_or_programme": "BRNS-sponsored development of a pill-box-type RF window based on AlN ceramics for 3.7 GHz",
+        "initial_signal": "The researcher’s page lists an ongoing BRNS grant and reports DC/RF sputtering among experimental techniques. The result does not establish that the grant funds sputtering equipment or that the listed project requires a new system.",
+        "seed_urls": [
+          "https://fac.iitg.ac.in/pamu/research.html"
+        ],
+        "source_date": "2026",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 2,
+        "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+        "score": 21,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "equipment or infrastructure change signal",
+          "source has a reported date",
+          "screen scientific_fit: moderate (+3)",
+          "screen new_programme: suggested (+2)",
+          "screen financial_pathway: awarded_funding (+3)",
+          "screen source_quality: primary (+3)",
+          "screen investigation_value: medium (+1)"
+        ],
+        "decision": "promoted_for_targeted_investigation",
+        "decision_reason": "The supplied researcher profile reports DC/RF sputtering experience, and the BRNS-funded AlN RF-window programme is plausibly aligned with thin-film deposition. The evidence does not show that this project needs a sputtering system or intends to buy one; no supplied paper records establish further method or product-specific relevance."
+      },
+      "investigation_and_validation": {
+        "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+        "account_key": "dr_d_pamu_indian_institute_of_technology_guwahati",
+        "product_key": "prevac_sputtering",
+        "discovery_strategy": "funding_first",
+        "investigation_status": "completed",
+        "investigation_stop_reason": "completed",
+        "finalization_status": "already_completed",
+        "researcher_name": "Dr. D. Pamu (Dobbidi Pamu)",
+        "researcher_role": "Faculty researcher; his exact current title was not verified in the inspected sources.",
+        "openalex_author_id": "",
+        "contact_info": "",
+        "laboratory": "Not identified by name in the evidence inspected; affiliated with IIT Guwahati’s Centre for Nanotechnology facilities.",
+        "institution": "Indian Institute of Technology Guwahati",
+        "institution_category": "IIT",
+        "consortium_roles": {
+          "funding_hub": "",
+          "spoke_institution": "",
+          "purchasing_organization": "",
+          "equipment_destination": ""
+        },
+        "previous_institution": "",
+        "relocation_detected": false,
+        "research_programme": "The supplied opportunity describes a BRNS-funded project to develop a pill-box-type RF window based on AlN ceramics for 3.7 GHz. IIT Guwahati’s researcher page lists the project as completed, with a duration of 1 April 2018 to 31 March 2020 and a grant of ₹35.75 lakh; it is not a current buying trigger on the evidence reviewed.",
+        "materials_and_objectives": "The identified project concerns AlN ceramics for an RF window. Pamu’s page documents DC and RF magnetron sputtering of metallic and oxide thin films, but the available evidence does not establish that sputtering was required for this ceramic-window project.",
+        "existing_experimental_processes": "The researcher page lists DC and RF sputtering, pulsed-laser deposition, thermal evaporation, solid-state reaction, ball milling, and sol-gel ceramic preparation. IIT Guwahati’s Centre for Nanotechnology lists an RF magnetron sputtering QPREP400 with Dr. D. Pamu and Prof. P. K. Giri as faculty in-charges. Other IITG sources also list sputtering facilities, including a four-gun RF/DC system in Physics.",
+        "scientific_requirements_or_limitations": "No project-specific deposition recipe, film stack, substrate compatibility requirement, process limitation, or unmet capability is established. The project is ceramic RF-window development, and no evidence links it to a need for a PREVAC sputtering system.",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "skipped",
+        "associated_researchers": [],
+        "consolidation_evidence": [],
+        "unattributed_topic_evidence": [],
+        "proposed_manufacturer_configuration": "No purchase configuration is justified by current evidence. If a distinct active thin-film project is confirmed to need additional capability, qualify a 032 PRIMS configuration for its verified target materials, substrate geometry, process gases, and throughput; do not assume options such as pulsed-DC, multi-source co-sputtering, heating, or diagnostics are necessary.",
+        "expected_experimental_benefits": "Potentially more controlled or flexible thin-film deposition only if a specific unmet process requirement is confirmed. No experimental improvement for the completed AlN RF-window project can be supported from the evidence reviewed.",
+        "alternative_approaches": "Use the documented IITG RF sputtering facilities if accessible and technically adequate; use existing ceramic synthesis and characterization workflows for the AlN project. Consider equipment upgrade, shared access, or outsourcing only after a documented capability gap is identified.",
+        "technical_qualification": "insufficient_evidence",
+        "commercial_opportunity_type": "watchlist_unresolved_rejected",
+        "emerging_demand_hypothesis": "Low confidence. The researcher’s documented sputtering experience creates scientific relevance, but the named BRNS project is completed and IITG already documents equivalent RF sputtering capability. No current Pamu-specific need or procurement plan was established.",
+        "existing_equipment_and_facility_access": "Existing RF sputtering is documented at IITG, including a Centre for Nanotechnology QPREP400 listing that names Pamu as a faculty in-charge. Access conditions, availability, technical specifications, and adequacy for any new active project are unknown. A separate Department of Physics RF-DC UHV sputtering solicitation had an August 2025 deadline; no award result or connection to Pamu’s project was established.",
+        "incremental_equipment_rationale": "None established. The completed BRNS project, existing RF sputtering capability, and lack of a documented process gap argue against treating this opportunity as an imminent equipment requirement.",
+        "funding_and_financial_pathway": "The BRNS project was listed at ₹35.75 lakh and completed in 2020. No current equipment allocation, new grant, or procurement budget tied to Pamu was found.",
+        "commercial_timing": "No supported near-term timing signal. The cited project ended in 2020; the separate institute Physics tender was historical and candidate linkage or award status was not verified.",
+        "acquisition_strategy": "unknown",
+        "supplier_eligibility": "eligible",
+        "procurement_stage": "scientific_prospect",
+        "outreach_priority_score": 49,
+        "outreach_priority_breakdown": {
+          "scientific_and_product_compatibility": 25,
+          "emerging_research_activity": 10,
+          "proposed_equipment_value": 9,
+          "engagement_relevance_and_timing": 5,
+          "dimension_justifications": {}
+        },
+        "buying_confidence_score": 34,
+        "buying_confidence_breakdown": {
+          "scientific_product_compatibility": 17,
+          "emerging_equipment_need": 4,
+          "commercial_timing": 5,
+          "financial_institutional_capacity": 8,
+          "dimension_justifications": {
+            "scientific_product_compatibility": "Pamu’s documented research uses DC and RF magnetron sputtering, thin-film deposition, and related materials work, so the product is technically relevant. However, relevance does not establish a need for a new PREVAC system or a configuration advantage.",
+            "emerging_equipment_requirement": "No verified evidence identifies an upcoming project, capacity constraint, distinct capability gap, replacement need, or expansion plan. The cited BRNS project is completed, not ongoing.",
+            "future_buying_potential_and_timing": "The available evidence points to established sputtering capability and completed historical work, not a prospective purchase timeline. No specific pre-procurement trigger was verified.",
+            "financial_institutional_capacity": "IIT Guwahati is an established research institution and the researcher has had sponsored projects, but there is no verified current funding or equipment allocation for this opportunity."
+          }
+        },
+        "applied_cap": 49,
+        "applied_cap_reasons": [
+          "scientific_relevance_without_buying_rationale",
+          "uncertain_financial_capacity"
+        ],
+        "evidence_confidence": "medium",
+        "commercial_eligibility": "eligible",
+        "commercial_disposition": "hold",
+        "supporting_evidence": [
+          "The researcher page lists DC and RF sputtering among experimental techniques and documents a BRNS project on an AlN-ceramic RF window for 3.7 GHz.",
+          "The IIT Guwahati Centre for Nanotechnology facility page lists an RF magnetron sputtering system, model QPREP400, jointly associated with Pamu and another faculty member.",
+          "A targeted search snippet for Pamu’s research page lists single-target, dual-target, and three-target RF magnetron sputtering systems, identified as Advanced Process Technology, India; this strengthens evidence of existing lab capability but was not independently read from the primary page in this run.",
+          "IIT Guwahati’s 2025 RF-DC UHV sputtering tender was explicitly for the Department of Physics; no evidence linked it to Pamu’s BRNS project or his purchasing decision."
+        ],
+        "contradictory_evidence": [
+          "The evidence packet describes the BRNS grant as ongoing, but the supplied official-page observation states the project was completed by 31 March 2020.",
+          "A 2025 RF-DC UHV sputtering tender exists at IIT Guwahati, but it is attributed to the Department of Physics and is not evidence of procurement for Pamu’s BRNS programme."
+        ],
+        "remaining_uncertainties": [
+          "Does Pamu have a funded, upcoming research programme requiring capabilities not available from the listed single-, dual-, or three-target systems or shared QPREP400 facility?",
+          "Is there documented access or capacity pressure, or a planned expansion/replacement that would make a new system necessary?",
+          "Is there a current purchasing pathway, equipment allocation, or expected decision window tied to this exact research programme?",
+          "Has any system been purchased or selected for Pamu’s lab since the cited facility information was published?"
+        ],
+        "temporal_evidence": [
+          {
+            "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+            "source_url": "https://iitg.ac.in/pamu/research.html",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Physical vapour deposition of metallic and oxide thin films using direct-current and radio-frequency magnetron sputtering systems for",
+            "researcher_attribution": "Dr. D. Pamu",
+            "institution_attribution": "Indian Institute of Technology Guwahati",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:56:44.428268+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "medium",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+            "source_url": "https://iitg.ac.in/pamu/research.html",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Development of Pill Box Type RF Window Based on AlN Ceramics for 3.7 GHz\nBRNS\n35.75\n01/04/2018 – 31/03/2020\nCompleted",
+            "researcher_attribution": "Dr. D. Pamu",
+            "institution_attribution": "Indian Institute of Technology Guwahati",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:56:44.428268+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "medium",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+            "source_url": "https://iitg.ac.in/nano/cfn/facilities4.html",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "RF Magetron Sputtering\nModel: QPREP400",
+            "researcher_attribution": "Dr. D. Pamu",
+            "institution_attribution": "Indian Institute of Technology Guwahati",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:56:47.833766+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "medium",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          },
+          {
+            "source_id": "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830",
+            "source_url": "https://iitg.ac.in/iitg_archive_tenders?archive=eVdvMCt2b25qK1Jrcm91RlcvbXVMdz09",
+            "source_title": "",
+            "source_type": "direct_public_source",
+            "supporting_passage": "Notice inviting quotation for supply and installation of RF-DC UHV Compatible Sputtering system for the Department of Physics, IIT Guwahati as per details mentioned below has been published in E-Procurement Portal.",
+            "researcher_attribution": "Dr. D. Pamu",
+            "institution_attribution": "Indian Institute of Technology Guwahati",
+            "project_identifier": "",
+            "document_date": null,
+            "event_date": null,
+            "public_availability_date": null,
+            "public_availability_verified": false,
+            "availability_proof_type": "",
+            "availability_proof_url": "",
+            "availability_proof_quote": "",
+            "historical_snapshot_date": null,
+            "historical_snapshot_verified": false,
+            "retrieval_date": "2026-12-04T04:56:49.276139+00:00",
+            "evidence_scope": "partial_text",
+            "claim_kind": "observed_fact",
+            "confidence": "medium",
+            "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+          }
+        ],
+        "decision_journal": [
+          {
+            "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+            "step_index": 1,
+            "evidence_obtained": "OpenAlex author resolution for Dr. D. Pamu at IIT Guwahati returned author_unresolved with no candidates; no works can be attributed.",
+            "outstanding_uncertainty": "Whether the researcher’s listed ongoing BRNS project and RF sputtering activity imply a specific deposition need, equipment gap, or procurement timing.",
+            "selected_follow_up_question": "Can the supplied IITG researcher page establish project scope, role, existing facilities, or contact details?",
+            "tool_used": "scientra_search_author_publications",
+            "search_objective": "Resolve identity and retrieve verified author publications relevant to sputtering profile",
+            "source_references": [],
+            "outcome": "unresolved",
+            "resulting_decision": "continue",
+            "rationale": "Follow the required named-author retrieval first; identity remained unresolved, so no publication attribution is permissible.",
+            "recorded_at": "2026-12-04T04:56:23.485525+00:00"
+          },
+          {
+            "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+            "step_index": 2,
+            "evidence_obtained": "Official IITG researcher page confirms DC/RF magnetron sputtering methods, but lists the BRNS AlN RF window project as completed 2018–2020, not ongoing. IITG Centre for Nanotechnology lists an RF magnetron sputtering QPREP400 with Dr. D. Pamu as a faculty in-charge; a separate Physics RF-DC UHV system solicitation had an Aug. 4, 2025 deadline.",
+            "outstanding_uncertainty": "Whether any current research programme has a distinct unmet deposition requirement, whether the 2025 tender resulted in purchase, and whether existing facilities are accessible/sufficient for the candidate's workflow.",
+            "selected_follow_up_question": "No further lookup: after two targeted checks the principal gap and timing questions remain unanswered; retain only as a low-priority exploratory lead pending direct confirmation.",
+            "tool_used": "scientra_read_source",
+            "search_objective": "Check documented existing equivalent equipment, grant status and relevant procurement disqualifiers",
+            "source_references": [
+              "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+              "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+              "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+            ],
+            "outcome": "contradicted",
+            "resulting_decision": "deprioritize",
+            "rationale": "Evidence eliminates this specific completed BRNS grant as a near-term trigger and documents equivalent existing sputtering capability; do not infer buying demand from scientific fit or a different department's historical tender.",
+            "recorded_at": "2026-12-04T04:57:10.827266+00:00"
+          },
+          {
+            "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+            "step_index": 3,
+            "evidence_obtained": "Follow-up search verified the 2025 RF-DC UHV sputtering notice was a Department of Physics procurement, not linked to Pamu's completed BRNS award or his listed programme; no award/installation result was found in the checked sources.",
+            "outstanding_uncertainty": "Whether the Physics tender was awarded and whether a genuinely new configuration is needed for any active Pamu project; no evidence connects either to the candidate opportunity.",
+            "selected_follow_up_question": "Close with low-priority disposition and recommend direct discovery to confirm current active project and any configuration-specific unmet need.",
+            "tool_used": "scientra_web_search",
+            "search_objective": "Clarify whether historical institute RF-DC sputtering tender represents candidate-specific buying demand or completed procurement",
+            "source_references": [
+              "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+            ],
+            "outcome": "unresolved",
+            "resulting_decision": "deprioritize",
+            "rationale": "The candidate-specific buying-timing question remains unsupported; further broad checks are not justified after the existing-equipment and grant-status contradictions.",
+            "recorded_at": "2026-12-04T04:57:24.632899+00:00"
+          }
+        ],
+        "recommended_sales_action": "Deprioritize as an active sales opportunity. If engaging, ask whether Dr. Pamu has a current funded thin-film project separate from the completed BRNS RF-window grant, whether the QPREP400 is accessible and adequate for it, and what exact process limitation would justify incremental equipment.",
+        "frozen_at": "2026-12-04T05:01:00.626798+00:00"
+      }
+    },
+    {
+      "discovery_seed": {
+        "opportunity_id": "dr_sitaram_dash_vellore_institute_of_technology__brns_rrcat_regular_research_proj",
+        "account_key": "dr_sitaram_dash_vellore_institute_of_technology",
+        "discovery_strategy": "funding_first",
+        "researcher_name": "Dr. Sitaram Dash",
+        "laboratory": "Not identified in the available search results",
+        "institution": "Vellore Institute of Technology",
+        "institution_category": "Emerging / Other Research Centre",
+        "project_or_programme": "BRNS–RRCAT Regular Research project; title not present in the available result",
+        "initial_signal": "VIT’s research-project archive names Dr. Dash as PI and identifies BRNS in collaboration with RRCAT as the funding agency. The search result does not provide a project date, title, or sputtering-specific need, so this is a weak lead.",
+        "seed_urls": [
+          "https://vit.ac.in/research-projects-archive/sitaram-dash.html"
+        ],
+        "source_date": "2022",
+        "relevant_publications": [],
+        "broad_scientific_enrichment_status": "not_attempted",
+        "related_candidates": [],
+        "consolidation_evidence": [],
+        "topic_scientific_evidence": []
+      },
+      "screening_result": null,
+      "waterfall_decision": {
+        "rank": 17,
+        "opportunity_id": "dr_sitaram_dash_vellore_institute_of_technology__brns_rrcat_regular_research_proj",
+        "score": 7,
+        "reasons": [
+          "potential funding or mission signal",
+          "product-adjacent experimental method",
+          "source has a reported date"
+        ],
+        "decision": "deferred_for_bounded_capacity",
+        "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+      },
+      "investigation_and_validation": null
+    }
+  ],
+  "note": "Includes the complete raw planner population and separately preserved official pipeline waterfall decisions. Omitted candidate is explicitly labeled; no rank or decision is fabricated."
+}

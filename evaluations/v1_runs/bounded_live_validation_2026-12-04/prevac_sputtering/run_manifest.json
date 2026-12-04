@@ -1,0 +1,59 @@
+{
+  "started_at_utc": "2026-12-04T04:46:13.369290+00:00",
+  "started_at_local": "2026-12-04T10:16:13.369429+05:30",
+  "timezone": "Asia/Kolkata",
+  "command": [
+    "/Users/devayushrout/Desktop/scientra/backend/.venv/bin/python",
+    "-m",
+    "app.research_harness.canonical_pipeline",
+    "--brochure",
+    "/Users/devayushrout/Desktop/scientra/inputs/PREVAC-Sputtering-Systems-v1.0.pdf",
+    "--product-key",
+    "prevac_sputtering",
+    "--out-dir",
+    "/Users/devayushrout/Desktop/scientra/evaluations/v1_runs/bounded_live_validation_2026-12-04/prevac_sputtering",
+    "--geography",
+    "India",
+    "--max-candidates",
+    "4",
+    "--max-investigations",
+    "2",
+    "--max-workers",
+    "1",
+    "--worker-timeout",
+    "90",
+    "--validator-timeout",
+    "120"
+  ],
+  "working_directory": "/Users/devayushrout/Desktop/scientra/backend",
+  "environment_policy": {
+    "SCIENTRA_DISABLE_TINYFISH": "1",
+    "credentials_logged": false
+  },
+  "limits": {
+    "campaign_seconds": 3600,
+    "max_candidate_screening": 20,
+    "configured_candidate_screening": 4,
+    "max_deep_investigations": 5,
+    "configured_deep_investigations": 2,
+    "max_workers": 1,
+    "worker_timeout_seconds": 90,
+    "validator_timeout_seconds": 120,
+    "max_model_calls": 150,
+    "model_call_stop_guard": 147,
+    "max_model_tokens": 2000000,
+    "token_stop_guard": 1500000,
+    "external_paid_research_cost_usd": 10,
+    "tinyfish_disabled": true
+  },
+  "conservative_worst_case_call_budget": {
+    "planner_decision_strategy_and_fallback": 49,
+    "screening": 16,
+    "two_investigation_and_finalization_stages": 28,
+    "two_validator_and_reinvestigation_stages": 46,
+    "broad_extraction_batches": 6,
+    "brochure_profile": 1,
+    "total": 146,
+    "assumptions": "Configured max_iterations bound model calls per agent phase; API retries or unreported calls may differ and are recorded as uncertainty if not returned."
+  }
+}

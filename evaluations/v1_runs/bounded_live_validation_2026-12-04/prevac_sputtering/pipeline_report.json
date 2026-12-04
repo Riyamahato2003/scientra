@@ -1,0 +1,2262 @@
+{
+  "product_key": "prevac_sputtering",
+  "manufacturer": "PREVAC",
+  "product_family": "Sputtering Systems",
+  "geography": "India",
+  "before_date": null,
+  "historical_integrity": {
+    "status": "not_applicable_live_research"
+  },
+  "elapsed_seconds": 886.98,
+  "strategies_executed": [
+    "emerging_demand_first",
+    "infrastructure_first",
+    "researcher_first",
+    "funding_first",
+    "funding_first"
+  ],
+  "planner_decision_trace": [
+    {
+      "round": 1,
+      "phase": "planning",
+      "observation": "No research results yet.",
+      "decision": "emerging_demand_first",
+      "objective": "Identify recent Indian demand signals for PREVAC sputtering systems, including new thin-film research programs, facility expansions, and procurements.",
+      "rationale": "There are no results or candidates yet, so demand signals provide the broadest evidence-led starting point for discovering relevant opportunities."
+    },
+    {
+      "round": 1,
+      "phase": "retrieval_result",
+      "observation": "{\"status\": \"ok\", \"query\": \"India project staff reactive sputtering co-sputtering thin films recruitment institute\", \"hits\": [{\"url\": \"https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt-for-website.pdf\", \"title\": \"cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt-for-website.pdf\", \"snippet\": \"C-MET invites talented persons with research aptitude for the following posts in two of its\\ntechnical/consultancy services, sponsored by IIT-Madras, and an Industry: -\\n\\n1\\nSenior\\nProject\\nAssociate-I\\nTemporary\\non Project\\nbased\\n01\\n(One)\\nUR\\nCo-terminus\\nwith the\\nConsultancy\\nService\\nPh.D. in Physics with\\nspecialization in thin\\nfilm coatings, and\\ndeep technical\\nexpertise in DC/RF\\nsputtering deposition\\ntechnique, from a\\nrecognized University\\nor equivalent.\\nNot\\nexceeding\\n35 years as\\non\\n31.07.2026\\nRs. 57,\", \"position\": 1, \"published_at\": \"2026-08-04T12:53:39Z\", \"acquired_at\": \"2026-10-10T06:21:18Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt10112026.pdf\", \"title\": \"cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt10112026.pdf\", \"snippet\": \"C-MET invites talente",
+      "decision": "assess_next_direction_after_emerging_demand_first",
+      "objective": "Identify recent Indian demand signals for PREVAC sputtering systems, including new thin-film research programs, facility expansions, and procurements.",
+      "rationale": "Planner will reassess this observed tool output before its next research call."
+    },
+    {
+      "round": 2,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India project staff reactive sputtering co-sputtering thin films recruitment institute\", \"hits\": [{\"url\": \"https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt-for-website.pdf\", \"title\": \"cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt-for-website.pdf\", \"snippet\": \"C-MET invites talented persons with research aptitude for the following posts in two of its\\ntechnical/consultancy services, sponsored by IIT-Madras, and an Industry: -\\n\\n1\\nSenior\\nProject\\nAssociate-I\\nTemporary\\non Project\\nbased\\n01\\n(One)\\nUR\\nCo-terminus\\nwith the\\nConsultancy\\nService\\nPh.D. in Physics with\\nspecialization in thin\\nfilm coatings, and\\ndeep technical\\nexpertise in DC/RF\\nsputtering deposition\\ntechnique, from a\\nrecognized University\\nor equivalent.\\nNot\\nexceeding\\n35 years as\\non\\n31.07.2026\\nRs. 57,\", \"position\": 1, \"published_at\": \"2026-08-04T12:53:39Z\", \"acquired_at\": \"2026-10-10T06:21:18Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt10112026.pdf\", \"title\": \"cmet.gov.in/sites/default/files/jobs/walk-in-interview-advt10112026.pdf\", \"snippet\": \"C-MET invites talente",
+      "decision": "infrastructure_first",
+      "objective": "Find recent Indian facility expansions, sputtering-system procurements, and equipment tenders that indicate demand for PREVAC systems.",
+      "rationale": "The results surfaced sputtering-related recruitment and projects, but no evidence of new facilities or equipment acquisition; procurement and expansion signals would clarify whether this research activity translates into system demand."
+    },
+    {
+      "round": 2,
+      "phase": "retrieval_result",
+      "observation": "{\"status\": \"ok\", \"query\": \"India 2026 pre tender new cleanroom facility planned sputtering systems equipment procurement IISc semiconductor building\", \"hits\": [{\"url\": \"https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf\", \"title\": \"iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf\", \"snippet\": \"IISc proposes to establish a new advanced semiconductor/microelectronics cleanroom and process-\\nutility facility within an approximately 100,000 sq. ft. G+5 advanced technology building. The facility\\nis intended for 200-mm-compatible process development, pilot fabrication, repeatable wafer-scale\\nintegration, high-yield process learning, prototype and product-demonstrator development, design\\nenablement, metrology, reliability, training and controlled external-user access. It is not intended to\\nbe\", \"position\": 1, \"published_at\": \"2026-08-20T04:27:29Z\", \"acquired_at\": \"2026-11-14T12:46:55Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iisc.ac.in/wp-content/uploads/2026/04/RFQ_RIE_Global-tender.pdf\", \"title\": \"iisc.ac.in/wp-content/uploads/2026/04/RFQ_RIE_Global-tender.pdf\", \"snippet\": \"This is a Request for Quote (RFQ) for the procurement of a ICP-RIE S",
+      "decision": "assess_next_direction_after_infrastructure_first",
+      "objective": "Find recent Indian facility expansions, sputtering-system procurements, and equipment tenders that indicate demand for PREVAC systems.",
+      "rationale": "Planner will reassess this observed tool output before its next research call."
+    },
+    {
+      "round": 3,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India 2026 pre tender new cleanroom facility planned sputtering systems equipment procurement IISc semiconductor building\", \"hits\": [{\"url\": \"https://iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf\", \"title\": \"iisc.ac.in/wp-content/uploads/2026/08/EOI-Cleanroom.pdf\", \"snippet\": \"IISc proposes to establish a new advanced semiconductor/microelectronics cleanroom and process-\\nutility facility within an approximately 100,000 sq. ft. G+5 advanced technology building. The facility\\nis intended for 200-mm-compatible process development, pilot fabrication, repeatable wafer-scale\\nintegration, high-yield process learning, prototype and product-demonstrator development, design\\nenablement, metrology, reliability, training and controlled external-user access. It is not intended to\\nbe\", \"position\": 1, \"published_at\": \"2026-08-20T04:27:29Z\", \"acquired_at\": \"2026-11-14T12:46:55Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iisc.ac.in/wp-content/uploads/2026/04/RFQ_RIE_Global-tender.pdf\", \"title\": \"iisc.ac.in/wp-content/uploads/2026/04/RFQ_RIE_Global-tender.pdf\", \"snippet\": \"This is a Request for Quote (RFQ) for the procurement of a ICP-RIE S",
+      "decision": "researcher_first",
+      "objective": "Identify and verify named researchers or facility leads behind the IIT Bhilai and IIT Ropar sputtering tenders and the IISc cleanroom plan; assess their deposition needs and whether those needs fit PREVAC systems.",
+      "rationale": "The latest searches found little new, actionable procurement evidence: the IISc cleanroom is already covered, while other results were an unrelated thermal-evaporation plan or existing facilities. The strongest unresolved question is who will operate or specify the systems in the active leads and what capabilities they require."
+    },
+    {
+      "round": 3,
+      "phase": "retrieval_result",
+      "observation": "{\"status\": \"ok\", \"query\": \"India university sputtering thin film experimental lab sputter deposition researcher facility dependence\", \"hits\": [{\"url\": \"https://instruments.iitb.ac.in/dual-chamber-sputter-system\", \"title\": \"Dual Chamber Sputter system | Centre for Sophisticated Instruments and Facilities\", \"snippet\": \"Facility In Charge\\nProf. Ashwin Tulapurkar\\nFacility Manager\\nDr. Deepti Rukade\\nFacility Operator\\nMs. Akanksha\\nFacility Management Members\\nProf. Ashwin Tulapurkar, Prof. Dipankar Saha, Prof. Saurabh Lodha\\nDepartment\\nElectrical Engineering\\nLab Email ID\\ndcs.nano@csif.iitb.ac.in\\nFacility Location\\nNano 2 Lab, Ground floor, IITBNF,EE Annex\\nLab Phone No\\n022 2159 3552\\n\\nSputter deposition is a physical vapour deposition (PVD) method of depositing thin films by sputtering material from a 'target', then dep\", \"position\": 1, \"published_at\": \"2023-08-25T12:00:00Z\", \"acquired_at\": \"2026-05-29T01:36:28Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitk.ac.in/dordoldn/dc-rf-magnetron-sputtering-system-facility-for-thin-film-deposition\", \"title\": \"DC/RF Magnetron Sputtering System Facility for Thin Film Deposition\", \"snippet\": \"### DC/RF Magnetron Sput",
+      "decision": "assess_next_direction_after_researcher_first",
+      "objective": "Identify and verify named researchers or facility leads behind the IIT Bhilai and IIT Ropar sputtering tenders and the IISc cleanroom plan; assess their deposition needs and whether those needs fit PREVAC systems.",
+      "rationale": "Planner will reassess this observed tool output before its next research call."
+    },
+    {
+      "round": 4,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India university sputtering thin film experimental lab sputter deposition researcher facility dependence\", \"hits\": [{\"url\": \"https://instruments.iitb.ac.in/dual-chamber-sputter-system\", \"title\": \"Dual Chamber Sputter system | Centre for Sophisticated Instruments and Facilities\", \"snippet\": \"Facility In Charge\\nProf. Ashwin Tulapurkar\\nFacility Manager\\nDr. Deepti Rukade\\nFacility Operator\\nMs. Akanksha\\nFacility Management Members\\nProf. Ashwin Tulapurkar, Prof. Dipankar Saha, Prof. Saurabh Lodha\\nDepartment\\nElectrical Engineering\\nLab Email ID\\ndcs.nano@csif.iitb.ac.in\\nFacility Location\\nNano 2 Lab, Ground floor, IITBNF,EE Annex\\nLab Phone No\\n022 2159 3552\\n\\nSputter deposition is a physical vapour deposition (PVD) method of depositing thin films by sputtering material from a 'target', then dep\", \"position\": 1, \"published_at\": \"2023-08-25T12:00:00Z\", \"acquired_at\": \"2026-05-29T01:36:28Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitk.ac.in/dordoldn/dc-rf-magnetron-sputtering-system-facility-for-thin-film-deposition\", \"title\": \"DC/RF Magnetron Sputtering System Facility for Thin Film Deposition\", \"snippet\": \"### DC/RF Magnetron Sput",
+      "decision": "funding_first",
+      "objective": "Verify the IIT Ropar and IIT Bhilai tender specifications, procurement status, and responsible technical contacts; check for sputtering requirements and leads in the IISc cleanroom plans.",
+      "rationale": "The retrieval surfaced active, specific sputtering procurements at IIT Ropar and IIT Bhilai, stronger buying signals than publication-based leads. Their configurations and technical owners remain unverified."
+    },
+    {
+      "round": 4,
+      "phase": "retrieval_result",
+      "observation": "{\"status\": \"ok\", \"query\": \"India semiconductor thin film materials funded project sputtering university ANRF DST\", \"hits\": [{\"url\": \"https://allduniv.ac.in/upload/file_collection/REVISED_JRF-Advertisment_ANRF-CRG-MARCH-2025.pdf\", \"title\": \"REVISED JRF-Advertisment ANRF-CRG-MARCH-2025.docx\", \"snippet\": \"Applications are invited from interested candidates for the post of Junior Research Fellow (1 No.) under\\nthe ANRF sanctioned project on Thin film solar cell - Reg. The appointment will be purely temporary\\nfor a period maximum  up to Three years.\\nProject Title \u201cOptimization, Fabrication and Characterization of Ultrasonic Spray Pyrolysis\\nDeposited CuSbS2 Thin Film solar cells\u201d\\nFunding Agency ANRF, Govt. of India\\nPrincipal Investigator Dr. MONOJ KUMAR SINGHA\\n\\nGATE/NET is not mandatory for the candi\", \"position\": 1, \"published_at\": \"2026-08-07T08:41:30Z\", \"acquired_at\": \"2026-12-02T02:06:31Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitj.ac.in/People/Profile/1f8cd56d-588c-4f7c-b0b0-4e8f227d94bf\", \"title\": \"Jitendra Kumar | Rishabh Centre for Research and Innovation in Clean Energy (RCRICE)\", \"snippet\": \"Dr. Jitendra Kumar is a Joint Faculty member in the Depa",
+      "decision": "assess_next_direction_after_funding_first",
+      "objective": "Verify the IIT Ropar and IIT Bhilai tender specifications, procurement status, and responsible technical contacts; check for sputtering requirements and leads in the IISc cleanroom plans.",
+      "rationale": "Planner will reassess this observed tool output before its next research call."
+    },
+    {
+      "round": 5,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India semiconductor thin film materials funded project sputtering university ANRF DST\", \"hits\": [{\"url\": \"https://allduniv.ac.in/upload/file_collection/REVISED_JRF-Advertisment_ANRF-CRG-MARCH-2025.pdf\", \"title\": \"REVISED JRF-Advertisment ANRF-CRG-MARCH-2025.docx\", \"snippet\": \"Applications are invited from interested candidates for the post of Junior Research Fellow (1 No.) under\\nthe ANRF sanctioned project on Thin film solar cell - Reg. The appointment will be purely temporary\\nfor a period maximum  up to Three years.\\nProject Title \u201cOptimization, Fabrication and Characterization of Ultrasonic Spray Pyrolysis\\nDeposited CuSbS2 Thin Film solar cells\u201d\\nFunding Agency ANRF, Govt. of India\\nPrincipal Investigator Dr. MONOJ KUMAR SINGHA\\n\\nGATE/NET is not mandatory for the candi\", \"position\": 1, \"published_at\": \"2026-08-07T08:41:30Z\", \"acquired_at\": \"2026-12-02T02:06:31Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitj.ac.in/People/Profile/1f8cd56d-588c-4f7c-b0b0-4e8f227d94bf\", \"title\": \"Jitendra Kumar | Rishabh Centre for Research and Innovation in Clean Energy (RCRICE)\", \"snippet\": \"Dr. Jitendra Kumar is a Joint Faculty member in the Depa",
+      "decision": "funding_first",
+      "objective": "Use observed findings to deepen the unresolved question.",
+      "rationale": "Fallback after unparseable planner response; direction selected from observed source content."
+    },
+    {
+      "round": 5,
+      "phase": "retrieval_result",
+      "observation": "{\"status\": \"ok\", \"query\": \"India ANRF CRG thin film solar cell sputtering researcher project university\", \"hits\": [{\"url\": \"https://allduniv.ac.in/upload/file_collection/REVISED_JRF-Advertisment_ANRF-CRG-MARCH-2025.pdf\", \"title\": \"REVISED JRF-Advertisment ANRF-CRG-MARCH-2025.docx\", \"snippet\": \"ADVERTISEMENT FOR THE POST OF JRF under ANRF Project\\nApplications are invited from interested candidates for the post of Junior Research Fellow (1 No.) under\\nthe ANRF sanctioned project on Thin film solar cell - Reg. The appointment will be purely temporary\\nfor a period maximum  up to Three years.\\nProject Title \u201cOptimization, Fabrication and Characterization of Ultrasonic Spray Pyrolysis\\nDeposited CuSbS2 Thin Film solar cells\u201d\\nFunding Agency ANRF, Govt. of India\\nPrincipal Investigator Dr. MONOJ \", \"position\": 1, \"published_at\": \"2026-08-07T08:41:30Z\", \"acquired_at\": \"2026-12-02T02:06:31Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitj.ac.in/People/Profile/1f8cd56d-588c-4f7c-b0b0-4e8f227d94bf\", \"title\": \"Jitendra Kumar | Rishabh Centre for Research and Innovation in Clean Energy (RCRICE)\", \"snippet\": \"Dr. Jitendra Kumar is a Joint Faculty member in the Department of ",
+      "decision": "assess_next_direction_after_funding_first",
+      "objective": "Use observed findings to deepen the unresolved question.",
+      "rationale": "Planner will reassess this observed tool output before its next research call."
+    },
+    {
+      "round": 6,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India ANRF CRG thin film solar cell sputtering researcher project university\", \"hits\": [{\"url\": \"https://allduniv.ac.in/upload/file_collection/REVISED_JRF-Advertisment_ANRF-CRG-MARCH-2025.pdf\", \"title\": \"REVISED JRF-Advertisment ANRF-CRG-MARCH-2025.docx\", \"snippet\": \"ADVERTISEMENT FOR THE POST OF JRF under ANRF Project\\nApplications are invited from interested candidates for the post of Junior Research Fellow (1 No.) under\\nthe ANRF sanctioned project on Thin film solar cell - Reg. The appointment will be purely temporary\\nfor a period maximum  up to Three years.\\nProject Title \u201cOptimization, Fabrication and Characterization of Ultrasonic Spray Pyrolysis\\nDeposited CuSbS2 Thin Film solar cells\u201d\\nFunding Agency ANRF, Govt. of India\\nPrincipal Investigator Dr. MONOJ \", \"position\": 1, \"published_at\": \"2026-08-07T08:41:30Z\", \"acquired_at\": \"2026-12-02T02:06:31Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitj.ac.in/People/Profile/1f8cd56d-588c-4f7c-b0b0-4e8f227d94bf\", \"title\": \"Jitendra Kumar | Rishabh Centre for Research and Innovation in Clean Energy (RCRICE)\", \"snippet\": \"Dr. Jitendra Kumar is a Joint Faculty member in the Department of ",
+      "decision": "agent_generated",
+      "objective": "Investigate active and upcoming sputtering-system procurement across India\u2019s semiconductor and compound-semiconductor ecosystem, prioritizing official tenders and facility announcements; verify process requirements, procurement status, and whether PREVAC systems fit.",
+      "rationale": "The SiCSem announcement confirms substantial Indian thin-film equipment investment, but the four systems were awarded to Evatec, so it is not an open lead. The ANRF solar-cell project uses ultrasonic spray pyrolysis rather than sputtering. The unresolved question is whether other semiconductor facilities have relevant, unawarded sputtering demand."
+    },
+    {
+      "round": 7,
+      "phase": "planning",
+      "observation": "{\"status\": \"ok\", \"query\": \"India ANRF CRG thin film solar cell sputtering researcher project university\", \"hits\": [{\"url\": \"https://allduniv.ac.in/upload/file_collection/REVISED_JRF-Advertisment_ANRF-CRG-MARCH-2025.pdf\", \"title\": \"REVISED JRF-Advertisment ANRF-CRG-MARCH-2025.docx\", \"snippet\": \"ADVERTISEMENT FOR THE POST OF JRF under ANRF Project\\nApplications are invited from interested candidates for the post of Junior Research Fellow (1 No.) under\\nthe ANRF sanctioned project on Thin film solar cell - Reg. The appointment will be purely temporary\\nfor a period maximum  up to Three years.\\nProject Title \u201cOptimization, Fabrication and Characterization of Ultrasonic Spray Pyrolysis\\nDeposited CuSbS2 Thin Film solar cells\u201d\\nFunding Agency ANRF, Govt. of India\\nPrincipal Investigator Dr. MONOJ \", \"position\": 1, \"published_at\": \"2026-08-07T08:41:30Z\", \"acquired_at\": \"2026-12-02T02:06:31Z\", \"site_name\": null, \"provider\": \"keenable\"}, {\"url\": \"https://iitj.ac.in/People/Profile/1f8cd56d-588c-4f7c-b0b0-4e8f227d94bf\", \"title\": \"Jitendra Kumar | Rishabh Centre for Research and Innovation in Clean Energy (RCRICE)\", \"snippet\": \"Dr. Jitendra Kumar is a Joint Faculty member in the Department of ",
+      "decision": "agent_generated",
+      "objective": "Trace official procurement notices and facility announcements for SiCSem and other Indian semiconductor or compound-semiconductor facilities, verifying deposition processes, system specifications, procurement status, and any upcoming opportunities compatible with PREVAC sputtering systems.",
+      "rationale": "The retrieval surfaced a September 2026 announcement that SiCSem selected Evatec for four thin-film deposition systems\u2014a concrete ecosystem investment signal, but not an open procurement and not yet evidence that the systems or any follow-on need match PREVAC\u2019s sputtering portfolio. Verify the announcement against official sources and investigate related active or upcoming procurements."
+    }
+  ],
+  "planner_provider_stats": {
+    "parallel_search_calls": 0,
+    "parallel_search_failures": 0,
+    "parallel_extract_calls": 0,
+    "exa_search_calls": 0,
+    "exa_search_failures": 0,
+    "retrieval_search_calls": 44,
+    "retrieval_search_failures": 0,
+    "retrieval_fetch_calls": 0,
+    "retrieval_fetch_failures": 0,
+    "provider_circuit_suppressions": 0,
+    "openalex_search_calls": 3,
+    "openalex_failures": 0,
+    "direct_fetch_calls": 0,
+    "direct_fetch_failures": 0,
+    "access_restricted_denials": 0,
+    "cache_hits": 0,
+    "rate_limit_errors": 0,
+    "read_calls": 0,
+    "observations_recorded": 0,
+    "observations_rejected": 0,
+    "decisions_recorded": 0,
+    "post_cutoff_excluded": 0,
+    "archive_lookup_calls": 0,
+    "archive_lookup_failures": 0
+  },
+  "provider_usage": {
+    "keenable_search": {
+      "calls": 62,
+      "successes": 62,
+      "failures": 0,
+      "fallback_requests": 0,
+      "cached_results": 0,
+      "credits": 62,
+      "charge_usd_micros": 248000,
+      "free_requests": 62,
+      "paid_requests": 0
+    },
+    "keenable_fetch": {
+      "calls": 0,
+      "successes": 0,
+      "failures": 0,
+      "fallback_requests": 0,
+      "cached_results": 0,
+      "credits": 0,
+      "charge_usd_micros": 0,
+      "free_requests": 0,
+      "paid_requests": 0
+    },
+    "tinyfish_search": {
+      "calls": 0,
+      "successes": 0,
+      "failures": 0,
+      "fallback_requests": 0,
+      "cached_results": 0,
+      "credits": 0,
+      "charge_usd_micros": 0,
+      "free_requests": 0,
+      "paid_requests": 0
+    },
+    "tinyfish_fetch": {
+      "calls": 0,
+      "successes": 0,
+      "failures": 0,
+      "fallback_requests": 0,
+      "cached_results": 0,
+      "credits": 0,
+      "charge_usd_micros": 0,
+      "free_requests": 0,
+      "paid_requests": 0
+    }
+  },
+  "scientific_enrichment": {
+    "status": "reused_seed_publications",
+    "matched_opportunity_publications": {
+      "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202": 0,
+      "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_": 0
+    }
+  },
+  "strategy_yields": {
+    "emerging_demand_first": 3,
+    "infrastructure_first": 3,
+    "researcher_first": 9,
+    "funding_first": 6
+  },
+  "institutional_coverage": {
+    "IIT": 13,
+    "Emerging / Other Research Centre": 6,
+    "IISc": 3,
+    "Other University": 1,
+    "State University": 1,
+    "Private Research University": 4,
+    "DAE": 1,
+    "NIT": 1
+  },
+  "missing_institution_categories": [
+    "IISER",
+    "CSIR",
+    "DST",
+    "Central University",
+    "Startup",
+    "Industrial R&D"
+  ],
+  "raw_seeds": 28,
+  "screened_candidates": 4,
+  "promoted_to_investigation": 2,
+  "max_candidates": 4,
+  "max_investigations": 2,
+  "promotion_ranking": [
+    {
+      "rank": 1,
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "score": 26,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen research_recency: current_2y (+4)",
+        "screen new_programme: verified (+5)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen investigation_value: medium (+1)"
+      ]
+    },
+    {
+      "rank": 2,
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "score": 21,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen new_programme: suggested (+2)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen source_quality: primary (+3)",
+        "screen investigation_value: medium (+1)"
+      ]
+    },
+    {
+      "rank": 3,
+      "opportunity_id": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+      "score": 18,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date",
+        "screen scientific_fit: strong (+5)",
+        "screen new_programme: suggested (+2)",
+        "screen lab_development: suggested (+2)",
+        "screen existing_equipment: adequate (-4)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen investigation_value: medium (+1)"
+      ]
+    },
+    {
+      "rank": 4,
+      "opportunity_id": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+      "score": 14,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen investigation_value: medium (+1)"
+      ]
+    },
+    {
+      "rank": 5,
+      "opportunity_id": "dr_debanjan_polley_bits_pilani_hyderabad_campus__anrf_funded_project_anrf_ecrg_20",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 7,
+      "opportunity_id": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore__all_solid_state_lithium_ion_batt",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 9,
+      "opportunity_id": "geetha_priyadarshini_b_psg_institute_of_advanced_studies__process_structure_performance_ma",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 11,
+      "opportunity_id": "jaivardhan_sinha_srm_institute_of_science_and_technology__anrf_funded_project_role_of_inte",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 13,
+      "opportunity_id": "k_senthilkumar_national_institute_of_technology_meghalaya__dst_fist_project_fabrication_of_",
+      "score": 8,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "identified research programme",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 15,
+      "opportunity_id": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi__national_quantum_mission_quantum",
+      "score": 8,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "identified research programme",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 17,
+      "opportunity_id": "dr_sitaram_dash_vellore_institute_of_technology__brns_rrcat_regular_research_proj",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 19,
+      "opportunity_id": "dr_umasankar_v_vellore_institute_of_technology_chennai__brns_funded_development_of_tungs",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 21,
+      "opportunity_id": "mohit_saraf_srm_institute_of_science_and_technology__anrf_advanced_research_grant_und",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 23,
+      "opportunity_id": "monika_tomar_university_of_delhi__rf_sputtered_moo3_thin_film_matr",
+      "score": 7,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 25,
+      "opportunity_id": "prabhat_kumar_ugc_dae_consortium_for_scientific_research__co_sputtered_fe_c_thin_films_and",
+      "score": 7,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 27,
+      "opportunity_id": "prof_ramesh_chandra_indian_institute_of_technology_roorkee__development_of_gan_on_diamond_he",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 29,
+      "opportunity_id": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met__senior_project_associate_i_posit",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 31,
+      "opportunity_id": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met__project_th_sp_087_sponsored_by_m",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 33,
+      "opportunity_id": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no__sputtered_zn_o_s_thin_films_for_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 35,
+      "opportunity_id": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru__cleanroom_plan_for_200_mm_compat",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 37,
+      "opportunity_id": "not_identified_in_available_sources_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 39,
+      "opportunity_id": "parashurama_salunkhe_manipal_academy_of_higher_education__reactive_dc_magnetron_sputtering",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 41,
+      "opportunity_id": "somnath_ladhane_savitribai_phule_pune_university__rf_magnetron_sputtering_of_mos2_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 43,
+      "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_bhilai__tender_iitbh_goods_msme_2026_27_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 45,
+      "opportunity_id": "not_specified_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+      "score": 4,
+      "reasons": [
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 47,
+      "opportunity_id": "susmita_basak_indian_institute_of_technology_bombay__sputtered_nio_hole_transport_lay",
+      "score": 4,
+      "reasons": [
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ]
+    },
+    {
+      "rank": 49,
+      "opportunity_id": "not_specified_indian_institute_of_science__planned_200_mm_compatible_semico",
+      "score": 3,
+      "reasons": [
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ]
+    }
+  ],
+  "waterfall_decisions": [
+    {
+      "rank": 1,
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "score": 26,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen research_recency: current_2y (+4)",
+        "screen new_programme: verified (+5)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen investigation_value: medium (+1)"
+      ],
+      "decision": "promoted_for_targeted_investigation",
+      "decision_reason": "The supplied profile and current research context make experimental quantum/materials work plausible, so there is no affirmative basis to reject. The search found an ANRF Advanced Research Grant (2025\u20132028; INR 90,56,160) on the faculty profile and a 2026 paper snippet acknowledging that grant, but the author-publication lookup could not resolve Ajay Soni confidently. Neither the grant nor available papers establish a sputtering purchase, equipment gap, or buying intent. One bounded follow-up could clarify the grant\u2019s scope or facilities, but the evidence so far is limited."
+    },
+    {
+      "rank": 2,
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "score": 21,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen new_programme: suggested (+2)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen source_quality: primary (+3)",
+        "screen investigation_value: medium (+1)"
+      ],
+      "decision": "promoted_for_targeted_investigation",
+      "decision_reason": "The supplied researcher profile reports DC/RF sputtering experience, and the BRNS-funded AlN RF-window programme is plausibly aligned with thin-film deposition. The evidence does not show that this project needs a sputtering system or intends to buy one; no supplied paper records establish further method or product-specific relevance."
+    },
+    {
+      "rank": 3,
+      "opportunity_id": "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_",
+      "score": 18,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date",
+        "screen scientific_fit: strong (+5)",
+        "screen new_programme: suggested (+2)",
+        "screen lab_development: suggested (+2)",
+        "screen existing_equipment: adequate (-4)",
+        "screen financial_pathway: awarded_funding (+3)",
+        "screen investigation_value: medium (+1)"
+      ],
+      "decision": "deferred_for_bounded_investigation_capacity",
+      "decision_reason": "The supplied and surfaced evidence supports experimental thin-film research relevant to sputtering: the lab identifies sputtering as a core method and reports CEFIPRA-supported complex oxide/nitride work. However, the lab also reports operational DC/RF sputtering equipment, and there is no verified procurement signal. The author search did not resolve Anand Das at IISc, so attribution should be treated cautiously; no product-specific need or buying intent is established."
+    },
+    {
+      "rank": 4,
+      "opportunity_id": "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_",
+      "score": 14,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date",
+        "screen scientific_fit: moderate (+3)",
+        "screen investigation_value: medium (+1)"
+      ],
+      "decision": "deferred_for_bounded_investigation_capacity",
+      "decision_reason": "IIT (BHU)\u2019s profile identifies Sanjay Singh as an Associate Professor leading research in quantum and advanced functional materials, including quantum materials, magnetism, and topological materials. This supports plausible scientific alignment, but does not establish sputtering use or equipment demand. The author-publication search could not verify his identity in OpenAlex; no source-matched paper records were supplied. No verified funding or procurement signal surfaced, so further investigation may help establish commercial relevance but buying intent remains unknown."
+    },
+    {
+      "rank": 5,
+      "opportunity_id": "dr_debanjan_polley_bits_pilani_hyderabad_campus__anrf_funded_project_anrf_ecrg_20",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 7,
+      "opportunity_id": "dr_pravarthana_dhanapal_indian_institute_of_technology_indore__all_solid_state_lithium_ion_batt",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 9,
+      "opportunity_id": "geetha_priyadarshini_b_psg_institute_of_advanced_studies__process_structure_performance_ma",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 11,
+      "opportunity_id": "jaivardhan_sinha_srm_institute_of_science_and_technology__anrf_funded_project_role_of_inte",
+      "score": 9,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 13,
+      "opportunity_id": "k_senthilkumar_national_institute_of_technology_meghalaya__dst_fist_project_fabrication_of_",
+      "score": 8,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "identified research programme",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 15,
+      "opportunity_id": "prof_rajendra_singh_iit_delhi_hub_host_equipment_destination_indicated_at_iit_delhi__national_quantum_mission_quantum",
+      "score": 8,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "identified research programme",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 17,
+      "opportunity_id": "dr_sitaram_dash_vellore_institute_of_technology__brns_rrcat_regular_research_proj",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 19,
+      "opportunity_id": "dr_umasankar_v_vellore_institute_of_technology_chennai__brns_funded_development_of_tungs",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 21,
+      "opportunity_id": "mohit_saraf_srm_institute_of_science_and_technology__anrf_advanced_research_grant_und",
+      "score": 7,
+      "reasons": [
+        "potential funding or mission signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 23,
+      "opportunity_id": "monika_tomar_university_of_delhi__rf_sputtered_moo3_thin_film_matr",
+      "score": 7,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 25,
+      "opportunity_id": "prabhat_kumar_ugc_dae_consortium_for_scientific_research__co_sputtered_fe_c_thin_films_and",
+      "score": 7,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "identified research programme",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 27,
+      "opportunity_id": "prof_ramesh_chandra_indian_institute_of_technology_roorkee__development_of_gan_on_diamond_he",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 29,
+      "opportunity_id": "thin_film_coatings_and_sputtering_consultancy_services_centre_for_materials_for_electronics_technology_c_met__senior_project_associate_i_posit",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 31,
+      "opportunity_id": "thin_film_deposition_and_surface_plasmon_resonance_applications_centre_for_materials_for_electronics_technology_c_met__project_th_sp_087_sponsored_by_m",
+      "score": 7,
+      "reasons": [
+        "dated programme or laboratory formation signal",
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 33,
+      "opportunity_id": "kuldeep_singh_gour_council_of_scientific_and_industrial_research_publication_affiliation_current_laboratory_institute_no__sputtered_zn_o_s_thin_films_for_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 35,
+      "opportunity_id": "not_identified_in_available_sources_indian_institute_of_science_iisc_bengaluru__cleanroom_plan_for_200_mm_compat",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 37,
+      "opportunity_id": "not_identified_in_available_sources_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 39,
+      "opportunity_id": "parashurama_salunkhe_manipal_academy_of_higher_education__reactive_dc_magnetron_sputtering",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 41,
+      "opportunity_id": "somnath_ladhane_savitribai_phule_pune_university__rf_magnetron_sputtering_of_mos2_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 43,
+      "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_bhilai__tender_iitbh_goods_msme_2026_27_",
+      "score": 6,
+      "reasons": [
+        "product-adjacent experimental method",
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 45,
+      "opportunity_id": "not_specified_indian_institute_of_technology_bhilai__supply_and_installation_of_a_dc_",
+      "score": 4,
+      "reasons": [
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 47,
+      "opportunity_id": "susmita_basak_indian_institute_of_technology_bombay__sputtered_nio_hole_transport_lay",
+      "score": 4,
+      "reasons": [
+        "product-adjacent experimental method",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "rank": 49,
+      "opportunity_id": "not_specified_indian_institute_of_science__planned_200_mm_compatible_semico",
+      "score": 3,
+      "reasons": [
+        "equipment or infrastructure change signal",
+        "source has a reported date"
+      ],
+      "decision": "deferred_for_bounded_capacity",
+      "decision_reason": "Candidate remains in the shared population; stronger evidence-ranked opportunities use the current deep-investigation slots."
+    },
+    {
+      "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+      "decision": "consolidated_into_opportunity",
+      "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+      "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+      "associated_researchers_preserved": [
+        {
+          "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+          "researcher_name": "Not specified",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Not specified",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+          "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+          ]
+        },
+        {
+          "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+          "researcher_name": "Mukesh Kumar",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Functional and Renewable Energy Materials Laboratory",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+          "initial_signal": "Strong match: the group\u2019s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+            "https://iitrpr.ac.in/mkumar/facilities.html",
+            "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+          ]
+        },
+        {
+          "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+          "researcher_name": "Unidentified technical contact",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+          "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+          ]
+        }
+      ]
+    },
+    {
+      "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+      "decision": "consolidated_into_opportunity",
+      "decision_reason": "same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf; same institution and shared procurement source https://iitrpr.ac.in/api/tender-file/162/tender%20for%20a%20multi-source%20(confocal%20symmetry)%20rfdc%20sputtering%20system.pdf",
+      "consolidated_into": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+      "associated_researchers_preserved": [
+        {
+          "opportunity_id": "not_specified_indian_institute_of_technology_ropar__supply_and_installation_of_a_mul",
+          "researcher_name": "Not specified",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Not specified",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Supply and installation of a multi-source (confocal symmetry) RF/DC sputtering system",
+          "initial_signal": "A tender listing specifies procurement of a multi-source RF/DC sputtering system.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+          ]
+        },
+        {
+          "opportunity_id": "mukesh_kumar_indian_institute_of_technology_ropar__electrical_engineering_tender_ct",
+          "researcher_name": "Mukesh Kumar",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Functional and Renewable Energy Materials Laboratory",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Electrical Engineering tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+          "initial_signal": "Strong match: the group\u2019s official page describes combinatorial RF/DC sputtering for simultaneous or sequential deposition and compositionally graded films. The tender is for a multi-source confocal system, aligning with co-deposition and configurable magnetron layouts. The same page identifies the lab and its thin-film, 2D-semiconductor and device interests.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf",
+            "https://iitrpr.ac.in/mkumar/facilities.html",
+            "https://iitrpr.ac.in/physics/p/research.html?cat=9&id=58%2F"
+          ]
+        },
+        {
+          "opportunity_id": "unidentified_technical_contact_indian_institute_of_technology_ropar__open_tender_ctp_ee_pa_2_2026_rnd",
+          "researcher_name": "Unidentified technical contact",
+          "researcher_identity_status": "candidate_name_unverified",
+          "laboratory": "Electrical Engineering Department; tender is for a department equipment destination",
+          "institution": "Indian Institute of Technology Ropar",
+          "project_or_programme": "Open tender CTP-EE/PA/2/2026-RnD for a multi-source confocal-symmetry RF/DC sputtering system",
+          "initial_signal": "Official tender document identifies a supply-and-installation requirement for a multi-source RF/DC system. Search results did not establish procurement award/status or name the responsible technical contact; this is an equipment-destination lead, not a named researcher opportunity.",
+          "source_urls": [
+            "https://iitrpr.ac.in/api/tender-file/162/Tender%20for%20A%20Multi-Source%20(Confocal%20Symmetry)%20RFDC%20Sputtering%20System.pdf"
+          ]
+        }
+      ]
+    }
+  ],
+  "screened_in": 2,
+  "dossiers_total": 2,
+  "high_outreach_priority": [],
+  "qualified_buying_80_plus": [],
+  "emerging_unconfirmed": [],
+  "scientific_prospects": [
+    "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_"
+  ],
+  "watchlist_or_unresolved": [
+    "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202"
+  ],
+  "rejected_or_late_stage": [],
+  "post_cutoff_sources_excluded": 0,
+  "decision_journal_entries": 5,
+  "resource_ledger": {
+    "totals": {
+      "input_tokens": 724372,
+      "output_tokens": 24896,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "total_tokens": 749268,
+      "model_calls": 83,
+      "parallel_search_calls": 0,
+      "parallel_search_failures": 0,
+      "parallel_extract_calls": 0,
+      "exa_search_calls": 0,
+      "exa_search_failures": 0,
+      "provider_circuit_suppressions": 0,
+      "document_extraction_calls": 0,
+      "openalex_calls": 10,
+      "openalex_failures": 0,
+      "archive_lookup_calls": 0,
+      "archive_lookup_failures": 0,
+      "direct_fetch_calls": 12,
+      "direct_fetch_failures": 3,
+      "retry_attempts": 0,
+      "failed_calls": 4,
+      "unknown_usage_calls": 1,
+      "cancelled_calls": 1,
+      "cache_hits": 0,
+      "access_restricted_denials": 0,
+      "provider_usage": {
+        "keenable_search": {
+          "calls": 62,
+          "successes": 62,
+          "failures": 0,
+          "fallback_requests": 0,
+          "cached_results": 0,
+          "credits": 62,
+          "charge_usd_micros": 248000,
+          "free_requests": 62,
+          "paid_requests": 0
+        },
+        "keenable_fetch": {
+          "calls": 0,
+          "successes": 0,
+          "failures": 0,
+          "fallback_requests": 0,
+          "cached_results": 0,
+          "credits": 0,
+          "charge_usd_micros": 0,
+          "free_requests": 0,
+          "paid_requests": 0
+        },
+        "tinyfish_search": {
+          "calls": 0,
+          "successes": 0,
+          "failures": 0,
+          "fallback_requests": 0,
+          "cached_results": 0,
+          "credits": 0,
+          "charge_usd_micros": 0,
+          "free_requests": 0,
+          "paid_requests": 0
+        },
+        "tinyfish_fetch": {
+          "calls": 0,
+          "successes": 0,
+          "failures": 0,
+          "fallback_requests": 0,
+          "cached_results": 0,
+          "credits": 0,
+          "charge_usd_micros": 0,
+          "free_requests": 0,
+          "paid_requests": 0
+        }
+      },
+      "execution_time_s": 866.177
+    },
+    "by_stage": {
+      "product_intelligence": {
+        "input_tokens": 6555,
+        "output_tokens": 4655,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 11210,
+        "model_calls": 1,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 0,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {},
+        "execution_time_s": 69.643
+      },
+      "level_1_discovery": {
+        "input_tokens": 237181,
+        "output_tokens": 8537,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 245718,
+        "model_calls": 34,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 3,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 44,
+            "successes": 44,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 44,
+            "charge_usd_micros": 176000,
+            "free_requests": 44,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 308.58
+      },
+      "waterfall_screen": {
+        "input_tokens": 79560,
+        "output_tokens": 1110,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 80670,
+        "model_calls": 16,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 3,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 3,
+            "successes": 3,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 3,
+            "charge_usd_micros": 12000,
+            "free_requests": 3,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 91.381
+      },
+      "author_specific_publication_enrichment": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 0,
+        "model_calls": 0,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 2,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {},
+        "execution_time_s": 0.0
+      },
+      "waterfall_investigate": {
+        "input_tokens": 334696,
+        "output_tokens": 9419,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 344115,
+        "model_calls": 25,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 2,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 9,
+        "direct_fetch_failures": 2,
+        "retry_attempts": 0,
+        "failed_calls": 2,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 12,
+            "successes": 12,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 12,
+            "charge_usd_micros": 48000,
+            "free_requests": 12,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 218.806
+      },
+      "level_5_validation": {
+        "input_tokens": 66380,
+        "output_tokens": 1175,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 67555,
+        "model_calls": 7,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 0,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 3,
+        "direct_fetch_failures": 1,
+        "retry_attempts": 0,
+        "failed_calls": 2,
+        "unknown_usage_calls": 1,
+        "cancelled_calls": 1,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 3,
+            "successes": 3,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 3,
+            "charge_usd_micros": 12000,
+            "free_requests": 3,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 177.767
+      }
+    },
+    "by_strategy": {
+      "funding_first": {
+        "input_tokens": 480636,
+        "output_tokens": 11704,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 492340,
+        "model_calls": 48,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 5,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 12,
+        "direct_fetch_failures": 3,
+        "retry_attempts": 0,
+        "failed_calls": 4,
+        "unknown_usage_calls": 1,
+        "cancelled_calls": 1,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 18,
+            "successes": 18,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 18,
+            "charge_usd_micros": 72000,
+            "free_requests": 18,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 487.954
+      }
+    },
+    "by_opportunity": {
+      "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202": {
+        "input_tokens": 185053,
+        "output_tokens": 5228,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 190281,
+        "model_calls": 17,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 2,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 4,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 1,
+        "unknown_usage_calls": 1,
+        "cancelled_calls": 1,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 7,
+            "successes": 7,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 7,
+            "charge_usd_micros": 28000,
+            "free_requests": 7,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 259.662
+      },
+      "sanjay_singh_indian_institute_of_technology_bhu_varanasi__quantum_and_advanced_functional_": {
+        "input_tokens": 19889,
+        "output_tokens": 314,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 20203,
+        "model_calls": 4,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 1,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 1,
+            "successes": 1,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 1,
+            "charge_usd_micros": 4000,
+            "free_requests": 1,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 23.966
+      },
+      "anand_das_indian_institute_of_science_iisc_materials_research_centre__cefipra_funded_collaboration_on_": {
+        "input_tokens": 20230,
+        "output_tokens": 285,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 20515,
+        "model_calls": 4,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 1,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 0,
+        "direct_fetch_failures": 0,
+        "retry_attempts": 0,
+        "failed_calls": 0,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 1,
+            "successes": 1,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 1,
+            "charge_usd_micros": 4000,
+            "free_requests": 1,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 25.79
+      },
+      "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_": {
+        "input_tokens": 255464,
+        "output_tokens": 5877,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "total_tokens": 261341,
+        "model_calls": 23,
+        "parallel_search_calls": 0,
+        "parallel_search_failures": 0,
+        "parallel_extract_calls": 0,
+        "exa_search_calls": 0,
+        "exa_search_failures": 0,
+        "provider_circuit_suppressions": 0,
+        "document_extraction_calls": 0,
+        "openalex_calls": 1,
+        "openalex_failures": 0,
+        "archive_lookup_calls": 0,
+        "archive_lookup_failures": 0,
+        "direct_fetch_calls": 8,
+        "direct_fetch_failures": 3,
+        "retry_attempts": 0,
+        "failed_calls": 3,
+        "unknown_usage_calls": 0,
+        "cancelled_calls": 0,
+        "cache_hits": 0,
+        "access_restricted_denials": 0,
+        "provider_usage": {
+          "keenable_search": {
+            "calls": 9,
+            "successes": 9,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 9,
+            "charge_usd_micros": 36000,
+            "free_requests": 9,
+            "paid_requests": 0
+          },
+          "keenable_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_search": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          },
+          "tinyfish_fetch": {
+            "calls": 0,
+            "successes": 0,
+            "failures": 0,
+            "fallback_requests": 0,
+            "cached_results": 0,
+            "credits": 0,
+            "charge_usd_micros": 0,
+            "free_requests": 0,
+            "paid_requests": 0
+          }
+        },
+        "execution_time_s": 178.536
+      }
+    },
+    "provider_charges_note": "Keenable usage credits and reported charges are captured per provider request; TinyFish does not expose per-request usage in these REST responses. Model, OpenAlex, and direct-fetch charges are tracked separately or unavailable."
+  },
+  "dossiers": [
+    {
+      "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+      "account_key": "dr_d_pamu_indian_institute_of_technology_guwahati",
+      "product_key": "prevac_sputtering",
+      "discovery_strategy": "funding_first",
+      "investigation_status": "completed",
+      "investigation_stop_reason": "completed",
+      "finalization_status": "already_completed",
+      "researcher_name": "Dr. D. Pamu (Dobbidi Pamu)",
+      "researcher_role": "Faculty researcher; his exact current title was not verified in the inspected sources.",
+      "openalex_author_id": "",
+      "contact_info": "",
+      "laboratory": "Not identified by name in the evidence inspected; affiliated with IIT Guwahati\u2019s Centre for Nanotechnology facilities.",
+      "institution": "Indian Institute of Technology Guwahati",
+      "institution_category": "IIT",
+      "consortium_roles": {
+        "funding_hub": "",
+        "spoke_institution": "",
+        "purchasing_organization": "",
+        "equipment_destination": ""
+      },
+      "previous_institution": "",
+      "relocation_detected": false,
+      "research_programme": "The supplied opportunity describes a BRNS-funded project to develop a pill-box-type RF window based on AlN ceramics for 3.7 GHz. IIT Guwahati\u2019s researcher page lists the project as completed, with a duration of 1 April 2018 to 31 March 2020 and a grant of \u20b935.75 lakh; it is not a current buying trigger on the evidence reviewed.",
+      "materials_and_objectives": "The identified project concerns AlN ceramics for an RF window. Pamu\u2019s page documents DC and RF magnetron sputtering of metallic and oxide thin films, but the available evidence does not establish that sputtering was required for this ceramic-window project.",
+      "existing_experimental_processes": "The researcher page lists DC and RF sputtering, pulsed-laser deposition, thermal evaporation, solid-state reaction, ball milling, and sol-gel ceramic preparation. IIT Guwahati\u2019s Centre for Nanotechnology lists an RF magnetron sputtering QPREP400 with Dr. D. Pamu and Prof. P. K. Giri as faculty in-charges. Other IITG sources also list sputtering facilities, including a four-gun RF/DC system in Physics.",
+      "scientific_requirements_or_limitations": "No project-specific deposition recipe, film stack, substrate compatibility requirement, process limitation, or unmet capability is established. The project is ceramic RF-window development, and no evidence links it to a need for a PREVAC sputtering system.",
+      "relevant_publications": [],
+      "broad_scientific_enrichment_status": "skipped",
+      "associated_researchers": [],
+      "consolidation_evidence": [],
+      "unattributed_topic_evidence": [],
+      "proposed_manufacturer_configuration": "No purchase configuration is justified by current evidence. If a distinct active thin-film project is confirmed to need additional capability, qualify a 032 PRIMS configuration for its verified target materials, substrate geometry, process gases, and throughput; do not assume options such as pulsed-DC, multi-source co-sputtering, heating, or diagnostics are necessary.",
+      "expected_experimental_benefits": "Potentially more controlled or flexible thin-film deposition only if a specific unmet process requirement is confirmed. No experimental improvement for the completed AlN RF-window project can be supported from the evidence reviewed.",
+      "alternative_approaches": "Use the documented IITG RF sputtering facilities if accessible and technically adequate; use existing ceramic synthesis and characterization workflows for the AlN project. Consider equipment upgrade, shared access, or outsourcing only after a documented capability gap is identified.",
+      "technical_qualification": "insufficient_evidence",
+      "commercial_opportunity_type": "watchlist_unresolved_rejected",
+      "emerging_demand_hypothesis": "Low confidence. The researcher\u2019s documented sputtering experience creates scientific relevance, but the named BRNS project is completed and IITG already documents equivalent RF sputtering capability. No current Pamu-specific need or procurement plan was established.",
+      "existing_equipment_and_facility_access": "Existing RF sputtering is documented at IITG, including a Centre for Nanotechnology QPREP400 listing that names Pamu as a faculty in-charge. Access conditions, availability, technical specifications, and adequacy for any new active project are unknown. A separate Department of Physics RF-DC UHV sputtering solicitation had an August 2025 deadline; no award result or connection to Pamu\u2019s project was established.",
+      "incremental_equipment_rationale": "None established. The completed BRNS project, existing RF sputtering capability, and lack of a documented process gap argue against treating this opportunity as an imminent equipment requirement.",
+      "funding_and_financial_pathway": "The BRNS project was listed at \u20b935.75 lakh and completed in 2020. No current equipment allocation, new grant, or procurement budget tied to Pamu was found.",
+      "commercial_timing": "No supported near-term timing signal. The cited project ended in 2020; the separate institute Physics tender was historical and candidate linkage or award status was not verified.",
+      "acquisition_strategy": "unknown",
+      "supplier_eligibility": "eligible",
+      "procurement_stage": "scientific_prospect",
+      "outreach_priority_score": 49,
+      "outreach_priority_breakdown": {
+        "scientific_and_product_compatibility": 25,
+        "emerging_research_activity": 10,
+        "proposed_equipment_value": 9,
+        "engagement_relevance_and_timing": 5,
+        "dimension_justifications": {}
+      },
+      "buying_confidence_score": 34,
+      "buying_confidence_breakdown": {
+        "scientific_product_compatibility": 17,
+        "emerging_equipment_need": 4,
+        "commercial_timing": 5,
+        "financial_institutional_capacity": 8,
+        "dimension_justifications": {
+          "scientific_product_compatibility": "Pamu\u2019s documented research uses DC and RF magnetron sputtering, thin-film deposition, and related materials work, so the product is technically relevant. However, relevance does not establish a need for a new PREVAC system or a configuration advantage.",
+          "emerging_equipment_requirement": "No verified evidence identifies an upcoming project, capacity constraint, distinct capability gap, replacement need, or expansion plan. The cited BRNS project is completed, not ongoing.",
+          "future_buying_potential_and_timing": "The available evidence points to established sputtering capability and completed historical work, not a prospective purchase timeline. No specific pre-procurement trigger was verified.",
+          "financial_institutional_capacity": "IIT Guwahati is an established research institution and the researcher has had sponsored projects, but there is no verified current funding or equipment allocation for this opportunity."
+        }
+      },
+      "applied_cap": 49,
+      "applied_cap_reasons": [
+        "scientific_relevance_without_buying_rationale",
+        "uncertain_financial_capacity"
+      ],
+      "evidence_confidence": "medium",
+      "commercial_eligibility": "eligible",
+      "commercial_disposition": "hold",
+      "supporting_evidence": [
+        "The researcher page lists DC and RF sputtering among experimental techniques and documents a BRNS project on an AlN-ceramic RF window for 3.7 GHz.",
+        "The IIT Guwahati Centre for Nanotechnology facility page lists an RF magnetron sputtering system, model QPREP400, jointly associated with Pamu and another faculty member.",
+        "A targeted search snippet for Pamu\u2019s research page lists single-target, dual-target, and three-target RF magnetron sputtering systems, identified as Advanced Process Technology, India; this strengthens evidence of existing lab capability but was not independently read from the primary page in this run.",
+        "IIT Guwahati\u2019s 2025 RF-DC UHV sputtering tender was explicitly for the Department of Physics; no evidence linked it to Pamu\u2019s BRNS project or his purchasing decision."
+      ],
+      "contradictory_evidence": [
+        "The evidence packet describes the BRNS grant as ongoing, but the supplied official-page observation states the project was completed by 31 March 2020.",
+        "A 2025 RF-DC UHV sputtering tender exists at IIT Guwahati, but it is attributed to the Department of Physics and is not evidence of procurement for Pamu\u2019s BRNS programme."
+      ],
+      "remaining_uncertainties": [
+        "Does Pamu have a funded, upcoming research programme requiring capabilities not available from the listed single-, dual-, or three-target systems or shared QPREP400 facility?",
+        "Is there documented access or capacity pressure, or a planned expansion/replacement that would make a new system necessary?",
+        "Is there a current purchasing pathway, equipment allocation, or expected decision window tied to this exact research programme?",
+        "Has any system been purchased or selected for Pamu\u2019s lab since the cited facility information was published?"
+      ],
+      "temporal_evidence": [
+        {
+          "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+          "source_url": "https://iitg.ac.in/pamu/research.html",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Physical vapour deposition of metallic and oxide thin films using direct-current and radio-frequency magnetron sputtering systems for",
+          "researcher_attribution": "Dr. D. Pamu",
+          "institution_attribution": "Indian Institute of Technology Guwahati",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:56:44.428268+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "medium",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+          "source_url": "https://iitg.ac.in/pamu/research.html",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Development of Pill Box Type RF Window Based on AlN Ceramics for 3.7 GHz\nBRNS\n35.75\n01/04/2018 \u2013 31/03/2020\nCompleted",
+          "researcher_attribution": "Dr. D. Pamu",
+          "institution_attribution": "Indian Institute of Technology Guwahati",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:56:44.428268+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "medium",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+          "source_url": "https://iitg.ac.in/nano/cfn/facilities4.html",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "RF Magetron Sputtering\nModel: QPREP400",
+          "researcher_attribution": "Dr. D. Pamu",
+          "institution_attribution": "Indian Institute of Technology Guwahati",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:56:47.833766+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "medium",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830",
+          "source_url": "https://iitg.ac.in/iitg_archive_tenders?archive=eVdvMCt2b25qK1Jrcm91RlcvbXVMdz09",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Notice inviting quotation for supply and installation of RF-DC UHV Compatible Sputtering system for the Department of Physics, IIT Guwahati as per details mentioned below has been published in E-Procurement Portal.",
+          "researcher_attribution": "Dr. D. Pamu",
+          "institution_attribution": "Indian Institute of Technology Guwahati",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:56:49.276139+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "medium",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        }
+      ],
+      "decision_journal": [
+        {
+          "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+          "step_index": 1,
+          "evidence_obtained": "OpenAlex author resolution for Dr. D. Pamu at IIT Guwahati returned author_unresolved with no candidates; no works can be attributed.",
+          "outstanding_uncertainty": "Whether the researcher\u2019s listed ongoing BRNS project and RF sputtering activity imply a specific deposition need, equipment gap, or procurement timing.",
+          "selected_follow_up_question": "Can the supplied IITG researcher page establish project scope, role, existing facilities, or contact details?",
+          "tool_used": "scientra_search_author_publications",
+          "search_objective": "Resolve identity and retrieve verified author publications relevant to sputtering profile",
+          "source_references": [],
+          "outcome": "unresolved",
+          "resulting_decision": "continue",
+          "rationale": "Follow the required named-author retrieval first; identity remained unresolved, so no publication attribution is permissible.",
+          "recorded_at": "2026-12-04T04:56:23.485525+00:00"
+        },
+        {
+          "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+          "step_index": 2,
+          "evidence_obtained": "Official IITG researcher page confirms DC/RF magnetron sputtering methods, but lists the BRNS AlN RF window project as completed 2018\u20132020, not ongoing. IITG Centre for Nanotechnology lists an RF magnetron sputtering QPREP400 with Dr. D. Pamu as a faculty in-charge; a separate Physics RF-DC UHV system solicitation had an Aug. 4, 2025 deadline.",
+          "outstanding_uncertainty": "Whether any current research programme has a distinct unmet deposition requirement, whether the 2025 tender resulted in purchase, and whether existing facilities are accessible/sufficient for the candidate's workflow.",
+          "selected_follow_up_question": "No further lookup: after two targeted checks the principal gap and timing questions remain unanswered; retain only as a low-priority exploratory lead pending direct confirmation.",
+          "tool_used": "scientra_read_source",
+          "search_objective": "Check documented existing equivalent equipment, grant status and relevant procurement disqualifiers",
+          "source_references": [
+            "source:ff77eb48385942d050dcd2ab09618098539e0cc65094cb898403e1b4ed0bcb15",
+            "source:7788d067b547002172704ed41d0f042e44170ba4f43bcee1a9f27ca4d8993380",
+            "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+          ],
+          "outcome": "contradicted",
+          "resulting_decision": "deprioritize",
+          "rationale": "Evidence eliminates this specific completed BRNS grant as a near-term trigger and documents equivalent existing sputtering capability; do not infer buying demand from scientific fit or a different department's historical tender.",
+          "recorded_at": "2026-12-04T04:57:10.827266+00:00"
+        },
+        {
+          "opportunity_id": "dr_d_pamu_indian_institute_of_technology_guwahati__brns_sponsored_development_of_a_",
+          "step_index": 3,
+          "evidence_obtained": "Follow-up search verified the 2025 RF-DC UHV sputtering notice was a Department of Physics procurement, not linked to Pamu's completed BRNS award or his listed programme; no award/installation result was found in the checked sources.",
+          "outstanding_uncertainty": "Whether the Physics tender was awarded and whether a genuinely new configuration is needed for any active Pamu project; no evidence connects either to the candidate opportunity.",
+          "selected_follow_up_question": "Close with low-priority disposition and recommend direct discovery to confirm current active project and any configuration-specific unmet need.",
+          "tool_used": "scientra_web_search",
+          "search_objective": "Clarify whether historical institute RF-DC sputtering tender represents candidate-specific buying demand or completed procurement",
+          "source_references": [
+            "source:f461e5e87320725674a9c7e905f332cc0754647cf5efa4e179e6ed495b214830"
+          ],
+          "outcome": "unresolved",
+          "resulting_decision": "deprioritize",
+          "rationale": "The candidate-specific buying-timing question remains unsupported; further broad checks are not justified after the existing-equipment and grant-status contradictions.",
+          "recorded_at": "2026-12-04T04:57:24.632899+00:00"
+        }
+      ],
+      "recommended_sales_action": "Deprioritize as an active sales opportunity. If engaging, ask whether Dr. Pamu has a current funded thin-film project separate from the completed BRNS RF-window grant, whether the QPREP400 is accessible and adequate for it, and what exact process limitation would justify incremental equipment.",
+      "frozen_at": "2026-12-04T05:01:00.626798+00:00"
+    },
+    {
+      "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+      "account_key": "ajay_soni_indian_institute_of_technology_mandi",
+      "product_key": "prevac_sputtering",
+      "discovery_strategy": "funding_first",
+      "investigation_status": "incomplete",
+      "investigation_stop_reason": "max_iterations",
+      "finalization_status": "synthesized_partial",
+      "researcher_name": "Ajay Soni",
+      "researcher_role": "Professor, School of Physical Sciences, Indian Institute of Technology Mandi.",
+      "openalex_author_id": "",
+      "contact_info": "ajay@iitmandi.ac.in; +91-1905-267854",
+      "laboratory": "Experimental Condensed Matter Physics research group.",
+      "institution": "Indian Institute of Technology Mandi",
+      "institution_category": "IIT",
+      "consortium_roles": {
+        "funding_hub": "ANRF",
+        "spoke_institution": "Indian Institute of Technology Mandi; SRIC lists the project across SPS & SCS.",
+        "purchasing_organization": "Indian Institute of Technology Mandi, if project equipment is procured; no specific purchasing organization or procurement decision verified.",
+        "equipment_destination": "Not established; the project is associated with IIT Mandi, but no equipment destination is documented."
+      },
+      "previous_institution": "",
+      "relocation_detected": false,
+      "research_programme": "IIT Mandi\u2019s SRIC lists ANRF project IITM/ANRF/AS/578, \u201cDevelopment of ductile nanostructures for flexible thermoelectric generator for wearable electronics,\u201d with Prof. Ajay Soni as PI, SPS & SCS, INR 90,56,160, and dates 21 March 2026\u201320 March 2029. The faculty profile identifies thermoelectric materials and layered 2D materials among his research interests. The project title and amount do not specify a sputtering method or equipment budget.",
+      "materials_and_objectives": "The documented programme concerns ductile nanostructures for flexible thermoelectric generators and wearable electronics. The researcher\u2019s profile lists thermoelectric and optoelectronic materials and charge transport in layered 2D materials. A faculty-profile search result also lists a 2026 paper on morphology-engineered silver-and-antimony-telluride films for flexible thermoelectric generators, but author attribution and paper methods were not independently verified through the required author-publication lookup. No publications are included because none were supplied as verified_publications.",
+      "existing_experimental_processes": "IIT Mandi\u2019s C4DFED provides a sputtering requisition form covering DC or RF power, argon/nitrogen/oxygen gas, working pressure, deposition time, and temperature. Its policy states external users may not handle the instruments. Search results also surfaced a C4DFED Multi-Target Sputtering System page and a separate lab\u2019s DC magnetron sputtering system; their current specifications and access for Soni\u2019s project were not verified. A 2015 institutional tender for a chamber for an assembled sputtering system is historical, not proof of current capacity.",
+      "scientific_requirements_or_limitations": "Public evidence does not establish the project\u2019s target materials, deposition recipes, substrate constraints, required temperature, throughput, multi-source needs, or whether sputtering is part of its workflow. C4DFED\u2019s public form indicates DC/RF sputtering service and multiple gas options, but does not document system geometry, number of targets, pulsed-DC capability, configuration match, capacity, or the PI\u2019s access conditions.",
+      "relevant_publications": [],
+      "broad_scientific_enrichment_status": "skipped",
+      "associated_researchers": [],
+      "consolidation_evidence": [],
+      "unattributed_topic_evidence": [],
+      "proposed_manufacturer_configuration": "No purchase configuration is yet substantiated. If a documented gap is identified, qualify a specific PREVAC 032 PRIMS configuration against the project\u2019s target materials and throughput\u2014potentially multi-magnetron co-deposition, reactive-gas operation, and substrate heating only if required and available in the proposed configuration. Confirm target count, source geometry, DC/RF or pulsed-DC supplies, substrate temperature range, and process-control needs with PREVAC before proposing a system.",
+      "expected_experimental_benefits": "A suitably configured dedicated system could offer greater control or scheduling autonomy for reproducible nanostructured thermoelectric films, but no project-specific benefit over existing C4DFED access is demonstrated. Treat this as a hypothesis pending process and facility qualification.",
+      "alternative_approaches": "Use IIT Mandi\u2019s existing shared sputtering service if its capabilities, turnaround, and project access meet requirements; consider an upgrade or additional sources if a specific capability gap is documented; outsource deposition if service access is adequate. No evidence establishes that a new turnkey system is preferred.",
+      "technical_qualification": "plausible_hypothesis",
+      "commercial_opportunity_type": "watchlist_unresolved_rejected",
+      "emerging_demand_hypothesis": "The active, three-year ANRF project creates a plausible funded context for developing flexible thermoelectric nanostructures. However, the grant amount is not a confirmed equipment allocation, the method is unspecified, and IIT Mandi already documents sputtering access. Dedicated-system demand remains unverified.",
+      "existing_equipment_and_facility_access": "C4DFED publicly documents a sputtering service with DC/RF and Ar/N2/O2 options, and states external users cannot handle instruments. A search result identifies a C4DFED Multi-Target Sputtering System, but its details and the project group\u2019s access were not inspected. Existing access is therefore established at the institution level, not as sufficient or directly available to this project.",
+      "incremental_equipment_rationale": "No incremental equipment rationale is established. A dedicated PREVAC system would need to solve a documented shortfall\u2014such as insufficient target configuration, unavailable process control, throughput, or access\u2014relative to the existing facility and project workflow. No grant budget line or current procurement was verified.",
+      "funding_and_financial_pathway": "SRIC lists the ANRF project at INR 90,56,160 for three years, 21 March 2026\u201320 March 2029. This confirms project funding but not an equipment allocation, balance, procurement route, or approval to buy a sputtering system.",
+      "commercial_timing": "The project is listed as active through 20 March 2029, so technical qualification could be timely if an equipment gap and budget pathway are confirmed. There is no evidence of a current sputtering tender or purchase decision. IIT Mandi\u2019s historical 2015 sputtering tender is not evidence of current demand.",
+      "acquisition_strategy": "unknown",
+      "supplier_eligibility": "eligible",
+      "procurement_stage": "watchlist_or_unresolved",
+      "outreach_priority_score": 0,
+      "outreach_priority_breakdown": {
+        "scientific_and_product_compatibility": 0,
+        "emerging_research_activity": 0,
+        "proposed_equipment_value": 0,
+        "engagement_relevance_and_timing": 0,
+        "dimension_justifications": {}
+      },
+      "buying_confidence_score": null,
+      "buying_confidence_breakdown": {
+        "scientific_product_compatibility": 0,
+        "emerging_equipment_need": 0,
+        "commercial_timing": 0,
+        "financial_institutional_capacity": 0,
+        "dimension_justifications": {}
+      },
+      "applied_cap": null,
+      "applied_cap_reasons": [],
+      "evidence_confidence": "low",
+      "commercial_eligibility": "unresolved",
+      "commercial_disposition": "hold",
+      "supporting_evidence": [],
+      "contradictory_evidence": [],
+      "remaining_uncertainties": [
+        "Independent validator exceeded its stage time limit; assessment remains incomplete."
+      ],
+      "temporal_evidence": [
+        {
+          "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+          "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Professor, School of Physical Sciences\nIndian Institute of Technology Mandi",
+          "researcher_attribution": "Ajay Soni",
+          "institution_attribution": "Indian Institute of Technology Mandi",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:54:45.574115+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "low",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:a0cc7bfe01491baa4c541460ee893991e87fb9baaa6a575e3c14d5f4418a8349",
+          "source_url": "https://faculty.iitmandi.ac.in/~ajay/",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Thermoelectric and Optoelectronic Materials\nCharge Transport in Layered 2D Materials",
+          "researcher_attribution": "Ajay Soni",
+          "institution_attribution": "Indian Institute of Technology Mandi",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:54:45.574115+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "low",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:4d16f70f9909e67a548ea1e003a89f9099a633441071006b0812c539d554738e",
+          "source_url": "https://sric.iitmandi.ac.in/projects",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Development of ductile nanostructures for flexible thermoelectric generator for wearable electronics\nANRF\nProf. Ajay Soni\nSPS & SCS\n90,56,160.00\n3 years\n21.03.26\n20.03.29",
+          "researcher_attribution": "Ajay Soni",
+          "institution_attribution": "Indian Institute of Technology Mandi",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:54:47.483621+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "low",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+          "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "Power:\n\u25a1 DC\n\u25a1 RF\nc. Gas:\n\u25a1 Argon: ___sccm\n\u25a1 Nitrogen: __sccm\n\u25a1 Oxygen: __sccm",
+          "researcher_attribution": "Ajay Soni",
+          "institution_attribution": "Indian Institute of Technology Mandi",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:54:48.976253+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "low",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        },
+        {
+          "source_id": "source:e675f9ce2ee61749505d1993cd04e01a427e7f21309dde615d12374c308a834c",
+          "source_url": "https://c4dfed.iitmandi.ac.in/media/Documents/Sputtering.pdf",
+          "source_title": "",
+          "source_type": "direct_public_source",
+          "supporting_passage": "External users will not be allowed to handle instruments under any circumstances",
+          "researcher_attribution": "Ajay Soni",
+          "institution_attribution": "Indian Institute of Technology Mandi",
+          "project_identifier": "",
+          "document_date": null,
+          "event_date": null,
+          "public_availability_date": null,
+          "public_availability_verified": false,
+          "availability_proof_type": "",
+          "availability_proof_url": "",
+          "availability_proof_quote": "",
+          "historical_snapshot_date": null,
+          "historical_snapshot_verified": false,
+          "retrieval_date": "2026-12-04T04:54:48.976253+00:00",
+          "evidence_scope": "partial_text",
+          "claim_kind": "observed_fact",
+          "confidence": "low",
+          "uncertainty_note": "Public availability was not verified by an archive snapshot or reviewer-attested proof."
+        }
+      ],
+      "decision_journal": [
+        {
+          "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+          "step_index": 1,
+          "evidence_obtained": "OpenAlex author lookup for Ajay Soni at IIT Mandi returned author_unresolved; identity status ambiguous with multiple tied candidates at the same institution and no works.",
+          "outstanding_uncertainty": "Author identity and whether this researcher has a sputtering-relevant publication record are unresolved.",
+          "selected_follow_up_question": "Can primary IIT Mandi sources establish the researcher's role, grant scope, relevant lab process, and existing deposition access?",
+          "tool_used": "scientra_search_author_publications",
+          "search_objective": "Resolve named researcher's publication identity and obtain product-relevant works before general web research.",
+          "source_references": [],
+          "outcome": "unresolved",
+          "resulting_decision": "continue",
+          "rationale": "Attribution must stop unless primary sources disambiguate identity.",
+          "recorded_at": "2026-12-04T04:54:35.772739+00:00"
+        },
+        {
+          "opportunity_id": "ajay_soni_indian_institute_of_technology_mandi__anrf_advanced_research_grant_202",
+          "step_index": 2,
+          "evidence_obtained": "Primary IIT Mandi faculty profile establishes Ajay Soni's professor role and thermoelectric/layered materials research; SRIC lists the ANRF project as ductile nanostructures for flexible thermoelectric generators, INR 90,56,160 over 21 March 2026\u201320 March 2029. A C4DFED requisition form confirms institutional sputtering service with DC/RF and Ar/N2/O2 options, but says external users may not handle equipment.",
+          "outstanding_uncertainty": "No grant budget line or evidence that Ajay Soni's group lacks access to adequate sputtering. Public facility access could be service-based and is not mapped to the grant team; exact system geometry, sources, temperature, throughput and materials compatibility are not stated. OpenAlex identity remains ambiguous.",
+          "selected_follow_up_question": "Does the project's stated nanostructure growth method need capabilities absent in shared DC/RF sputtering, or does the grant explicitly fund deposition equipment?",
+          "tool_used": "scientra_fetch_source + scientra_read_source + scientra_web_search",
+          "search_objective": "Assess whether this specific funded project creates an incremental sputtering need despite existing IIT Mandi facility service.",
+          "source_references": [],
+          "outcome": "supported",
+          "resulting_decision": "continue",
+          "rationale": "The project gives a product-adjacent nanostructured thermoelectric application and active multi-year funding, but institutional sputtering access is already documented. No dedicated system opportunity should be asserted without verifying unmet requirements and grant equipment allocation.",
+          "recorded_at": "2026-12-04T04:55:15.681416+00:00"
+        }
+      ],
+      "recommended_sales_action": "Make a low-pressure technical qualification approach through Prof. Soni or the project team: ask for the intended materials, deposition methods, substrate and temperature needs, target count, throughput, and access/turnaround requirements; then compare those needs with C4DFED\u2019s current multi-target and DC/RF capabilities. Do not position a turnkey PREVAC purchase until a specific capability or access gap and eligible equipment budget are confirmed.",
+      "frozen_at": "2026-12-04T04:59:50.579791+00:00"
+    }
+  ]
+}
