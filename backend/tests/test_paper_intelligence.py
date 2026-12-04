@@ -1,5 +1,11 @@
 """Unit tests for Milestone 2 lightweight scientific paper intelligence."""
 
+import json
+import os
+import sys
+
+import pytest
+
 from app.research_harness.paper_intelligence import (
     PaperEvidenceRecord,
     deduplicate_works,
@@ -7,8 +13,49 @@ from app.research_harness.paper_intelligence import (
     extract_targeted_sections,
     normalize_doi,
     parse_grobid_tei_xml,
+    run_bounded_paper_intelligence,
+    _run_isolated_command,
     screen_abstract,
 )
+
+
+def test_isolated_extraction_timeout_terminates_and_reaps_the_worker(tmp_path):
+    pid_path = tmp_path / "worker.pid"
+    child = (
+        "import os, pathlib, sys, time; "
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
+    )
+    status, _, elapsed = _run_isolated_command(
+        [sys.executable, "-c", child, str(pid_path)], {}, timeout_seconds=0.25
+    )
+    assert status == "timed_out"
+    assert elapsed < 3
+    pid = int(pid_path.read_text())
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+def test_timed_out_enrichment_returns_status_and_preserves_partial_source_evidence(tmp_path, monkeypatch):
+    out_dir = tmp_path / "papers"
+    prepared = [{"work_id": "W1", "content_scope": "abstract_only", "text": "original retrieved abstract"}]
+
+    def fake_worker(command, payload, *, timeout_seconds, cwd=None):
+        (out_dir / "paper_evidence.progress.json").write_text(json.dumps({
+            "status": "partial", "phase": "model_extraction", "prepared_papers": prepared,
+            "records": [], "openalex_calls": 1, "llm_calls": 0,
+        }))
+        return "timed_out", "", 0.2
+
+    monkeypatch.setattr("app.research_harness.paper_intelligence._run_isolated_command", fake_worker)
+    result = run_bounded_paper_intelligence(
+        product_key="prevac_sputtering", queries=["sputtered films"], out_dir=out_dir,
+        timeout_seconds=1,
+    )
+    assert result["status"] == "timed_out"
+    assert result["partial_source_evidence_count"] == 1
+    progress = json.loads((out_dir / "paper_evidence.progress.json").read_text())
+    assert progress["prepared_papers"][0]["text"] == "original retrieved abstract"
+    assert json.loads((out_dir / "scientific_enrichment_status.json").read_text())["status"] == "timed_out"
 
 
 def test_normalize_doi_and_deduplicate_works():

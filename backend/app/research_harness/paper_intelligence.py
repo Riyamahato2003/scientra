@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import signal
+import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -62,6 +66,7 @@ class PaperEvidenceRecord(BaseModel):
     publication_year: int | None = None
     source_url: str
     content_scope: Literal["full_text", "abstract_only", "title_only"]
+    extraction_status: Literal["completed", "malformed_output"] = "malformed_output"
     evidence_confidence: Literal["high", "medium", "low"] = "low"
     full_text_source: Literal["openalex_grobid_xml", "openalex_pdf", "none"] = "none"
     lead_researchers: list[str] = Field(default_factory=list)
@@ -256,6 +261,27 @@ def run_paper_intelligence(
 
     t0 = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
+    progress_path = out_dir / "paper_evidence.progress.json"
+
+    def save_progress(
+        *, status: str, phase: str, prepared_papers: list[dict[str, Any]] | None = None,
+        metrics: dict[str, Any] | None = None,
+    ) -> None:
+        payload = {
+            "status": status,
+            "phase": phase,
+            "updated_at_epoch": time.time(),
+            "product": product_key,
+            "prepared_papers": prepared_papers or [],
+            "records": [record.model_dump(mode="json") for record in records],
+            **(metrics or {}),
+        }
+        tmp = progress_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, progress_path)
+
+    records: list[PaperEvidenceRecord] = []
+    save_progress(status="running", phase="openalex_retrieval")
     journal_path = out_dir / "journal"
     (journal_path / "sources").mkdir(parents=True, exist_ok=True)
 
@@ -463,6 +489,15 @@ def run_paper_intelligence(
             }
         )
 
+    # Persist source passages before optional model extraction. If the isolated
+    # extractor is terminated, these remain explicitly retrieved source text,
+    # not model-verified scientific claims.
+    save_progress(
+        status="partial", phase="model_extraction", prepared_papers=prepared,
+        metrics={"openalex_calls": openalex_calls, "openalex_failures": openalex_failures,
+                 "direct_fetch_calls": direct_fetch_calls, "direct_fetch_failures": direct_fetch_failures},
+    )
+
     # Batched LLM extraction (no per-paper autonomous agent!)
     AIAgent, _ = _init_hermes()
     endpoint = luna_env["VALIDATION_JUDGE_FOUNDRY_ENDPOINT"].rstrip("/")
@@ -470,7 +505,6 @@ def run_paper_intelligence(
     model = luna_env["VALIDATION_JUDGE_FOUNDRY_MODEL"]
     spec = PRODUCT_SPECS[product_key]
 
-    records: list[PaperEvidenceRecord] = []
     total_tokens = 0
     prompt_tokens = 0
     completion_tokens = 0
@@ -520,11 +554,13 @@ def run_paper_intelligence(
         parsed_arr: list[dict[str, Any]] = []
         if m:
             try:
-                parsed_arr = json.loads(m.group(0))
+                parsed_value = json.loads(m.group(0))
+                parsed_arr = parsed_value if isinstance(parsed_value, list) else []
             except json.JSONDecodeError:
                 parsed_arr = []
         for idx, pitem in enumerate(chunk):
-            ext_d = parsed_arr[idx] if idx < len(parsed_arr) and isinstance(parsed_arr[idx], dict) else {}
+            item_ok = idx < len(parsed_arr) and isinstance(parsed_arr[idx], dict)
+            ext_d = parsed_arr[idx] if item_ok else {}
             pain_points = []
             for pp in ext_d.get("pain_points") or []:
                 if isinstance(pp, dict) and pp.get("description"):
@@ -585,8 +621,16 @@ def run_paper_intelligence(
                     planned_future_work=str(ext_d.get("planned_future_work") or ""),
                     funding_acknowledgments=[str(x) for x in (ext_d.get("funding_acknowledgments") or [])],
                     product_match=pm,
+                    extraction_status="completed" if item_ok else "malformed_output",
                 )
             )
+        save_progress(
+            status="partial", phase="model_extraction", prepared_papers=prepared,
+            metrics={"openalex_calls": openalex_calls, "openalex_failures": openalex_failures,
+                     "direct_fetch_calls": direct_fetch_calls, "direct_fetch_failures": direct_fetch_failures,
+                     "llm_calls": llm_calls, "total_tokens": total_tokens,
+                     "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens},
+        )
 
     # Group evidence by account (institution)
     accounts: dict[str, dict[str, Any]] = {}
@@ -600,6 +644,8 @@ def run_paper_intelligence(
         slot["pain_points_count"] += len(rec.pain_points)
 
     summary = {
+        "status": "completed" if all(record.extraction_status == "completed" for record in records) else "partial",
+        "phase": "completed",
         "product": product_key,
         "elapsed_seconds": round(time.time() - t0, 2),
         "raw_hits": len(raw_hits),
@@ -629,4 +675,97 @@ def run_paper_intelligence(
         "accounts": list(accounts.values()),
     }
     (out_dir / "paper_evidence.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    save_progress(status=summary["status"], phase="completed", prepared_papers=prepared, metrics=summary)
     return summary
+
+
+def _run_isolated_command(
+    command: list[str], payload: dict[str, Any], *, timeout_seconds: float, cwd: Path | None = None
+) -> tuple[str, str, float]:
+    """Run one optional stage in a killable process group and reap it on timeout."""
+    started = time.monotonic()
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        start_new_session=True,
+        cwd=cwd,
+    )
+    try:
+        stdout, _ = process.communicate(json.dumps(payload), timeout=timeout_seconds)
+        return ("completed" if process.returncode == 0 else "failed", stdout, time.monotonic() - started)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            pass
+        try:
+            process.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            pass
+        # The worker may spawn helpers that outlive the group leader. Kill any
+        # remaining members before returning control to the pipeline.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+        return "timed_out", "", time.monotonic() - started
+
+
+def run_bounded_paper_intelligence(
+    *, timeout_seconds: float = 180.0, **kwargs: Any
+) -> dict[str, Any]:
+    """Run optional broad enrichment out of process so a stalled model call is cancellable."""
+    out_dir = Path(kwargs["out_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    status, _, elapsed = _run_isolated_command(
+        [sys.executable, "-m", "app.research_harness.paper_intelligence", "--worker"],
+        {**kwargs, "out_dir": str(out_dir)},
+        timeout_seconds=timeout_seconds,
+        cwd=Path(__file__).resolve().parents[2],
+    )
+    evidence_path = out_dir / "paper_evidence.json"
+    progress_path = out_dir / "paper_evidence.progress.json"
+    if status == "completed" and evidence_path.exists():
+        return json.loads(evidence_path.read_text(encoding="utf-8"))
+    progress: dict[str, Any] = {}
+    if progress_path.exists():
+        try:
+            progress = json.loads(progress_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            progress = {}
+    if progress:
+        progress["status"] = "timed_out" if status == "timed_out" else "failed"
+        progress["termination_elapsed_seconds"] = round(elapsed, 2)
+        tmp = progress_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, progress_path)
+    result = {
+        "status": "timed_out" if status == "timed_out" else "failed",
+        "phase": progress.get("phase", "worker_startup"),
+        "elapsed_seconds": round(elapsed, 2),
+        "records": progress.get("records", []),
+        "partial_source_evidence_count": len(progress.get("prepared_papers", [])),
+        "openalex_calls": progress.get("openalex_calls", 0),
+        "llm_calls": progress.get("llm_calls", 0),
+        "total_tokens": progress.get("total_tokens", 0),
+        "prompt_tokens": progress.get("prompt_tokens", 0),
+        "completion_tokens": progress.get("completion_tokens", 0),
+        "error_type": "StageTimeout" if status == "timed_out" else "WorkerFailure",
+        "in_flight_usage": "unknown" if status == "timed_out" else "not_reported",
+    }
+    (out_dir / "scientific_enrichment_status.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
+
+
+def _worker_main() -> None:
+    request = json.loads(sys.stdin.read())
+    request["out_dir"] = Path(request["out_dir"])
+    run_paper_intelligence(**request)
+
+
+if __name__ == "__main__" and "--worker" in sys.argv:
+    _worker_main()

@@ -147,6 +147,12 @@ class OpportunitySeed(BaseModel):
     seed_urls: list[str] = Field(default_factory=list)
     source_date: str | None = None
     relevant_publications: list[dict[str, Any]] = Field(default_factory=list)
+    broad_scientific_enrichment_status: Literal[
+        "not_attempted", "completed", "partial", "failed", "timed_out", "skipped"
+    ] = "not_attempted"
+    related_candidates: list[dict[str, Any]] = Field(default_factory=list)
+    consolidation_evidence: list[str] = Field(default_factory=list)
+    topic_scientific_evidence: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class OpportunityDossier(BaseModel):
@@ -182,6 +188,12 @@ class OpportunityDossier(BaseModel):
     existing_experimental_processes: str = ""
     scientific_requirements_or_limitations: str = ""
     relevant_publications: list[dict[str, Any]] = Field(default_factory=list)
+    broad_scientific_enrichment_status: Literal[
+        "not_attempted", "completed", "partial", "failed", "timed_out", "skipped"
+    ] = "not_attempted"
+    associated_researchers: list[dict[str, Any]] = Field(default_factory=list)
+    consolidation_evidence: list[str] = Field(default_factory=list)
+    unattributed_topic_evidence: list[dict[str, Any]] = Field(default_factory=list)
     proposed_manufacturer_configuration: str = ""
     expected_experimental_benefits: str = ""
     alternative_approaches: str = ""

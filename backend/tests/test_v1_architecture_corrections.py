@@ -17,6 +17,7 @@ from app.research_harness.canonical_pipeline import (
     _screen_prompt_for_seed,
     _run_validator_subprocess,
     _run_subprocess_workers,
+    consolidate_opportunity_aliases,
     paper_query_for_seed,
     publication_matches_seed,
     rank_seeds_for_investigation,
@@ -269,6 +270,146 @@ def test_protected_finalizer_uses_dossier_top_level_contract():
     assert "researcher_name" in prompt and "relevant_publications" in prompt
     assert "Do not wrap these fields inside researcher, assessment, opportunity_assessment" in prompt
     assert "do not add methods or limitations absent" in prompt
+
+
+def test_nested_retained_mbe_finalizer_response_gets_one_bounded_repair():
+    assessment = {
+        "researcher_name": "Dr Example", "researcher_role": "PI", "institution": "Plaksha University",
+        "research_programme": "MBE tender", "relevant_publications": [], "materials_and_objectives": "h-BN/TMDC",
+        "existing_experimental_processes": "Unknown", "scientific_requirements_or_limitations": "RHEED/load-lock",
+        "acquisition_strategy": "buy_turnkey", "recommended_sales_action": "Verify tender status.",
+    }
+    # The retained failure wrapped otherwise usable dossier fields in an assessment envelope.
+    malformed_shapes = [
+        {"research_execution_state": {"complete": False}, "assessment": assessment},
+        {
+            "assessment_status": "partial", "research_execution_state": {"complete": False},
+            "researcher": {"name": "Dr Example"}, "opportunity_assessment": assessment,
+            "commercial_timing": {}, "verified_publications": [], "quote_backed_evidence": [],
+            "recommended_action": "Verify the tender.",
+        },
+    ]
+    for malformed in malformed_shapes:
+        assert not _assessment_json_is_structured(json.dumps(malformed))
+        responses = [malformed, assessment]
+        prompts = []
+
+        class FakeAgent:
+            def __init__(self, **kwargs):
+                assert kwargs["max_iterations"] == 1
+                assert kwargs["enabled_toolsets"] == []
+
+            def run_conversation(self, prompt):
+                prompts.append(prompt)
+                return {"final_response": json.dumps(responses.pop(0)), "api_calls": 1, "total_tokens": 100}
+
+        result, error = _finalize_when_needed(
+            FakeAgent, endpoint="e", api_key="k", model="m", prompt="retained MBE evidence",
+            research_completed=False, research_response=json.dumps(assessment),
+        )
+        assert not error
+        assert len(prompts) == 2
+        assert "one bounded correction" in prompts[1]
+        assert _assessment_json_is_structured(result["final_response"])
+        assert result["api_calls"] == 2 and result["total_tokens"] == 200
+
+
+def test_retained_kannur_and_cuhp_aliases_consolidate_before_slots_but_distinct_projects_remain():
+    kannur = [
+        _seed("kannur_department", "Existing sputtering-unit parts retender", programme="ANRF PAIR Project").model_copy(update={
+            "institution": "Kannur University", "laboratory": "Department of Chemistry, Swami Anandatheertha Campus",
+            "researcher_name": "", "seed_urls": ["https://kannuruniversity.ac.in/media/documents/Retender_NIT.pdf"],
+        }),
+        _seed("kannur_unknown", "Retender for parts, installation and commissioning", programme="ANRF–PAIR project").model_copy(update={
+            "institution": "Kannur University", "laboratory": "Department of Chemistry, Swami Anandatheertha Campus",
+            "researcher_name": "Unknown contact", "seed_urls": ["https://kannuruniversity.ac.in/media/documents/Retender_NIT.pdf"],
+        }),
+        _seed("kannur_unidentified", "Department retender for existing unit", programme="ANRF PAIR Project").model_copy(update={
+            "institution": "Kannur University", "laboratory": "Department of Chemistry, Swami Anandatheertha Campus",
+            "researcher_name": "Not identified", "seed_urls": ["https://kannuruniversity.ac.in/media/documents/Retender_NIT.pdf"],
+        }),
+    ]
+    cuhp = [
+        _seed("cuhp_department", "DREAMS lab buildout", programme="Dynamic Research Ecosystem for Advanced Materials (DREAMS), ANRF-PAIR").model_copy(update={
+            "institution": "Central University of Himachal Pradesh", "laboratory": "Department of Nano Science and Materials",
+            "researcher_name": "", "seed_urls": ["https://cuhimachal.ac.in/index.php/SPMS/nano_projects/dept_nano_science_materials"],
+        }),
+        _seed("cuhp_paul", "DREAMS funded lab buildout", programme="Dynamic Research Ecosystem for Advanced Materials (DREAMS), ANRF PAIR").model_copy(update={
+            "institution": "Central University of Himachal Pradesh", "laboratory": "Department of Nano Science & Materials, School of Physical and Material Sciences",
+            "researcher_name": "Surinder Paul", "seed_urls": ["https://cuhimachal.ac.in/index.php/SPMS/nano_projects/dept_nano_science_materials"],
+        }),
+        _seed("cuhp_kumar", "DREAMS five-year funded programme", programme="Dynamic Research Ecosystem for Advanced Materials (DREAMS), ANRF-PAIR").model_copy(update={
+            "institution": "Central University of Himachal Pradesh", "laboratory": "Department of Nano Science and Materials",
+            "researcher_name": "Rajesh Kumar", "seed_urls": ["https://cuhimachal.ac.in/index.php/SPMS/nano_projects/dept_nano_science_materials"],
+        }),
+        _seed("cuhp_other", "Separate project with separate scope", programme="New oxide nanocomposite project").model_copy(update={
+            "institution": "Central University of Himachal Pradesh", "laboratory": "Department of Nano Science and Materials",
+            "researcher_name": "Other PI", "seed_urls": ["https://cuhimachal.ac.in/index.php/SPMS/department/dept_nano_science_materials"],
+        }),
+    ]
+    distinct = [
+        _seed(f"other_{i}", f"Distinct funded opportunity {i}", programme=f"Independent programme {i}").model_copy(update={
+            "institution": "Central University of Himachal Pradesh", "laboratory": f"Different laboratory {i}",
+            "researcher_name": f"PI {i}", "seed_urls": [f"https://example.org/project/{i}"],
+        })
+        for i in range(1, 4)
+    ]
+    population = kannur + cuhp + distinct
+    raw_top_five = {
+        row["opportunity_id"]
+        for row in rank_seeds_for_investigation(population)[:5]
+    }
+    consolidated, _, decisions = consolidate_opportunity_aliases(population, {})
+    assert len(consolidated) == 6
+    assert len(decisions) == 2
+    groups = {tuple(group["member_opportunity_ids"]): group for group in decisions}
+    assert any(set(ids) == {"kannur_department", "kannur_unknown", "kannur_unidentified"} for ids in groups)
+    assert any(set(ids) == {"cuhp_department", "cuhp_paul", "cuhp_kumar"} for ids in groups)
+    cuhp_group_seed = next(seed for seed in consolidated if len(seed.related_candidates) == 3 and seed.institution.startswith("Central"))
+    assert {row["researcher_name"] for row in cuhp_group_seed.related_candidates} >= {"Surinder Paul", "Rajesh Kumar"}
+    assert all(
+        row["researcher_identity_status"] == "candidate_name_unverified"
+        for row in cuhp_group_seed.related_candidates if row["researcher_name"]
+    )
+    assert cuhp_group_seed.seed_urls == ["https://cuhimachal.ac.in/index.php/SPMS/nano_projects/dept_nano_science_materials"]
+    # Aliases occupy multiple positions in the raw ranking, but consolidation
+    # happens before the production max-candidate cut and leaves unique slots.
+    assert any(
+        len(raw_top_five & set(group["member_opportunity_ids"])) > 1
+        for group in decisions
+    )
+    merged_screens = {
+        seed.opportunity_id: {"verdict": "pass", "screen_status": "completed"}
+        for seed in consolidated
+    }
+    selected, _ = select_deep_investigation_seeds(consolidated, merged_screens, limit=5)
+    assert len(selected) == 5
+    assert len({seed.opportunity_id for seed in selected}) == 5
+
+    retained = cuhp_group_seed.model_copy(update={
+        "broad_scientific_enrichment_status": "timed_out",
+        "topic_scientific_evidence": [{
+            "doi": "10.1234/topic", "title": "Thin film study",
+            "candidate_attribution_status": "unresolved", "content_scope": "abstract_only",
+        }],
+    })
+    packet = _validator_prior_summary(seed=retained, investigation_text="partial", observations=[])
+    assert "status: timed_out" in packet
+    assert "not evidence about this candidate" in packet
+    validation = parse_validation_report(
+        candidate_key="cuhp", name="Department lead", institution=retained.institution,
+        product_key="custom", raw={},
+    )
+    dossier = _build_dossier(
+        seed=retained,
+        profile=ProductCapabilityProfile(product_key="custom", manufacturer="Maker", product_family="System"),
+        inv_json={}, inv_text="", val_report=validation, observations_list=[], decisions=[], sources={},
+        investigation_status="incomplete", investigation_stop_reason="partial_evidence",
+    )
+    assert dossier.broad_scientific_enrichment_status == "timed_out"
+    assert dossier.unattributed_topic_evidence[0]["candidate_attribution_status"] == "unresolved"
+    assert len(dossier.associated_researchers) == 3
+    assert dossier.consolidation_evidence
 
 
 def test_completed_structured_investigation_skips_redundant_finalizer():

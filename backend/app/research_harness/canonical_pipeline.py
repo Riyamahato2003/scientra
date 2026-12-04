@@ -82,6 +82,10 @@ Researcher: **{name}** | Lab: **{laboratory}** | Institution: **{institution}**
 Programme: **{programme}** | Discovery Strategy: `{strategy}`
 Initial Signal: {initial_signal}
 Seed URLs: {seed_urls}
+Candidates linked to the same project/procurement opportunity (preserve distinct people and roles): {related_candidates}
+Evidence connecting those records: {consolidation_evidence}
+Optional broad scientific enrichment status: {broad_scientific_enrichment_status}. A timeout/failure means no broad model-extracted claims were verified.
+Topic-level scientific evidence (not attributed to this researcher unless independently resolved): {topic_scientific_evidence}
 Structured paper intelligence: {scientific_context}
 {cutoff_note}
 
@@ -266,6 +270,200 @@ def rank_seeds_for_investigation(
         {"rank": index, "opportunity_id": seed.opportunity_id, "score": score, "reasons": reasons}
         for index, ((score, reasons), seed) in enumerate(scored, start=1)
     ]
+
+
+_OPPORTUNITY_LINK_STOPWORDS = {
+    "the", "of", "and", "for", "to", "in", "a", "an", "project", "programme", "program",
+    "funded", "research", "under", "with", "crore", "rs", "anrf", "pair",
+}
+
+
+def _opportunity_tokens(value: str) -> set[str]:
+    return {
+        token
+        for token in re.findall(r"[a-z0-9]+", value.casefold())
+        if token not in _OPPORTUNITY_LINK_STOPWORDS
+    }
+
+
+def _opportunity_alias_link(left: OpportunitySeed, right: OpportunitySeed) -> str | None:
+    """Only link candidates on shared project or procurement evidence, never institution alone."""
+    if normalize_institution(left.institution) != normalize_institution(right.institution):
+        return None
+    left_project = _opportunity_tokens(left.project_or_programme)
+    right_project = _opportunity_tokens(right.project_or_programme)
+    if len(left_project | right_project) >= 3:
+        similarity = len(left_project & right_project) / len(left_project | right_project)
+        left_lab = _opportunity_tokens(left.laboratory)
+        right_lab = _opportunity_tokens(right.laboratory)
+        lab_similarity = len(left_lab & right_lab) / max(1, len(left_lab | right_lab))
+        if similarity >= 0.75 and (not left_lab or not right_lab or lab_similarity >= 0.5):
+            return (
+                "same institution and matching specific programme "
+                f"({similarity:.2f} token overlap)"
+            )
+
+    def url_key(url: str) -> str:
+        return re.sub(r"[?#].*$", "", url.strip().rstrip("/")).casefold()
+
+    left_urls = {url_key(url) for url in left.seed_urls}
+    right_urls = {url_key(url) for url in right.seed_urls}
+    shared_procurement = sorted(
+        url for url in left_urls & right_urls
+        if re.search(r"tender|retender|procurement|nit|quotation|bid", url)
+    )
+    if shared_procurement:
+        return f"same institution and shared procurement source {shared_procurement[0]}"
+    return None
+
+
+def consolidate_opportunity_aliases(
+    seeds: list[OpportunitySeed], screen_results: dict[str, dict[str, Any]]
+) -> tuple[list[OpportunitySeed], dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Consolidate linked aliases before deep-slot allocation, preserving contacts and sources."""
+    parents = list(range(len(seeds)))
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    links: dict[tuple[int, int], str] = {}
+    for i, left in enumerate(seeds):
+        for j in range(i + 1, len(seeds)):
+            evidence = _opportunity_alias_link(left, seeds[j])
+            if evidence:
+                links[(i, j)] = evidence
+                parents[find(j)] = find(i)
+
+    clusters: dict[int, list[int]] = {}
+    for i in range(len(seeds)):
+        clusters.setdefault(find(i), []).append(i)
+
+    merged: list[OpportunitySeed] = []
+    merged_screens: dict[str, dict[str, Any]] = {}
+    diagnostics: list[dict[str, Any]] = []
+    for members in clusters.values():
+        ranked = rank_seeds_for_investigation(
+            [seeds[index] for index in members], screen_results
+        )
+        top_score = ranked[0]["score"]
+        top_ids = {
+            row["opportunity_id"] for row in ranked if row["score"] == top_score
+        }
+        representative = next(
+            seed for seed in (seeds[index] for index in members)
+            if seed.opportunity_id in top_ids and seed.researcher_name
+        ) if any(
+            seed.opportunity_id in top_ids and seed.researcher_name
+            for seed in (seeds[index] for index in members)
+        ) else next(
+            seed for seed in (seeds[index] for index in members)
+            if seed.opportunity_id == ranked[0]["opportunity_id"]
+        )
+        member_seeds = [seeds[index] for index in members]
+        if len(members) == 1:
+            merged.append(representative)
+            if representative.opportunity_id in screen_results:
+                merged_screens[representative.opportunity_id] = screen_results[
+                    representative.opportunity_id
+                ]
+            continue
+
+        candidate_rows = []
+        for seed in member_seeds:
+            candidate_rows.append({
+                "opportunity_id": seed.opportunity_id,
+                "researcher_name": seed.researcher_name,
+                "researcher_identity_status": (
+                    "candidate_name_unverified" if seed.researcher_name else "unresolved"
+                ),
+                "laboratory": seed.laboratory,
+                "institution": seed.institution,
+                "project_or_programme": seed.project_or_programme,
+                "initial_signal": seed.initial_signal[:1500],
+                "source_urls": list(seed.seed_urls),
+            })
+        evidence_links = [
+            reason for (i, j), reason in links.items()
+            if i in members and j in members
+        ]
+        priority_values: dict[str, Any] = {}
+        priorities = [
+            (screen_results.get(seed.opportunity_id) or {}).get("priority_evidence") or {}
+            for seed in member_seeds
+        ]
+        priority_fields = set().union(*(set(item) for item in priorities))
+        conflicts: dict[str, list[str]] = {}
+        for field in priority_fields:
+            values = list(dict.fromkeys(
+                str(item.get(field) or "unknown")
+                for item in priorities if item.get(field)
+            ))
+            if len(values) == 1:
+                priority_values[field] = values[0]
+            elif len(values) > 1:
+                priority_values[field] = "unknown"
+                conflicts[field] = values
+        statuses = [(screen_results.get(seed.opportunity_id) or {}) for seed in member_seeds]
+        completed = [item for item in statuses if item.get("screen_status") == "completed"]
+        verdicts = {str(item.get("verdict") or "uncertain").casefold() for item in completed}
+        verdict = (
+            "pass" if "pass" in verdicts
+            else "uncertain" if verdicts & {"uncertain"}
+            else "reject"
+        )
+        merged_screens[representative.opportunity_id] = {
+            "verdict": verdict,
+            "screen_status": "completed" if completed else "incomplete",
+            "reason": (
+                "Consolidated opportunity from evidence-linked aliases; "
+                + "; ".join(evidence_links)
+            ),
+            "priority_evidence": {
+                **priority_values,
+                "consolidation_conflicts": conflicts,
+                "evidence_note": " | ".join(
+                    str(item.get("evidence_note") or "")
+                    for item in priorities if item.get("evidence_note")
+                ),
+                "source_urls": sorted({url for seed in member_seeds for url in seed.seed_urls}),
+            },
+        }
+        all_urls = list(dict.fromkeys(url for seed in member_seeds for url in seed.seed_urls))
+        all_programmes = list(dict.fromkeys(
+            seed.project_or_programme
+            for seed in member_seeds if seed.project_or_programme
+        ))
+        all_signals = list(dict.fromkeys(
+            seed.initial_signal for seed in member_seeds if seed.initial_signal
+        ))
+        all_publications = []
+        seen_publications: set[str] = set()
+        for seed in member_seeds:
+            for record in seed.relevant_publications:
+                key = str(record.get("doi") or record.get("work_id") or record.get("title") or "")
+                if key and key not in seen_publications:
+                    seen_publications.add(key)
+                    all_publications.append(record)
+        merged.append(representative.model_copy(update={
+            "seed_urls": all_urls,
+            "project_or_programme": " | ".join(all_programmes)[:1200],
+            "initial_signal": "\n\n".join(all_signals)[:3000],
+            "relevant_publications": all_publications,
+            "related_candidates": candidate_rows,
+            "consolidation_evidence": evidence_links,
+        }))
+        diagnostics.append({
+            "canonical_opportunity_id": representative.opportunity_id,
+            "member_opportunity_ids": [seed.opportunity_id for seed in member_seeds],
+            "associated_researchers": [row for row in candidate_rows if row["researcher_name"]],
+            "evidence_links": evidence_links,
+            "priority_evidence_conflicts": conflicts,
+            "decision": "consolidated_before_investigation_allocation",
+        })
+    return merged, merged_screens, diagnostics
 
 
 def select_deep_investigation_seeds(
@@ -542,6 +740,10 @@ def _investigation_prompt_for_seed(
         strategy=seed.discovery_strategy,
         initial_signal=seed.initial_signal or "None",
         seed_urls=", ".join(seed.seed_urls[:4]) or "None",
+        related_candidates=json.dumps(seed.related_candidates, ensure_ascii=False)[:1800] or "[]",
+        consolidation_evidence=json.dumps(seed.consolidation_evidence, ensure_ascii=False)[:700] or "[]",
+        broad_scientific_enrichment_status=seed.broad_scientific_enrichment_status,
+        topic_scientific_evidence=json.dumps(seed.topic_scientific_evidence[:4], ensure_ascii=False)[:2500] or "[]",
         scientific_context=_publication_evidence_context(_publication_records(seed)) or "None",
         publication_objective=(f"{profile.product_family}; {profile.to_prompt_summary(max_chars=500)}")[:650],
         cutoff_note=cutoff_note,
@@ -578,9 +780,15 @@ def _validator_prior_summary(
         )
     publications = _publication_records(seed)
     scientific_context = _publication_evidence_context(publications, max_records=len(publications))
+    topic_evidence_context = json.dumps(seed.topic_scientific_evidence[:4], ensure_ascii=False)[:2200]
     return (
         f"Opportunity ID: {seed.opportunity_id} | Strategy: {seed.discovery_strategy}\n"
         f"Initial Signal: {seed.initial_signal}\n"
+        f"Optional broad scientific enrichment execution status: {seed.broad_scientific_enrichment_status}. This status is not evidence of scientific conclusions.\n"
+        f"Other candidates associated with this same project/procurement, with distinct identities preserved: "
+        f"{json.dumps(seed.related_candidates, ensure_ascii=False)[:1800]}\n"
+        f"Opportunity consolidation evidence: {json.dumps(seed.consolidation_evidence, ensure_ascii=False)[:700]}\n"
+        f"Unattributed topic evidence (not evidence about this candidate): {topic_evidence_context}\n"
         f"Structured scientific evidence (DOIs, verified attribution, methods and passages):\n"
         f"{scientific_context}\n\n"
         f"Investigation Summary:\n{investigation_text[:900]}\n\n"
@@ -1157,6 +1365,10 @@ def _build_dossier(
         existing_experimental_processes=str(inv_json.get("existing_experimental_processes") or ""),
         scientific_requirements_or_limitations=str(inv_json.get("scientific_requirements_or_limitations") or ""),
         relevant_publications=_publication_records(seed),
+        broad_scientific_enrichment_status=seed.broad_scientific_enrichment_status,
+        associated_researchers=seed.related_candidates,
+        consolidation_evidence=seed.consolidation_evidence,
+        unattributed_topic_evidence=seed.topic_scientific_evidence,
         proposed_manufacturer_configuration=str(inv_json.get("proposed_manufacturer_configuration") or ""),
         expected_experimental_benefits=str(inv_json.get("expected_experimental_benefits") or ""),
         alternative_approaches=str(inv_json.get("alternative_approaches") or ""),
@@ -1307,6 +1519,10 @@ def run_scientra_v1_pipeline(
         provider.close()
 
     (out_dir / "planner_result.json").write_text(planner_res.model_dump_json(indent=2), encoding="utf-8")
+    # Deduplicate the full candidate pool before the max-candidate screen cut.
+    # This lets distinct opportunities outside the raw top-N move into capacity
+    # when aliases of one procurement or programme would otherwise occupy slots.
+    seeds, _, opportunity_consolidations = consolidate_opportunity_aliases(seeds, {})
     candidate_prefilter_ranking = rank_seeds_for_investigation(seeds)
     seed_by_id = {seed.opportunity_id: seed for seed in seeds}
     selected_seeds = [seed_by_id[row["opportunity_id"]] for row in candidate_prefilter_ranking[:max_candidates]]
@@ -1337,8 +1553,13 @@ def run_scientra_v1_pipeline(
     ]
     promotion_ranking = rank_seeds_for_investigation(selected_seeds, screen_res)
     selected_ids = {seed.opportunity_id for seed in selected_seeds}
+    consolidated_member_ids = {
+        member_id
+        for group in opportunity_consolidations
+        for member_id in group["member_opportunity_ids"]
+    }
     deferred_ranking = rank_seeds_for_investigation(
-        [seed for seed in seeds if seed.opportunity_id not in selected_ids]
+        [seed for seed in seeds if seed.opportunity_id not in selected_ids and seed.opportunity_id not in consolidated_member_ids]
     )
     promotion_ranking.extend(
         {**row, "rank": len(promotion_ranking) + index}
@@ -1375,6 +1596,17 @@ def run_scientra_v1_pipeline(
             decision = "promoted_for_targeted_investigation"
             reason = str(screen_item.get("reason") or "; ".join(rank["reasons"]))
         waterfall_decisions.append({**rank, "decision": decision, "decision_reason": reason})
+    for group in opportunity_consolidations:
+        for member_id in group["member_opportunity_ids"]:
+            if member_id == group["canonical_opportunity_id"]:
+                continue
+            waterfall_decisions.append({
+                "opportunity_id": member_id,
+                "decision": "consolidated_into_opportunity",
+                "decision_reason": "; ".join(group["evidence_links"]),
+                "consolidated_into": group["canonical_opportunity_id"],
+                "associated_researchers_preserved": group["associated_researchers"],
+            })
     (out_dir / "waterfall_decisions.json").write_text(
         json.dumps(waterfall_decisions, indent=2, ensure_ascii=False), encoding="utf-8"
     )
@@ -1383,20 +1615,58 @@ def run_scientra_v1_pipeline(
     # live runs. Historical evaluations deliberately skip current affiliation
     # snapshots until an archived, cutoff-safe source route is available.
     scientific_enrichment: dict[str, Any] = {"status": "skipped", "reason": "historical_temporal_snapshot_unverified" if before_date else "no_candidates"}
+
+    # Known researchers proceed through author-ID resolution before optional
+    # broad extraction, so a slow topic batch cannot gate their investigation.
+    if promoted_seeds and not before_date:
+        author_calls_before = int(gateway.stats.get("openalex_search_calls", 0))
+        author_failures_before = int(gateway.stats.get("openalex_failures", 0))
+        promoted_seeds = _retrieve_known_author_publications(
+            promoted_seeds, gateway=gateway, observations=observations, profile=profile
+        )
+        scientific_enrichment["author_specific_publications"] = {
+            seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
+        }
+        ledger.record(
+            stage="author_specific_publication_enrichment",
+            metrics={
+                "openalex_calls": int(gateway.stats.get("openalex_search_calls", 0)) - author_calls_before,
+                "openalex_failures": int(gateway.stats.get("openalex_failures", 0)) - author_failures_before,
+            },
+        )
+
+    # Identified researchers reach their researcher-specific investigation before
+    # any optional broad topic extraction begins.
+    identified_seeds = [seed for seed in promoted_seeds if seed.researcher_name]
+    identified_investigations: dict[str, dict[str, Any]] = {}
+    if identified_seeds:
+        identified_investigations = _run_subprocess_workers(
+            seeds=identified_seeds,
+            stage="investigate",
+            profile=profile,
+            out_dir=out_dir,
+            tasks=tasks,
+            ledger=ledger,
+            before_date=before_date,
+            max_workers=max_workers,
+            max_iters=14,
+            timeout_s=worker_timeout + 45,
+        )
+
     if promoted_seeds and not before_date and seeds_override is None:
-        from app.research_harness.paper_intelligence import run_paper_intelligence
+        from app.research_harness.paper_intelligence import run_bounded_paper_intelligence
 
         ranked_ids = [row["opportunity_id"] for row in promotion_ranking[: min(4, len(promoted_seeds))]]
         selected_for_papers = [
             seed
             for seed in promoted_seeds
-            if seed.opportunity_id in ranked_ids and seed.researcher_name and not _publication_records(seed)
+            if seed.opportunity_id in ranked_ids and not seed.researcher_name and not _publication_records(seed)
         ]
         if selected_for_papers:
             paper_dir = out_dir / "scientific_enrichment"
             queries = [paper_query_for_seed(seed) for seed in selected_for_papers]
             try:
-                scientific_enrichment = run_paper_intelligence(
+                scientific_enrichment = run_bounded_paper_intelligence(
                     product_key=profile.product_key,
                     queries=queries,
                     out_dir=paper_dir,
@@ -1404,15 +1674,21 @@ def run_scientra_v1_pipeline(
                     max_papers=12,
                     batch_size=2,
                     enable_full_text=True,
+                    timeout_seconds=worker_timeout,
                 )
+                scientific_enrichment["status"] = str(scientific_enrichment.get("status") or "completed")
                 paper_records = scientific_enrichment.get("records") or []
                 updated: list[OpportunitySeed] = []
                 for seed in promoted_seeds:
                     if _publication_records(seed):
-                        updated.append(seed)
+                        updated.append(seed.model_copy(update={
+                            "broad_scientific_enrichment_status": scientific_enrichment["status"]
+                        }))
                         continue
                     matches: list[dict[str, Any]] = []
                     for record in paper_records:
+                        if record.get("extraction_status") != "completed":
+                            continue
                         if not publication_matches_seed(seed, record):
                             continue
                         matches.append({
@@ -1422,8 +1698,23 @@ def run_scientra_v1_pipeline(
                             "author_attribution_verified": True,
                             "product_key": profile.product_key,
                         })
-                    updated.append(seed.model_copy(update={"relevant_publications": matches}))
-                promoted_seeds = updated
+                    topic_records = []
+                    if not seed.researcher_name:
+                        topic_records = [
+                            {**record, "candidate_attribution_status": "unresolved"}
+                            for record in paper_records
+                            if record.get("extraction_status") == "completed"
+                        ]
+                        topic_records = topic_records[:4]
+                    updated.append(seed.model_copy(update={
+                        "relevant_publications": matches,
+                        "topic_scientific_evidence": topic_records,
+                        "broad_scientific_enrichment_status": scientific_enrichment["status"],
+                    }))
+                promoted_seeds = [
+                    seed.model_copy(update={"broad_scientific_enrichment_status": str(scientific_enrichment["status"])})
+                    for seed in updated
+                ]
                 scientific_enrichment["matched_opportunity_publications"] = {
                     seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
                 }
@@ -1441,6 +1732,7 @@ def run_scientra_v1_pipeline(
                 )
             except Exception as exc:
                 scientific_enrichment = {"status": "failed", "error_type": type(exc).__name__, "reason": str(exc)[:300]}
+                promoted_seeds = [seed.model_copy(update={"broad_scientific_enrichment_status": "failed"}) for seed in promoted_seeds]
                 (out_dir / "scientific_enrichment_status.json").write_text(
                     json.dumps(scientific_enrichment, indent=2), encoding="utf-8"
                 )
@@ -1451,38 +1743,36 @@ def run_scientra_v1_pipeline(
                     seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
                 },
             }
+            promoted_seeds = [
+                seed.model_copy(update={
+                    "broad_scientific_enrichment_status": (
+                        "skipped" if seed.researcher_name else "not_attempted"
+                    )
+                })
+                for seed in promoted_seeds
+            ]
     elif promoted_seeds and not before_date and seeds_override is not None:
         scientific_enrichment = {
             "status": "delegated_to_named_researcher_investigations",
             "reason": "Controlled known-researcher evaluation uses verified author-specific OpenAlex retrieval in the investigator; broad topic enrichment remains for identities not yet known.",
         }
 
-    # Resolve known researchers by author ID after topic-first discovery has had
-    # its opportunity to surface publications/authors. Persist tool records, not
-    # model-authored publication summaries.
-    if promoted_seeds and not before_date:
-        author_calls_before = int(gateway.stats.get("openalex_search_calls", 0))
-        author_failures_before = int(gateway.stats.get("openalex_failures", 0))
-        promoted_seeds = _retrieve_known_author_publications(
-            promoted_seeds, gateway=gateway, observations=observations, profile=profile
-        )
-        scientific_enrichment["author_specific_publications"] = {
-            seed.opportunity_id: len(seed.relevant_publications) for seed in promoted_seeds
-        }
-        author_calls = int(gateway.stats.get("openalex_search_calls", 0)) - author_calls_before
-        ledger.record(
-            stage="author_specific_publication_enrichment",
-            metrics={
-                "openalex_calls": author_calls,
-                "openalex_failures": int(gateway.stats.get("openalex_failures", 0)) - author_failures_before,
-            },
-        )
+    elif promoted_seeds and before_date:
+        promoted_seeds = [seed.model_copy(update={"broad_scientific_enrichment_status": "skipped"}) for seed in promoted_seeds]
+    elif promoted_seeds and seeds_override is not None:
+        promoted_seeds = [
+            seed.model_copy(update={
+                "broad_scientific_enrichment_status": "skipped"
+                if _publication_records(seed) else "not_attempted"
+            }) for seed in promoted_seeds
+        ]
 
     # 4. Level 3 & 4 — Targeted Enrichment + Hypothesis-Driven Investigation (Isolated Subprocesses)
-    inv_results: dict[str, dict[str, Any]] = {}
-    if promoted_seeds:
-        inv_results = _run_subprocess_workers(
-            seeds=promoted_seeds,
+    inv_results: dict[str, dict[str, Any]] = dict(identified_investigations)
+    unresolved_seeds = [seed for seed in promoted_seeds if not seed.researcher_name]
+    if unresolved_seeds:
+        inv_results.update(_run_subprocess_workers(
+            seeds=unresolved_seeds,
             stage="investigate",
             profile=profile,
             out_dir=out_dir,
@@ -1492,14 +1782,17 @@ def run_scientra_v1_pipeline(
             max_workers=max_workers,
             max_iters=14,
             timeout_s=worker_timeout + 45,
-        )
-        observations._load()
-        promoted_seeds = _retrieve_known_author_publications(
-            promoted_seeds, gateway=None, observations=observations, profile=profile
-        )
+        ))
 
     # Reload persisted observations, decisions, and sources
     observations._load()
+    if promoted_seeds:
+        # Investigator workers may have persisted exact-author publication
+        # records. Rehydrate them regardless of whether unresolved candidates
+        # needed a second investigation pass.
+        promoted_seeds = _retrieve_known_author_publications(
+            promoted_seeds, gateway=None, observations=observations, profile=profile
+        )
     decision_journal._load()
     all_sources = {**web.sources, **_rehydrate_sources(out_dir / "journal")}
 

@@ -138,15 +138,36 @@ def _finalize_when_needed(
     research_completed: bool,
     research_response: str,
 ) -> tuple[dict[str, Any], str]:
-    """Skip redundant synthesis; isolate synthesis failures from retained research output."""
+    """Skip redundant synthesis and allow one no-tool repair for malformed output."""
     if research_completed and _assessment_json_is_structured(research_response):
         return {}, ""
-    try:
-        return _run_protected_finalization(
-            agent_class, endpoint=endpoint, api_key=api_key, model=model, prompt=prompt
-        ), ""
-    except Exception as exc:
-        return {}, f"{type(exc).__name__}: {exc}"
+    combined: dict[str, Any] = {"api_calls": 0, "total_tokens": 0, "prompt_tokens": 0, "completion_tokens": 0}
+    last_result: dict[str, Any] = {}
+    for attempt in range(2):
+        bounded_prompt = prompt
+        if attempt:
+            bounded_prompt += (
+                "\n\nThe previous finalization response did not match the required top-level JSON contract. "
+                "Make one bounded correction from the evidence packet above. Return the dossier fields at the top level; "
+                "do not wrap them in an assessment or researcher object. Do not call tools."
+            )
+        try:
+            result = _run_protected_finalization(
+                agent_class, endpoint=endpoint, api_key=api_key, model=model, prompt=bounded_prompt
+            )
+        except Exception as exc:
+            if not last_result:
+                return {}, f"{type(exc).__name__}: {exc}"
+            return last_result, f"{type(exc).__name__}: {exc}"
+        last_result = result
+        for key in ("api_calls", "total_tokens", "prompt_tokens", "completion_tokens"):
+            combined[key] += int(result.get(key) or 0)
+        if _assessment_json_is_structured(str(result.get("final_response") or "")):
+            successful = dict(result)
+            successful.update(combined)
+            return successful, ""
+    last_result.update(combined)
+    return last_result, "Malformed structured assessment after one bounded repair attempt."
 
 DISCOVERY_LANES: list[tuple[str, str]] = [
     (
